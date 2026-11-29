@@ -95295,6 +95295,7 @@ class Scratch3Text2SpeechBlocks {
                 },
                 {
                     opcode: 'speak',
+                    hideFromPalette: true, // 2026-11-30 使用者要求先隱藏（功能保留）
                     text: msg.speak[L],
                     blockType: BlockType.COMMAND,
                     arguments: {
