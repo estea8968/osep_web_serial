@@ -123,6 +123,7 @@ class Scratch3KeywordRisk {
             },
             {
                 opcode: 'setLabels', blockType: BlockType.COMMAND, text: s('setLabels'),
+                hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
                 arguments: {
                     RISK: {type: ArgumentType.STRING, defaultValue: this._riskLabel},
                     SAFE: {type: ArgumentType.STRING, defaultValue: this._safeLabel}
@@ -144,6 +145,7 @@ class Scratch3KeywordRisk {
             },
             {
                 opcode: 'loadFromLists', blockType: BlockType.COMMAND, text: s('loadFromLists'),
+                hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
                 arguments: {
                     TEXTS: {type: ArgumentType.STRING, menu: 'lists', defaultValue: s('textsList')},
                     LABELS: {type: ArgumentType.STRING, menu: 'lists', defaultValue: s('labelsList')}
