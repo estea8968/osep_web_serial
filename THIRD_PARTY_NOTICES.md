@@ -27,6 +27,7 @@
 | MediaPipe Tasks Vision 1.2.2（`@mediapipe/tasks-vision`） | faceExpressionMediapipe | Apache License 2.0 | https://github.com/google-ai-edge/mediapipe |
 | MediaPipe Face Landmarker 模型（`face_landmarker.task`） | faceExpressionMediapipe | Apache License 2.0 | https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker<br>模型卡：https://huggingface.co/litert-community/MediaPipe-FaceLandmarker |
 | ONNX Runtime Web 1.24.3（`onnxruntime-web`） | yoloDetection | MIT License | https://github.com/microsoft/onnxruntime |
+| zxing-wasm 3.1.7（讀取器 `zxing-wasm/reader` 與 `zxing_reader.wasm`） | QR Code 修正版（qrcode／new/ 的 qrScanner） | MIT License（zxing-wasm）；內含 zxing-cpp（Apache License 2.0）、zint（BSD 3-Clause License） | https://github.com/Sec-ant/zxing-wasm<br>https://github.com/zxing-cpp/zxing-cpp |
 | Noto Sans TC 字型（Google Fonts） | plugin-docs 網站 | SIL Open Font License 1.1 | https://fonts.google.com/noto/specimen/Noto+Sans+TC |
 | taiwan-atlas 2021.9.20（`towns-10t.json`，鄉鎮市區界線） | airbox 設備編號查詢網站的產生腳本 `airbox/tools/update-data.js`（執行腳本時下載；網頁裡只存判斷出的縣市、鄉鎮名稱） | MIT License（程式）；地理資料源自內政部「鄉鎮市區界線(TWD97經緯度)」，政府資料開放授權條款第 1 版 | https://github.com/dkaoster/taiwan-atlas<br>https://data.gov.tw/dataset/7441 |
 
@@ -36,4 +37,5 @@
 - **yoloDetection**：COCO 80 類的類別名稱（英文）依 YOLOX 原專案；中文名稱為自行翻譯。
 - **decisionTree**：沒有使用第三方套件。範例資料「打網球」是 Quinlan 的經典決策樹教材資料。
 - **LASS（gasoLASS／lassAirbox）與 airbox 網站**：空氣盒子資料由 `source/scratch-vm/src/extensions/scratch3_lass/gas/Code.gs` 從 Edimax 空氣盒子網站（airbox.edimaxcloud.com）的公開地圖資料轉存，Edimax 沒有公開這個資料介面的文件與授權條款。`airbox/index.html` 內嵌的設備清單（名稱、設備編號、經緯度）是某個時間點的快照。
+- **QR Code（原作者 Sugiura Lab 的 `qrcode`；修正版在 new/ 叫 `qrScanner`）**：用 jsQR 1.4.0（Apache License 2.0，https://github.com/cozmo/jsQR）讀 QR Code、encoding-japanese 2.0.0（MIT License，https://github.com/polygonplanet/encoding.js）判斷文字編碼。兩者是 npm 套件，由原作者的版本打包進 `app/`、`new/gui.js`，修正版沿用同一份。修正版另外在執行時從 CDN 載入 zxing-wasm（見上表），載入失敗時改用 jsQR。QR Code 是 DENSO WAVE 的註冊商標。
 - **卡片圖**：由 `osep_new_patch/card_art/` 的自製腳本產生，依本 repo 的授權。
