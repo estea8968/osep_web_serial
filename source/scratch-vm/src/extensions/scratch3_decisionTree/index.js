@@ -276,18 +276,22 @@ class Scratch3DecisionTree {
         ];
         // 問問題：條件積木、用條件預測、信心、路徑、機率；一欄一欄設定的預測放最後
         const byOp = (list, op) => list.filter(b => b.opcode === op)[0];
+        // 訓練關閉時「用 [] 預測」「預測信心」隱藏，「預測路徑」改放在一欄一欄預測那一組（2026-11-29）
+        const pathInAsk = this._trainingEnabled;
         const ask = [byOp(prob, 'condition'), byOp(prob, 'condAnd'), byOp(predict, 'predictText'),
-            byOp(predict, 'getConfidence'), byOp(predict, 'getPath'), byOp(prob, 'probability')];
-        const oneByOne = ['setInput', 'clearInput', 'predict'].map(op => byOp(predict, op));
+            byOp(predict, 'getConfidence')].concat(pathInAsk ? [byOp(predict, 'getPath')] : [], [byOp(prob, 'probability')]);
+        const oneByOne = ['setInput', 'clearInput', 'predict'].concat(pathInAsk ? [] : ['getPath'])
+            .map(op => byOp(predict, op));
         if (this._trainingEnabled) {
             return data.concat(['---'], train, order, ['---'], show, ['---'], ask, ['---'], oneByOne);
         }
         // 訓練關閉（用全部資料建樹）：訓練設定、正確率、規則等積木隱藏（opcode 不變，舊專案仍可載入）
+        // 2026-11-29 使用者要求再隱藏：決策樹狀態、分層順序設為、用 [] 預測、預測信心（舊專案照常執行）
         const hide = b => Object.assign({}, b, {hideFromPalette: true});
-        const hidden = ['setTarget', 'setFeatures'];
-        return data.map(b => (hidden.indexOf(b.opcode) >= 0 ? hide(b) : b))
-            .concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne,
-                train.filter(b => b !== status).map(hide));
+        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence'];
+        const pick = b => (hidden.indexOf(b.opcode) >= 0 ? hide(b) : b);
+        return data.concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne).map(pick)
+            .concat(train.filter(b => b !== status).map(hide));
     }
 
     /* ---------- 資料 ---------- */
