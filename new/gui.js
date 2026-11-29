@@ -74205,7 +74205,8 @@ const builtinExtensions = {
   lassAirbox: () => __webpack_require__(/*! ../extensions/scratch3_lassAirbox */ "./node_modules/scratch-vm/src/extensions/scratch3_lassAirbox/index.js"),
   keywordRisk: () => __webpack_require__(/*! ../extensions/scratch3_keywordRisk */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js"),
   thingSpeakIoT: () => __webpack_require__(/*! ../extensions/scratch3_thingSpeakIoT */ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/index.js"),
-  qrScanner: () => __webpack_require__(/*! ../extensions/scratch3_qrScanner */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/index.js")
+  qrScanner: () => __webpack_require__(/*! ../extensions/scratch3_qrScanner */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/index.js"),
+  speechToText: () => __webpack_require__(/*! ../extensions/scratch3_speechToText */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js")
 };
 builtinExtensions['qrcode'] = () => __webpack_require__(/*! ../extensions/scratch3_qrcode */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js");
 builtinExtensions['tmpose2scratch'] = () => __webpack_require__(/*! ../extensions/scratch3_tmpose2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_tmpose2scratch/index.js");
@@ -94145,6 +94146,660 @@ const loadZXing = importFn => {
 };
 
 module.exports = {loadZXing, ZXING_VERSION, ZXING_URL};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始程式：estea chen（estea8968/osep_web_serial 的 voicetoTEXT）
+// Copyright (c) 2026 Andrew Yang（改寫）
+// SPDX-License-Identifier: BSD-3-Clause
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/translation.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+
+const menuIconURI =
+    "data:image/png;base64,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";
+const blockIconURI =
+    "data:image/png;base64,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";
+
+// 2026-11-29 Andrew Yang 改寫（原作者 estea chen 的 voicetoTEXT）：
+// - 辨識器等到第一次開始才建立，瀏覽器不支援時給錯誤訊息（原本模組一載入就 new webkitSpeechRecognition，Firefox 整個出錯）
+// - 自己停下來（一段時間沒聲音、網路斷線）會自動重新開始，直到按暫停
+// - 暫停改用 stop()，說到一半的那句不會被丟掉；開始時不再 abort() 後馬上 start()
+// - 語系選單存固定的值，換介面語言開舊專案也對得上；改語系會馬上套用
+// - 新增：一句話並等待、當辨識到一句話、當聽到、還沒說完的文字、全部語音文字、正在辨識、錯誤訊息
+// opcode、原本 5 塊積木的文字都不變。
+
+const core = __webpack_require__(/*! ./stt-core */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/stt-core.js");
+
+// new/ 注入時 patch_new.py 會把這個 id 換掉（帽子積木的 opcode 前面是插件 id）
+const EXT_ID = 'speechToText';
+const MAX_ALL = 200; // 全部語音文字最多留幾句
+const RESTART_DELAY = 250;
+const QUICK_END_MS = 1000;
+
+let theLocale = null;
+
+const getRecognitionClass = function () {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+};
+
+class voicetoTEXT {
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+
+        this._rec = null; // SpeechRecognition，第一次開始才建立
+        this._lang = core.DEFAULT_LANG;
+        this._active = false; // 已呼叫 start()，還沒收到 end
+        this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
+        this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
+        this._relang = false; // 改了語系，結束後用新語系重新開始
+        this._startedAt = 0;
+        this._quickEnds = 0;
+        this._lastError = '';
+        this._restartTimer = null;
+
+        this._text = ''; // 最後一句
+        this._all = []; // 這次開始以來的每一句
+        this._interim = ''; // 還沒確定的文字
+        this._heard = ''; // 給帽子積木比對的句子
+        this._error = ''; // 錯誤代碼
+        this._waiters = [];
+
+        this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
+    }
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'speechToText',
+            name: msg.nameNew[theLocale],
+            color1: '#595a5c',
+            color2: '#595a5c',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'setLang',
+                    blockType: BlockType.COMMAND,
+                    text: msg.setLang[theLocale],
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            defaultValue: core.LANGS[0].value,
+                            menu: 'lang'
+                        }
+                    }
+                },
+                {
+                    opcode: 'beginVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.beginVoice[theLocale]
+                },
+                {
+                    opcode: 'pauseVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.pauseVoice[theLocale]
+                },
+                {
+                    opcode: 'listenAndWait',
+                    blockType: BlockType.COMMAND,
+                    text: msg.listenAndWait[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'whenSentence',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenSentence[theLocale]
+                },
+                {
+                    opcode: 'whenHeard',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenHeard[theLocale],
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.whenHeardDefault[theLocale]
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'voicetoTEXT',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'id'
+                        }
+                    },
+                    text: msg.voicetoTEXT[theLocale]
+                },
+                {
+                    opcode: 'interimText',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.interimText[theLocale]
+                },
+                {
+                    opcode: 'allText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.allText[theLocale]
+                },
+                {
+                    opcode: 'nullTEXT',
+                    blockType: BlockType.COMMAND,
+                    text: msg.nullTEXT[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'isListening',
+                    blockType: BlockType.BOOLEAN,
+                    text: msg.isListening[theLocale]
+                },
+                {
+                    opcode: 'errorText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.errorText[theLocale]
+                }
+            ],
+            menus: {
+                lang: {
+                    acceptReporters: true,
+                    items: core.LANGS.map((l, i) => ({
+                        text: msg.lang_List[theLocale][i],
+                        value: l.value
+                    }))
+                }
+            }
+        };
+    }
+
+    // ---- 辨識器 ----
+
+    _create () {
+        if (this._rec) return this._rec;
+        const Recognition = getRecognitionClass();
+        if (!Recognition) {
+            this._error = 'unsupported';
+            return null;
+        }
+        const rec = new Recognition();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+            this._startedAt = Date.now();
+        };
+        rec.onresult = event => this._onResult(event);
+        rec.onerror = event => this._onError(event);
+        rec.onend = () => this._onEnd();
+        this._rec = rec;
+        return rec;
+    }
+
+    _startNow () {
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._active) return true;
+        const rec = this._create();
+        if (!rec) return false;
+        rec.lang = this._lang;
+        this._lastError = '';
+        this._startedAt = Date.now();
+        try {
+            rec.start();
+            this._active = true;
+            return true;
+        } catch (e) {
+            // 已經在聽（InvalidStateError）就當作成功
+            if (e && e.name === 'InvalidStateError') {
+                this._active = true;
+                return true;
+            }
+            console.warn('[voicetoTEXT] start failed', e);
+            this._error = 'stopped';
+            return false;
+        }
+    }
+
+    _onResult (event) {
+        const r = core.readResults(event.results, event.resultIndex);
+        this._interim = r.interim;
+        if (!r.finals.length) return;
+        this._quickEnds = 0;
+        this._error = '';
+        for (const t of r.finals) {
+            this._text = t;
+            this._all.push(t);
+            if (this._all.length > MAX_ALL) this._all.shift();
+            this._heard = t;
+            this.runtime.startHats(EXT_ID + '_whenSentence');
+            this.runtime.startHats(EXT_ID + '_whenHeard');
+        }
+        this._resolveWaiters();
+        if (this._once) {
+            this._once = false;
+            this._wanted = false;
+            if (this._rec && this._active) this._rec.stop();
+        }
+    }
+
+    _onError (event) {
+        const err = (event && event.error) || '';
+        this._lastError = err;
+        // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
+        if (err === 'no-speech' || err === 'aborted') return;
+        console.warn('[voicetoTEXT] error', err, event && event.message);
+        this._error = err;
+        if (core.isFatal(err)) {
+            this._wanted = false;
+            this._once = false;
+        }
+    }
+
+    _onEnd () {
+        this._active = false;
+        this._interim = '';
+        if (this._relang) {
+            this._relang = false;
+            if (this._wanted) {
+                this._startNow();
+                return;
+            }
+        }
+        const quick = Date.now() - this._startedAt < QUICK_END_MS;
+        this._quickEnds = quick ? this._quickEnds + 1 : 0;
+        if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
+            clearTimeout(this._restartTimer);
+            this._restartTimer = setTimeout(() => {
+                this._restartTimer = null;
+                if (this._wanted) this._startNow();
+            }, RESTART_DELAY);
+            return;
+        }
+        if (this._wanted) {
+            // 一直很快就結束（多半是網路斷了）
+            this._wanted = false;
+            this._once = false;
+            if (!this._error) this._error = 'stopped';
+        }
+        this._resolveWaiters();
+    }
+
+    _resolveWaiters () {
+        const list = this._waiters;
+        this._waiters = [];
+        list.forEach(resolve => resolve());
+    }
+
+    _stopAll () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._rec && this._active) this._rec.abort();
+        this._interim = '';
+        this._resolveWaiters();
+    }
+
+    // ---- 積木 ----
+
+    setLang (args) {
+        const code = core.matchLang(args.LANG);
+        if (!code) {
+            this._error = 'bad-lang';
+            return;
+        }
+        if (code === this._lang) return;
+        this._lang = code;
+        // 正在聽就用新語系重新開始
+        if (this._active && this._wanted && this._rec) {
+            this._relang = true;
+            this._rec.stop();
+        }
+    }
+
+    beginVoice () {
+        this._text = '';
+        this._interim = '';
+        this._error = '';
+        this._wanted = true;
+        this._once = false;
+        this._quickEnds = 0;
+        if (!this._active) this._startNow();
+    }
+
+    pauseVoice () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        // stop() 會先送出說到一半的那句再結束
+        if (this._rec && this._active) this._rec.stop();
+    }
+
+    listenAndWait () {
+        if (!getRecognitionClass()) {
+            this._error = 'unsupported';
+            return;
+        }
+        return new Promise(resolve => {
+            this._waiters.push(resolve);
+            if (!this._wanted) {
+                this._error = '';
+                this._wanted = true;
+                this._once = true;
+                this._quickEnds = 0;
+                if (!this._active && !this._startNow()) {
+                    this._wanted = false;
+                    this._once = false;
+                    this._resolveWaiters();
+                }
+            }
+        });
+    }
+
+    whenSentence () {
+        return true;
+    }
+
+    whenHeard (args) {
+        return core.contains(this._heard, args.TEXT);
+    }
+
+    nullTEXT () {
+        this._text = '';
+        this._all = [];
+        this._interim = '';
+        return '';
+    }
+
+    voicetoTEXT () {
+        return this._text;
+    }
+
+    interimText () {
+        return this._interim;
+    }
+
+    allText () {
+        return core.joinText(this._all, this._lang);
+    }
+
+    isListening () {
+        return this._wanted;
+    }
+
+    errorText () {
+        if (!this._error) return '';
+        const m = msg.errors[this._error];
+        return m ? m[theLocale] : this._error;
+    }
+}
+
+module.exports = voicetoTEXT;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/stt-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 語音轉文字的邏輯（不依賴 Scratch、瀏覽器，可在 Node 測試）。
+// 改寫自 estea chen 的 voicetoTEXT（scratch3_voicetotext）。
+
+// 語系：value 是選單存進專案的值（沿用原作者中文介面的文字，舊專案才對得上），code 是 Web Speech API 的語言代碼
+const LANGS = [
+    {value: '繁中文', code: 'cmn-Hant-TW', alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']},
+    {value: 'English', code: 'en-US', alias: ['en', 'en-us', 'english', '英文', '英語']},
+    {value: '日文', code: 'ja-JP', alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']},
+    {value: '한국어', code: 'ko-KR', alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']},
+    {value: '简中文', code: 'cmn-Hans-CN', alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']},
+    {value: '粵語', code: 'yue-Hant-HK', alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']}
+];
+const DEFAULT_LANG = 'cmn-Hant-TW';
+
+/**
+ * 選單值、語言代碼或常見名稱 → 語言代碼。
+ * 看起來像語言代碼（例如 fr-FR）的值照原樣使用，其他對不到的回傳 null。
+ */
+const matchLang = function (value) {
+    const s = String(value === undefined || value === null ? '' : value).trim();
+    if (!s) return null;
+    const low = s.toLowerCase();
+    for (const l of LANGS) {
+        if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
+    }
+    if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
+    return null;
+};
+
+// 中文、日文、粵語句子之間不加空白，其他語言（含韓文）用空白分開
+const isCJK = function (code) {
+    return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
+};
+
+const joinText = function (list, code) {
+    return list.filter(t => t).join(isCJK(code) ? '' : ' ');
+};
+
+// 比對用：去掉空白、標點，英文不分大小寫
+const normalize = function (text) {
+    return String(text === undefined || text === null ? '' : text)
+        .toLowerCase()
+        .replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
+};
+
+const contains = function (text, phrase) {
+    const p = normalize(phrase);
+    if (!p) return false;
+    return normalize(text).indexOf(p) >= 0;
+};
+
+/**
+ * 從 SpeechRecognition 的 result 事件取出確定的句子和還沒確定的文字。
+ * results 是 SpeechRecognitionResultList（或同樣形狀的陣列），只看 resultIndex 之後的部分。
+ */
+const readResults = function (results, resultIndex) {
+    const finals = [];
+    let interim = '';
+    for (let i = resultIndex || 0; i < results.length; i++) {
+        const r = results[i];
+        if (!r || !r.length || !r[0]) continue;
+        const t = String(r[0].transcript || '').trim();
+        if (!t) continue;
+        if (r.isFinal) finals.push(t);
+        else interim += t;
+    }
+    return {finals, interim};
+};
+
+// 這些錯誤重新開始也沒用，要停下來讓使用者處理
+const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported',
+    'unsupported'];
+const isFatal = function (error) {
+    return FATAL_ERRORS.indexOf(error) >= 0;
+};
+
+/**
+ * 辨識自己結束時要不要重新開始：使用者還沒按暫停、不是嚴重錯誤，
+ * 而且沒有連續很快就結束（避免網路斷線時一直重開）。
+ * quickEnds：連續「開始不到 minRunMs 就結束」的次數（包含這一次）。
+ */
+const MAX_QUICK_ENDS = 5;
+const shouldRestart = function (wanted, lastError, quickEnds) {
+    if (!wanted) return false;
+    if (isFatal(lastError)) return false;
+    return quickEnds < MAX_QUICK_ENDS;
+};
+
+module.exports = {
+    LANGS,
+    DEFAULT_LANG,
+    matchLang,
+    isCJK,
+    joinText,
+    normalize,
+    contains,
+    readResults,
+    isFatal,
+    shouldRestart,
+    MAX_QUICK_ENDS
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+exports.name = {
+    'en': "Speech to Text",
+    'zh-tw': "語音轉文字"
+};
+
+// new/ 注入版（id speechToText）的積木分類名稱，和原作者的「語音轉文字」分開
+exports.nameNew = {
+    'en': "Speech Recognition",
+    'zh-tw': "語音辨識"
+};
+
+exports.voicetoTEXT = {
+    'en': "transcribed text",
+    'zh-tw': "語音文字"
+};
+
+exports.pauseVoice = {
+    'en': "pause speech to text",
+    'zh-tw': "暫停語音辨識"
+};
+
+exports.nullTEXT = {
+    'en': "clear transcribed text",
+    'zh-tw': "清除語音文字"
+};
+
+exports.beginVoice = {
+    'en': "launch speech to text",
+    'zh-tw': "語音辨識開始"
+};
+
+// 選單顯示的文字；存進專案的值固定用 stt-core.js 的 LANGS[].value（原作者中文介面的文字）
+exports.lang_List = {
+    'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
+    'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語'],
+};
+
+exports.setLang ={
+    'en': "Lang set [LANG]",
+    'zh-tw': "語音設為[LANG]"
+};
+
+exports.listenAndWait = {
+    'en': "listen and wait for a sentence",
+    'zh-tw': "語音辨識一句話並等待"
+};
+
+exports.whenSentence = {
+    'en': "when a sentence is recognized",
+    'zh-tw': "當辨識到一句話"
+};
+
+exports.whenHeard = {
+    'en': "when I hear [TEXT]",
+    'zh-tw': "當聽到 [TEXT]"
+};
+
+exports.whenHeardDefault = {
+    'en': "hello",
+    'zh-tw': "你好"
+};
+
+exports.interimText = {
+    'en': "text being spoken",
+    'zh-tw': "還沒說完的文字"
+};
+
+exports.allText = {
+    'en': "all transcribed text",
+    'zh-tw': "全部語音文字"
+};
+
+exports.isListening = {
+    'en': "listening?",
+    'zh-tw': "正在語音辨識？"
+};
+
+exports.errorText = {
+    'en': "speech recognition error",
+    'zh-tw': "語音辨識錯誤訊息"
+};
+
+// 錯誤代碼（SpeechRecognitionErrorEvent.error 與自訂的）→ 給學生看的訊息
+exports.errors = {
+    'unsupported': {
+        'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
+        'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
+    },
+    'not-allowed': {
+        'en': "Microphone permission was denied.",
+        'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
+    },
+    'service-not-allowed': {
+        'en': "The speech recognition service is not allowed in this browser.",
+        'zh-tw': "瀏覽器不允許使用語音辨識服務"
+    },
+    'audio-capture': {
+        'en': "No microphone was found.",
+        'zh-tw': "找不到麥克風"
+    },
+    'network': {
+        'en': "Network error. Speech recognition needs an internet connection.",
+        'zh-tw': "網路錯誤，語音辨識需要連上網路"
+    },
+    'language-not-supported': {
+        'en': "This language is not supported.",
+        'zh-tw': "不支援這個語言"
+    },
+    'bad-lang': {
+        'en': "Unknown language.",
+        'zh-tw': "看不懂這個語言設定"
+    },
+    'stopped': {
+        'en': "Speech recognition stopped. Please start it again.",
+        'zh-tw': "語音辨識停止了，請重新開始"
+    }
+};
 
 
 /***/ },
@@ -167633,6 +168288,23 @@ const translationMap = {
   featured: true,
   disabled: false,
   internetConnectionRequired: false,
+  useAutoScan: false
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Speech Recognition",
+    id: "gui.extension.speechToText.title"
+  }),
+  extensionId: "speechToText",
+  collaborator: "estea chen",
+  iconURL: "static/osep/speechToText.png",
+  insetIconURL: "static/osep/speechToText-small.svg",
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Turn what you say into text (Chrome / Edge).",
+    id: "gui.extension.speechToText.description"
+  }),
+  featured: true,
+  disabled: false,
+  internetConnectionRequired: true,
   useAutoScan: false
 }]);
 
@@ -464726,6 +465398,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.thingSpeakIoT.description":"寫入、讀取 ThingSpeak 頻道的資料（修正版）",
     "gui.extension.qrScanner.title":"QR Code 掃描",
     "gui.extension.qrScanner.description":"用攝影機或舞台畫面掃描 QR Code（修正版）",
+    "gui.extension.speechToText.title":"語音辨識",
+    "gui.extension.speechToText.description":"把說的話轉成文字（修正版，限 Chrome／Edge）",
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",
     "gui.extension.llmstudio.title":"LLM Studio AI",
     "gui.extension.urltxt.description": "訪問網站和取得文字檔內容",
