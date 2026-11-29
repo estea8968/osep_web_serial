@@ -74206,7 +74206,8 @@ const builtinExtensions = {
   keywordRisk: () => __webpack_require__(/*! ../extensions/scratch3_keywordRisk */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js"),
   thingSpeakIoT: () => __webpack_require__(/*! ../extensions/scratch3_thingSpeakIoT */ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/index.js"),
   qrScanner: () => __webpack_require__(/*! ../extensions/scratch3_qrScanner */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/index.js"),
-  speechToText: () => __webpack_require__(/*! ../extensions/scratch3_speechToText */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js")
+  speechToText: () => __webpack_require__(/*! ../extensions/scratch3_speechToText */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js"),
+  textToSpeech: () => __webpack_require__(/*! ../extensions/scratch3_textToSpeech */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js")
 };
 builtinExtensions['qrcode'] = () => __webpack_require__(/*! ../extensions/scratch3_qrcode */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js");
 builtinExtensions['tmpose2scratch'] = () => __webpack_require__(/*! ../extensions/scratch3_tmpose2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_tmpose2scratch/index.js");
@@ -94799,6 +94800,1506 @@ exports.errors = {
         'en': "Speech recognition stopped. Please start it again.",
         'zh-tw': "語音辨識停止了，請重新開始"
     }
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始程式：Scratch Foundation（scratch-vm 的 scratch3_text2speech，BSD-3-Clause，Copyright (c) 2016, MIT）
+// Copyright (c) 2026 Andrew Yang（改寫）
+// SPDX-License-Identifier: BSD-3-Clause
+//
+// 2026-11-29 Andrew Yang 改寫：
+// - 新增瀏覽器內建聲音（speechSynthesis）：Windows／Edge／Chrome／Mac 的聲音，例如台灣國語的
+//   Hanhan、Yating、Zhiwei、Edge 的 HsiaoChen（線上）、Chrome 的 Google 國語（臺灣）
+// - 用「瀏覽器聲音設為」選了瀏覽器聲音就用瀏覽器唸；用「語音設為」（中音、男高音…）就照原本用 Scratch 語音服務
+//   瀏覽器唸不出來（沒有聲音、出錯）時改用 Scratch 語音服務
+// - 長句自動切段（原本超過 128 字直接截掉）、出錯會記在「朗讀錯誤訊息」（原本只在主控台記一行）
+// - 新增：開始唸（不等待）、停止唸、語速、音高、音量、正在唸？、目前聲音、瀏覽器聲音數量、第 N 個瀏覽器聲音
+// 原本 3 塊積木的 opcode、文字（Scratch 官方翻譯）、選單值都不變；語言一樣存在舞台的 textToSpeechLanguage。
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const languageNames = __webpack_require__(/*! scratch-translate-extension-languages */ "./node_modules/scratch-translate-extension-languages/languages.json");
+
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const Cast = __webpack_require__(/*! ../../util/cast */ "./node_modules/scratch-vm/src/util/cast.js");
+const MathUtil = __webpack_require__(/*! ../../util/math-util */ "./node_modules/scratch-vm/src/util/math-util.js");
+const Clone = __webpack_require__(/*! ../../util/clone */ "./node_modules/scratch-vm/src/util/clone.js");
+const log = __webpack_require__(/*! ../../util/log */ "./node_modules/scratch-vm/src/util/log.js");
+const fetchModule = __webpack_require__(/*! ../../util/fetch-with-timeout */ "./node_modules/scratch-vm/src/util/fetch-with-timeout.js");
+const core = __webpack_require__(/*! ./tts-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/tts-core.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/translation.js");
+
+// 新版 scratch-vm 的 fetch-with-timeout 匯出 {fetchWithTimeout}，舊版直接匯出函式
+const fetchWithTimeout = fetchModule.fetchWithTimeout || fetchModule;
+
+// new/ 注入時 patch_new.py 會把 id 換成 textToSpeech、IS_NEW 換成 true（積木分類名稱和官方的分開）
+const EXT_ID = 'textToSpeech';
+const IS_NEW = true;
+const STATE_KEY = 'osep.' + EXT_ID;
+
+const getLocale = function () {
+    return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
+};
+
+/**
+ * Icon svg to be displayed in the blocks category menu, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iMjBweCIgaGVpZ2h0PSIyMHB4IiB2aWV3Qm94PSIwIDAgMjAgMjAiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjIgKDY3MTQ1KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5FeHRlbnNpb25zL1NvZnR3YXJlL1RleHQtdG8tU3BlZWNoLU1lbnU8L3RpdGxlPgogICAgPGRlc2M+Q3JlYXRlZCB3aXRoIFNrZXRjaC48L2Rlc2M+CiAgICA8ZyBpZD0iRXh0ZW5zaW9ucy9Tb2Z0d2FyZS9UZXh0LXRvLVNwZWVjaC1NZW51IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0idGV4dDJzcGVlY2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuMDAwMDAwLCAyLjAwMDAwMCkiIGZpbGwtcnVsZT0ibm9uemVybyI+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik01Ljc1LDguODM0NjcxNzMgQzUuNzUsOC4zMjY5NjM0NCA1LjAwMzAwNzI3LDguMDQyMjEzNzEgNC41NTYyODAxMiw4LjQ0NDE0OTk5IEwzLjIwNjI4MDEyLDkuNTI1MzU3MDIgQzIuNjk2NzMzNzgsOS45MzM0NDk2OCAyLjAzNzQ4Njc1LDEwLjE2NTg3ODggMS4zNSwxMC4xNjU4Nzg4IEwxLjE1LDEwLjE2NTg3ODggQzAuNjMyNTk2MTY1LDEwLjE2NTg3ODggMC4yNSwxMC41MTA2MDAyIDAuMjUsMTAuOTUyMDM1NSBMMC4yNSwxMy4wNjkzOTkzIEMwLjI1LDEzLjUxMDgzNDYgMC42MzI1OTYxNjUsMTMuODU1NTU2IDEuMTUsMTMuODU1NTU2IEwxLjM1LDEzLjg1NTU1NiBDMi4wNzg3Nzg0MSwxMy44NTU1NTYgMi43MjY4NjE2MSwxNC4wNjY3NjM2IDMuMjU5ODYwNDksMTQuNDk5IEw0LjU1OTIwMTQ3LDE1LjU3OTY2MDggQzUuMDEzMDkyNzYsMTUuOTU0NTM5NiA1Ljc1LDE1LjY3MzYzNDQgNS43NSwxNS4xNDE3MTI4IEw1Ljc1LDguODM0NjcxNzMgWiIgaWQ9InNwZWFrZXIiIHN0cm9rZS1vcGFjaXR5PSIwLjE1IiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSIjNEQ0RDREIj48L3BhdGg+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0xMC43MDQ4MzEzLDggQzkuNzkwNjc0NjgsOS4xMzExNDg0NyA4LjMwNjYxODQsOS43MTQyODU3MSA3LjgzMzMzMzMzLDkuNzE0Mjg1NzEgQzcuODMzMzMzMzMsOS43MTQyODU3MSA3LjUsOS43MTQyODU3MSA3LjUsOS4zODA5NTIzOCBDNy41LDkuMDg1MjI2ODQgOC4wNjIyMDE2OCw4LjkwMTk0MTY0IDguMTg5MDYwNjcsNy41Njc1NDA1OCBDNi44ODk5Njk5MSw2LjkwNjc5MDA1IDYsNS41NTczMjY4MyA2LDQgQzYsMS43OTA4NjEgNy43OTA4NjEsNC4wNTgxMjI1MWUtMTYgMTAsMCBMMTIsMCBDMTQuMjA5MTM5LC00LjA1ODEyMjUxZS0xNiAxNiwxLjc5MDg2MSAxNiw0IEMxNiw2LjIwOTEzOSAxNC4yMDkxMzksOCAxMiw4IEwxMC43MDQ4MzEzLDggWiIgaWQ9InNwZWVjaCIgZmlsbD0iIzBFQkQ4QyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+';
+
+/**
+ * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+const blockIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDBweCIgaGVpZ2h0PSI0MHB4IiB2aWV3Qm94PSIwIDAgNDAgNDAiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjIgKDY3MTQ1KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5FeHRlbnNpb25zL1NvZnR3YXJlL1RleHQtdG8tU3BlZWNoLUJsb2NrPC90aXRsZT4KICAgIDxkZXNjPkNyZWF0ZWQgd2l0aCBTa2V0Y2guPC9kZXNjPgogICAgPGcgaWQ9IkV4dGVuc2lvbnMvU29mdHdhcmUvVGV4dC10by1TcGVlY2gtQmxvY2siIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZS1vcGFjaXR5PSIwLjE1Ij4KICAgICAgICA8ZyBpZD0idGV4dDJzcGVlY2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQuMDAwMDAwLCA0LjAwMDAwMCkiIGZpbGwtcnVsZT0ibm9uemVybyIgc3Ryb2tlPSIjMDAwMDAwIj4KICAgICAgICAgICAgPHBhdGggZD0iTTExLjUsMTcuNjY5MzQzNSBDMTEuNSwxNi42NTM5MjY5IDEwLjAwNjAxNDUsMTYuMDg0NDI3NCA5LjExMjU2MDI0LDE2Ljg4ODMgTDYuNDEyNTYwMjQsMTkuMDUwNzE0IEM1LjM5MzQ2NzU1LDE5Ljg2Njg5OTQgNC4wNzQ5NzM1MSwyMC4zMzE3NTc1IDIuNywyMC4zMzE3NTc1IEwyLjMsMjAuMzMxNzU3NSBDMS4yNjUxOTIzMywyMC4zMzE3NTc1IDAuNSwyMS4wMjEyMDAzIDAuNSwyMS45MDQwNzEgTDAuNSwyNi4xMzg3OTg2IEMwLjUsMjcuMDIxNjY5MyAxLjI2NTE5MjMzLDI3LjcxMTExMiAyLjMsMjcuNzExMTEyIEwyLjcsMjcuNzExMTEyIEM0LjE1NzU1NjgyLDI3LjcxMTExMiA1LjQ1MzcyMzIyLDI4LjEzMzUyNzEgNi41MTk3MjA5OCwyOC45OTggTDkuMTE4NDAyOTMsMzEuMTU5MzIxNiBDMTAuMDI2MTg1NSwzMS45MDkwNzkzIDExLjUsMzEuMzQ3MjY4OSAxMS41LDMwLjI4MzQyNTUgTDExLjUsMTcuNjY5MzQzNSBaIiBpZD0ic3BlYWtlciIgZmlsbD0iIzRENEQ0RCI+PC9wYXRoPgogICAgICAgICAgICA8cGF0aCBkPSJNMjEuNjQzNjA2NiwxNi41IEMxOS45NzcwMDk5LDE4LjQzNzAyMzQgMTcuMTA1MDI3NSwxOS45Mjg1NzE0IDE1LjY2NjY2NjcsMTkuOTI4NTcxNCBDMTUuNTEyNjM5NywxOS45Mjg1NzE0IDE1LjMxNjYyOTIsMTkuODk1OTAzIDE1LjEwOTcyNjUsMTkuNzkyNDUxNyBDMTQuNzM3NjAzOSwxOS42MDYzOTA0IDE0LjUsMTkuMjQ5OTg0NiAxNC41LDE4Ljc2MTkwNDggQzE0LjUsMTguNjU2ODA0MSAxNC41MTcwNTU1LDE4LjU1NDUwNzYgMTQuNTQ5NDQ2NywxOC40NTQwODQ0IEMxNC42MjU3NTQ1LDE4LjIxNzUwNjMgMTUuMTczNTcyMSwxNy40Njc1MzEgMTUuMjc3MjA3MSwxNy4yODA5ODgxIEMxNS41NDYzNTI2LDE2Ljc5NjUyNjEgMTUuNzM5MDI1LDE2LjIwNjM1NjEgMTUuODQzMjg5MSwxNS40MTYwMDM0IEMxMy4xODk3MDA1LDEzLjkyNjgzNjkgMTEuNSwxMS4xMTM5NjY4IDExLjUsOCBDMTEuNSwzLjMwNTU3OTYzIDE1LjMwNTU3OTYsLTAuNSAyMCwtMC41IEwyNCwtMC41IEMyOC42OTQ0MjA0LC0wLjUgMzIuNSwzLjMwNTU3OTYzIDMyLjUsOCBDMzIuNSwxMi42OTQ0MjA0IDI4LjY5NDQyMDQsMTYuNSAyNCwxNi41IEwyMS42NDM2MDY2LDE2LjUgWiIgaWQ9InNwZWVjaCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+';
+
+/**
+ * The url of the synthesis server.
+ * @type {string}
+ */
+const SERVER_HOST = 'https://synthesis-service.scratch.mit.edu';
+
+/**
+ * How long to wait in ms before timing out requests to synthesis server.
+ * @type {int}
+ */
+const SERVER_TIMEOUT = 10000; // 10 seconds
+
+/**
+ * Volume for playback of speech sounds, as a percentage.
+ * @type {number}
+ */
+const SPEECH_VOLUME = 250;
+
+/**
+ * An id for one of the voices.
+ */
+const ALTO_ID = 'ALTO';
+
+/**
+ * An id for one of the voices.
+ */
+const TENOR_ID = 'TENOR';
+
+/**
+ * An id for one of the voices.
+ */
+const SQUEAK_ID = 'SQUEAK';
+
+/**
+ * An id for one of the voices.
+ */
+const GIANT_ID = 'GIANT';
+
+/**
+ * An id for one of the voices.
+ */
+const KITTEN_ID = 'KITTEN';
+
+/**
+ * Playback rate for the tenor voice, for cases where we have only a female gender voice.
+ */
+const FEMALE_TENOR_RATE = 0.89; // -2 semitones
+
+/**
+ * Playback rate for the giant voice, for cases where we have only a female gender voice.
+ */
+const FEMALE_GIANT_RATE = 0.79; // -4 semitones
+
+/**
+ * Language ids. The value for each language id is a valid Scratch locale.
+ */
+const ARABIC_ID = 'ar';
+const CHINESE_ID = 'zh-cn';
+const DANISH_ID = 'da';
+const DUTCH_ID = 'nl';
+const ENGLISH_ID = 'en';
+const FRENCH_ID = 'fr';
+const GERMAN_ID = 'de';
+const HINDI_ID = 'hi';
+const ICELANDIC_ID = 'is';
+const ITALIAN_ID = 'it';
+const JAPANESE_ID = 'ja';
+const KOREAN_ID = 'ko';
+const NORWEGIAN_ID = 'nb';
+const POLISH_ID = 'pl';
+const PORTUGUESE_BR_ID = 'pt-br';
+const PORTUGUESE_ID = 'pt';
+const ROMANIAN_ID = 'ro';
+const RUSSIAN_ID = 'ru';
+const SPANISH_ID = 'es';
+const SPANISH_419_ID = 'es-419';
+const SWEDISH_ID = 'sv';
+const TURKISH_ID = 'tr';
+const WELSH_ID = 'cy';
+
+/**
+ * Class for the text2speech blocks.
+ * @constructor
+ */
+class Scratch3Text2SpeechBlocks {
+    constructor (runtime) {
+        /**
+         * The runtime instantiating this block package.
+         * @type {Runtime}
+         */
+        this.runtime = runtime;
+
+        /**
+         * Map of soundPlayers by sound id.
+         * @type {Map<string, SoundPlayer>}
+         */
+        this._soundPlayers = new Map();
+
+        this._stopAllSpeech = this._stopAllSpeech.bind(this);
+        if (this.runtime) {
+            this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
+        }
+
+        this._onTargetCreated = this._onTargetCreated.bind(this);
+        if (this.runtime) {
+            runtime.on('targetWasCreated', this._onTargetCreated);
+        }
+
+        /**
+         * A list of all Scratch locales that are supported by the extension.
+         * @type {Array}
+         */
+        this._supportedLocales = this._getSupportedLocales();
+
+        // 瀏覽器內建聲音
+        this._synth = (typeof window !== 'undefined' && window.speechSynthesis &&
+            typeof window.SpeechSynthesisUtterance === 'function') ? window.speechSynthesis : null;
+        this._voices = [];
+        this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
+        this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
+        this._speaking = 0;
+        this._error = '';
+        this._stopToken = 0;
+        this._loadVoices();
+        if (this._synth && this._synth.addEventListener) {
+            this._synth.addEventListener('voiceschanged', () => this._loadVoices());
+        }
+    }
+
+    /**
+     * An object with info for each voice.
+     */
+    get VOICE_INFO () {
+        return {
+            [ALTO_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.alto',
+                    default: 'alto',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'female',
+                playbackRate: 1
+            },
+            [TENOR_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.tenor',
+                    default: 'tenor',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'male',
+                playbackRate: 1
+            },
+            [SQUEAK_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.squeak',
+                    default: 'squeak',
+                    description: 'Name for a funny voice with a high pitch.'
+                }),
+                gender: 'female',
+                playbackRate: 1.19 // +3 semitones
+            },
+            [GIANT_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.giant',
+                    default: 'giant',
+                    description: 'Name for a funny voice with a low pitch.'
+                }),
+                gender: 'male',
+                playbackRate: 0.84 // -3 semitones
+            },
+            [KITTEN_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.kitten',
+                    default: 'kitten',
+                    description: 'A baby cat.'
+                }),
+                gender: 'female',
+                playbackRate: 1.41 // +6 semitones
+            }
+        };
+    }
+
+    /**
+     * An object with information for each language.
+     *
+     * A note on the different sets of locales referred to in this extension:
+     *
+     * SCRATCH LOCALE
+     *      Set by the editor, and used to store the language state in the project.
+     *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
+     * SUPPORTED LOCALE
+     *      A Scratch locale that has a corresponding extension locale.
+     * EXTENSION LOCALE
+     *      A locale corresponding to one of the available spoken languages
+     *      in the extension. There can be multiple supported locales for a single
+     *      extension locale. For example, for both written versions of chinese,
+     *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
+     *      are two supported locales, with a single extension locale.
+     * SPEECH SYNTH LOCALE
+     *      A different locale code system, used by our speech synthesis service.
+     *      Each extension locale has a speech synth locale.
+     */
+    get LANGUAGE_INFO () {
+        return {
+            [ARABIC_ID]: {
+                name: 'Arabic',
+                locales: ['ar'],
+                speechSynthLocale: 'arb',
+                singleGender: true
+            },
+            [CHINESE_ID]: {
+                name: 'Chinese (Mandarin)',
+                locales: ['zh-cn', 'zh-tw'],
+                speechSynthLocale: 'cmn-CN',
+                singleGender: true
+            },
+            [DANISH_ID]: {
+                name: 'Danish',
+                locales: ['da'],
+                speechSynthLocale: 'da-DK'
+            },
+            [DUTCH_ID]: {
+                name: 'Dutch',
+                locales: ['nl'],
+                speechSynthLocale: 'nl-NL'
+            },
+            [ENGLISH_ID]: {
+                name: 'English',
+                locales: ['en'],
+                speechSynthLocale: 'en-US'
+            },
+            [FRENCH_ID]: {
+                name: 'French',
+                locales: ['fr'],
+                speechSynthLocale: 'fr-FR'
+            },
+            [GERMAN_ID]: {
+                name: 'German',
+                locales: ['de'],
+                speechSynthLocale: 'de-DE'
+            },
+            [HINDI_ID]: {
+                name: 'Hindi',
+                locales: ['hi'],
+                speechSynthLocale: 'hi-IN',
+                singleGender: true
+            },
+            [ICELANDIC_ID]: {
+                name: 'Icelandic',
+                locales: ['is'],
+                speechSynthLocale: 'is-IS'
+            },
+            [ITALIAN_ID]: {
+                name: 'Italian',
+                locales: ['it'],
+                speechSynthLocale: 'it-IT'
+            },
+            [JAPANESE_ID]: {
+                name: 'Japanese',
+                locales: ['ja', 'ja-hira'],
+                speechSynthLocale: 'ja-JP'
+            },
+            [KOREAN_ID]: {
+                name: 'Korean',
+                locales: ['ko'],
+                speechSynthLocale: 'ko-KR',
+                singleGender: true
+            },
+            [NORWEGIAN_ID]: {
+                name: 'Norwegian',
+                locales: ['nb', 'nn'],
+                speechSynthLocale: 'nb-NO',
+                singleGender: true
+            },
+            [POLISH_ID]: {
+                name: 'Polish',
+                locales: ['pl'],
+                speechSynthLocale: 'pl-PL'
+            },
+            [PORTUGUESE_BR_ID]: {
+                name: 'Portuguese (Brazilian)',
+                locales: ['pt-br'],
+                speechSynthLocale: 'pt-BR'
+            },
+            [PORTUGUESE_ID]: {
+                name: 'Portuguese (European)',
+                locales: ['pt'],
+                speechSynthLocale: 'pt-PT'
+            },
+            [ROMANIAN_ID]: {
+                name: 'Romanian',
+                locales: ['ro'],
+                speechSynthLocale: 'ro-RO',
+                singleGender: true
+            },
+            [RUSSIAN_ID]: {
+                name: 'Russian',
+                locales: ['ru'],
+                speechSynthLocale: 'ru-RU'
+            },
+            [SPANISH_ID]: {
+                name: 'Spanish (European)',
+                locales: ['es'],
+                speechSynthLocale: 'es-ES'
+            },
+            [SPANISH_419_ID]: {
+                name: 'Spanish (Latin American)',
+                locales: ['es-419'],
+                speechSynthLocale: 'es-US'
+            },
+            [SWEDISH_ID]: {
+                name: 'Swedish',
+                locales: ['sv'],
+                speechSynthLocale: 'sv-SE',
+                singleGender: true
+            },
+            [TURKISH_ID]: {
+                name: 'Turkish',
+                locales: ['tr'],
+                speechSynthLocale: 'tr-TR',
+                singleGender: true
+            },
+            [WELSH_ID]: {
+                name: 'Welsh',
+                locales: ['cy'],
+                speechSynthLocale: 'cy-GB',
+                singleGender: true
+            }
+        };
+    }
+
+    /**
+     * The key to load & store a target's text2speech state.
+     * @return {string} The key.
+     */
+    static get STATE_KEY () {
+        return STATE_KEY;
+    }
+
+    /**
+     * The default state, to be used when a target has no existing state.
+     * @type {Text2SpeechState}
+     */
+    static get DEFAULT_TEXT2SPEECH_STATE () {
+        return {
+            voiceId: ALTO_ID,
+            engine: 'scratch', // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
+            browserVoice: 'auto',
+            rate: 100,
+            pitch: 100,
+            volume: 100
+        };
+    }
+
+    /**
+     * A default language to use for speech synthesis.
+     * @type {string}
+     */
+    get DEFAULT_LANGUAGE () {
+        return ENGLISH_ID;
+    }
+
+    /**
+     * @param {Target} target - collect  state for this target.
+     * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
+     * @private
+     */
+    _getState (target) {
+        let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+        if (!state) {
+            state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
+            target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
+        }
+        return state;
+    }
+
+    /**
+     * When a Target is cloned, clone the state.
+     * @param {Target} newTarget - the newly created target.
+     * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
+     * @listens Runtime#event:targetWasCreated
+     * @private
+     */
+    _onTargetCreated (newTarget, sourceTarget) {
+        if (sourceTarget) {
+            const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+            if (state) {
+                newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
+            }
+        }
+    }
+
+    /**
+     * @returns {object} metadata for this extension and its blocks.
+     */
+    getInfo () {
+        // Only localize the default input to the "speak" block if we are in a
+        // supported language.
+        let defaultTextToSpeak = 'hello';
+        if (this.isSupportedLanguage(this.getEditorLanguage())) {
+            defaultTextToSpeak = formatMessage({
+                id: 'text2speech.defaultTextToSpeak',
+                default: 'hello',
+                description: 'hello: the default text to speak'
+            });
+        }
+
+        const L = getLocale();
+        return {
+            id: 'textToSpeech',
+            name: IS_NEW ? msg.nameNew[L] : formatMessage({
+                id: 'text2speech.categoryName',
+                default: 'Text to Speech',
+                description: 'Name of the Text to Speech extension.'
+            }),
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            blocks: [
+                {
+                    opcode: 'speakAndWait',
+                    text: formatMessage({
+                        id: 'text2speech.speakAndWaitBlock',
+                        default: 'speak [WORDS]',
+                        description: 'Speak some words.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'speak',
+                    text: msg.speak[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'stopSpeaking',
+                    text: msg.stopSpeaking[L],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'setVoice',
+                    text: formatMessage({
+                        id: 'text2speech.setVoiceBlock',
+                        default: 'set voice to [VOICE]',
+                        description: 'Set the voice for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOICE: {
+                            type: ArgumentType.STRING,
+                            menu: 'voices',
+                            defaultValue: ALTO_ID
+                        }
+                    }
+                },
+                {
+                    opcode: 'setBrowserVoice',
+                    text: msg.setBrowserVoice[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        NAME: {
+                            type: ArgumentType.STRING,
+                            menu: 'browserVoices',
+                            defaultValue: 'auto'
+                        }
+                    }
+                },
+                {
+                    opcode: 'setLanguage',
+                    text: formatMessage({
+                        id: 'text2speech.setLanguageBlock',
+                        default: 'set language to [LANGUAGE]',
+                        description: 'Set the language for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANGUAGE: {
+                            type: ArgumentType.STRING,
+                            menu: 'languages',
+                            defaultValue: this.getCurrentLanguage()
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setRate',
+                    text: msg.setRate[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        RATE: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setPitch',
+                    text: msg.setPitch[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        PITCH: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setVolume',
+                    text: msg.setVolume[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOLUME: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'isSpeaking',
+                    text: msg.isSpeaking[L],
+                    blockType: BlockType.BOOLEAN
+                },
+                {
+                    opcode: 'currentVoice',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.currentVoice[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceCount',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceCount[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceNameAt',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceNameAt[L],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {type: ArgumentType.NUMBER, defaultValue: 1}
+                    }
+                },
+                {
+                    opcode: 'errorText',
+                    text: msg.errorText[L],
+                    blockType: BlockType.REPORTER
+                }
+            ],
+            menus: {
+                voices: {
+                    acceptReporters: true,
+                    items: this.getVoiceMenu()
+                },
+                languages: {
+                    acceptReporters: true,
+                    items: this.getLanguageMenu()
+                },
+                browserVoices: {
+                    acceptReporters: true,
+                    items: 'getBrowserVoiceMenu'
+                }
+            }
+        };
+    }
+
+    /**
+     * Get the language code currently set in the editor, or fall back to the
+     * browser locale.
+     * @return {string} a Scratch locale code.
+     */
+    getEditorLanguage () {
+        const locale = formatMessage.setup().locale ||
+            navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
+        return locale.toLowerCase();
+    }
+
+    /**
+     * Get the language code currently set for the extension.
+     * @returns {string} a Scratch locale code.
+     */
+    getCurrentLanguage () {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return this.DEFAULT_LANGUAGE;
+        // If no language has been set, set it to the editor locale (or default).
+        if (!stage.textToSpeechLanguage) {
+            this.setCurrentLanguage(this.getEditorLanguage());
+        }
+        return stage.textToSpeechLanguage;
+    }
+
+    /**
+     * Set the language code for the extension.
+     * It is stored in the stage so it can be saved and loaded with the project.
+     * @param {string} locale a locale code.
+     */
+    setCurrentLanguage (locale) {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return;
+
+        if (this.isSupportedLanguage(locale)) {
+            stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
+        }
+
+        // Support language names dropped onto the menu via reporter block
+        // such as a variable containing a language name (in any language),
+        // or the translate extension's language reporter.
+        const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
+        if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
+            stage.textToSpeechLanguage =
+                this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
+        }
+
+        // If the language is null, set it to the default language.
+        // This can occur e.g. if the extension was loaded with the editor
+        // set to a language that is not in the list.
+        if (!stage.textToSpeechLanguage) {
+            stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
+        }
+    }
+
+    /**
+     * Get the extension locale for a supported locale, or null.
+     * @param {string} locale a locale code.
+     * @returns {?string} a locale supported by the extension.
+     */
+    _getExtensionLocaleForSupportedLocale (locale) {
+        for (const lang in this.LANGUAGE_INFO) {
+            if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
+                return lang;
+            }
+        }
+        log.error(`cannot find extension locale for locale ${locale}`);
+    }
+
+    /**
+     * Get the locale code used by the speech synthesis server corresponding to
+     * the current language code set for the extension.
+     * @returns {string} a speech synthesis locale.
+     */
+    _getSpeechSynthLocale () {
+        let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
+            speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
+        }
+        return speechSynthLocale;
+    }
+
+    /**
+     * Get an array of the locales supported by this extension.
+     * @returns {Array} An array of locale strings.
+     */
+    _getSupportedLocales () {
+        return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) =>
+            acc.concat(this.LANGUAGE_INFO[lang].locales), []);
+    }
+
+    /**
+     * Check if a Scratch language code is in the list of supported languages for the
+     * speech synthesis service.
+     * @param {string} languageCode the language code to check.
+     * @returns {boolean} true if the language code is supported.
+     */
+    isSupportedLanguage (languageCode) {
+        return this._supportedLocales.includes(languageCode);
+    }
+
+    /**
+     * Get the menu of voices for the "set voice" block.
+     * @return {array} the text and value for each menu item.
+     */
+    getVoiceMenu () {
+        return Object.keys(this.VOICE_INFO).map(voiceId => ({
+            text: this.VOICE_INFO[voiceId].name,
+            value: voiceId
+        }));
+    }
+
+    /**
+     * Get the localized menu of languages for the "set language" block.
+     * For each language:
+     *   if there is a custom translated spoken language name, use that;
+     *   otherwise use the translation in the languageNames menuMap;
+     *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
+     * @return {array} the text and value for each menu item.
+     */
+    getLanguageMenu () {
+        const editorLanguage = this.getEditorLanguage();
+        // Get the array of localized language names
+        const localizedNameMap = {};
+        let nameArray = languageNames.menuMap[editorLanguage];
+        if (nameArray) {
+            // Also get any localized names of spoken languages
+            let spokenNameArray = [];
+            if (languageNames.spokenLanguages) {
+                spokenNameArray = languageNames.spokenLanguages[editorLanguage];
+                nameArray = nameArray.concat(spokenNameArray);
+            }
+            // Create a map of language code to localized name
+            // The localized spoken language names have been concatenated onto
+            // the end of the name array, so the result of the forEach below is
+            // when there is both a written language name (e.g. 'Chinese
+            // (simplified)') and a spoken language name (e.g. 'Chinese
+            // (Mandarin)', we always use the spoken version.
+            nameArray.forEach(lang => {
+                localizedNameMap[lang.code] = lang.name;
+            });
+        }
+
+        return Object.keys(this.LANGUAGE_INFO).map(key => {
+            let name = this.LANGUAGE_INFO[key].name;
+            const localizedName = localizedNameMap[key];
+            if (localizedName) {
+                name = localizedName;
+            }
+            // Uppercase the first character of the name
+            name = name.charAt(0).toUpperCase() + name.slice(1);
+            return {
+                text: name,
+                value: key
+            };
+        });
+    }
+
+    /**
+     * Set the voice for speech synthesis for this sprite.
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    setVoice (args, util) {
+        const state = this._getState(util.target);
+
+        let voice = args.VOICE;
+
+        // If the arg is a dropped number, treat it as a voice index
+        let voiceNum = parseInt(voice, 10);
+        if (!isNaN(voiceNum)) {
+            voiceNum -= 1; // Treat dropped args as one-indexed
+            voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
+            voice = Object.keys(this.VOICE_INFO)[voiceNum];
+        }
+
+        // Only set the voice if the arg is a valid voice id.
+        if (Object.keys(this.VOICE_INFO).includes(voice)) {
+            state.voiceId = voice;
+            state.engine = 'scratch';
+        }
+    }
+
+    /**
+     * Set the language for speech synthesis.
+     * @param  {object} args Block arguments
+     */
+    setLanguage (args) {
+        this.setCurrentLanguage(args.LANGUAGE);
+    }
+
+    /**
+     * Stop all currently playing speech sounds.
+     */
+    _stopAllSpeech () {
+        this._stopToken++;
+        this._soundPlayers.forEach(player => {
+            player.stop();
+        });
+        if (this._synth) {
+            try {
+                this._synth.cancel();
+            } catch (e) {
+                log.warn(e);
+            }
+        }
+        Array.from(this._pending).forEach(entry => entry.resolve());
+        this._pending.clear();
+    }
+
+    // ---------- 瀏覽器內建聲音 ----------
+
+    _loadVoices () {
+        if (!this._synth) return;
+        try {
+            this._voices = this._synth.getVoices() || [];
+        } catch (e) {
+            this._voices = [];
+        }
+    }
+
+    /**
+     * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
+     * @returns {Promise} 載入好（或等不到）就 resolve
+     */
+    _waitVoices () {
+        this._loadVoices();
+        if (!this._synth || this._voices.length) return Promise.resolve();
+        return new Promise(resolve => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                this._loadVoices();
+                resolve();
+            };
+            if (this._synth.addEventListener) {
+                this._synth.addEventListener('voiceschanged', finish);
+            }
+            setTimeout(finish, 1500);
+        });
+    }
+
+    /**
+     * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
+     * @returns {Array<SpeechSynthesisVoice>} 聲音
+     */
+    _langVoices () {
+        this._loadVoices();
+        const lang = this.getCurrentLanguage();
+        const info = this.LANGUAGE_INFO[lang];
+        const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
+        return core.rankVoices(this._voices, prefs);
+    }
+
+    /**
+     * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
+     * @param {object} state 角色的狀態
+     * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
+     * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
+     */
+    _pickVoice (state, report) {
+        if (state.browserVoice && state.browserVoice !== 'auto') {
+            const v = core.findVoice(this._voices, state.browserVoice);
+            if (v) return v;
+            if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
+        }
+        return this._langVoices()[0] || null;
+    }
+
+    /**
+     * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
+     * @returns {Array} 選單項目
+     */
+    getBrowserVoiceMenu () {
+        const L = getLocale();
+        const items = [{text: msg.autoVoice[L], value: 'auto'}];
+        const voices = this._langVoices();
+        voices.forEach(v => {
+            items.push({text: `${core.shortName(v.name, msg.online[L])} (${v.lang})`, value: v.name});
+        });
+        if (!voices.length && !this._voices.length) items.push({text: msg.noVoice[L], value: 'auto'});
+        return items;
+    }
+
+    // ---------- 念 ----------
+
+    /**
+     * Convert the provided text into speech and play it.
+     * 長句會切成幾段依序念。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     * @return {Promise} A promise that resolves after playing the sound
+     */
+    speakAndWait (args, util) {
+        return this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    /**
+     * 開始念，不等念完就往下執行。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    speak (args, util) {
+        this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    stopSpeaking () {
+        this._stopAllSpeech();
+    }
+
+    _speak (text, target) {
+        const state = this._getState(target);
+        const token = this._stopToken;
+        this._error = '';
+        let useBrowser = state.engine === 'browser';
+        if (useBrowser && !this._synth) {
+            this._error = msg.errNoBrowser[getLocale()];
+            useBrowser = false;
+        }
+        const chunks = core.splitText(text, core.MAX_CHUNK);
+        if (!chunks.length) return Promise.resolve();
+
+        this._speaking++;
+        let p = Promise.resolve();
+        chunks.forEach(chunk => {
+            p = p.then(() => {
+                if (token !== this._stopToken) return;
+                return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
+            });
+        });
+        const done = () => {
+            this._speaking = Math.max(0, this._speaking - 1);
+        };
+        return p.then(done, err => {
+            log.warn(err);
+            done();
+        });
+    }
+
+    /**
+     * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
+     * @param {string} text 文字
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號（中途按了停止就不念）
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakBrowser (text, state, token) {
+        return this._waitVoices().then(() => {
+            if (token !== this._stopToken) return;
+            const voice = this._pickVoice(state, true);
+            // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
+            if (!voice) return this._speakScratch(text, state, token);
+
+            return new Promise(resolve => {
+                const u = new window.SpeechSynthesisUtterance(text);
+                u.voice = voice;
+                u.lang = voice.lang;
+                u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
+                u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
+                u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
+
+                let finished = false;
+                let started = false;
+                let timer = null;
+                let poll = null;
+                const entry = {};
+                const finish = err => {
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    clearInterval(poll);
+                    this._utterances.delete(u);
+                    this._pending.delete(entry);
+                    resolve(err || null);
+                };
+                entry.resolve = () => finish(null);
+                this._pending.add(entry);
+                this._utterances.add(u);
+                u.onstart = () => {
+                    started = true;
+                };
+                u.onend = () => finish(null);
+                u.onerror = e => finish((e && e.error) || 'error');
+
+                // Chrome 有時會卡在暫停狀態
+                if (this._synth.paused) this._synth.resume();
+                this._synth.speak(u);
+                // 保險：瀏覽器有時不叫 onend
+                timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
+                poll = setInterval(() => {
+                    if (started && !this._synth.speaking) finish(null);
+                }, 300);
+            }).then(err => {
+                if (!err || err === 'interrupted' || err === 'canceled') return;
+                if (token !== this._stopToken) return;
+                this._error = msg.errBrowser[getLocale()] + err;
+                log.warn(this._error);
+                return this._speakScratch(text, state, token);
+            });
+        });
+    }
+
+    /**
+     * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
+     * @param {string} text 文字（最多 128 字）
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakScratch (text, state, token) {
+        let words = text;
+        let locale = this._getSpeechSynthLocale();
+        const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
+        const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+
+        let gender = voiceInfo.gender;
+        let playbackRate = voiceInfo.playbackRate;
+
+        // Special case for voices where the synthesis service only provides a
+        // single gender voice. In that case, always request the female voice,
+        // and set special playback rates for the tenor and giant voices.
+        if (langInfo.singleGender) {
+            gender = 'female';
+            if (state.voiceId === TENOR_ID) {
+                playbackRate = FEMALE_TENOR_RATE;
+            }
+            if (state.voiceId === GIANT_ID) {
+                playbackRate = FEMALE_GIANT_RATE;
+            }
+        }
+
+        if (state.voiceId === KITTEN_ID) {
+            words = words.replace(/\S+/g, 'meow');
+            locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        }
+
+        // 語速：Scratch 語音只能用播放速度調，音高會一起變
+        playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
+        const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
+
+        // Build up URL
+        let path = `${SERVER_HOST}/synth`;
+        path += `?locale=${locale}`;
+        path += `&gender=${gender}`;
+        path += `&text=${encodeURIComponent(words.substring(0, 128))}`;
+
+        // Perform HTTP request to get audio file
+        return fetchWithTimeout(path, {}, SERVER_TIMEOUT)
+            .then(res => {
+                if (res.status !== 200) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                return res.arrayBuffer();
+            })
+            .then(buffer => {
+                if (token !== this._stopToken) return null;
+                // Play the sound
+                const sound = {
+                    data: {
+                        buffer
+                    }
+                };
+                return this.runtime.audioEngine.decodeSoundPlayer(sound);
+            })
+            .then(soundPlayer => {
+                if (!soundPlayer || token !== this._stopToken) return;
+                this._soundPlayers.set(soundPlayer.id, soundPlayer);
+
+                soundPlayer.setPlaybackRate(playbackRate);
+
+                // Increase the volume
+                const engine = this.runtime.audioEngine;
+                const chain = engine.createEffectChain();
+                chain.set('volume', volume);
+                soundPlayer.connect(chain);
+
+                soundPlayer.play();
+                return new Promise(resolve => {
+                    soundPlayer.on('stop', () => {
+                        this._soundPlayers.delete(soundPlayer.id);
+                        resolve();
+                    });
+                });
+            })
+            .catch(err => {
+                this._error = `${msg.errService[getLocale()]}（${(err && err.message) || err}）`;
+                log.warn(err);
+            });
+    }
+
+    // ---------- 設定與狀態 ----------
+
+    setBrowserVoice (args, util) {
+        const state = this._getState(util.target);
+        state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
+        state.engine = 'browser';
+    }
+
+    setRate (args, util) {
+        this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
+    }
+
+    setPitch (args, util) {
+        this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
+    }
+
+    setVolume (args, util) {
+        this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
+    }
+
+    isSpeaking () {
+        return this._speaking > 0;
+    }
+
+    currentVoice (args, util) {
+        const state = this._getState(util.target);
+        if (state.engine === 'browser' && this._synth) {
+            const v = this._pickVoice(state, false);
+            if (v) return v.name;
+        }
+        const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+        return msg.scratchVoice[getLocale()] + info.name;
+    }
+
+    voiceCount () {
+        return this._langVoices().length;
+    }
+
+    voiceNameAt (args) {
+        const voices = this._langVoices();
+        const n = Math.floor(Cast.toNumber(args.N));
+        if (n < 1 || n > voices.length) return '';
+        return voices[n - 1].name;
+    }
+
+    errorText () {
+        return this._error;
+    }
+}
+module.exports = Scratch3Text2SpeechBlocks;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/tts-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 文字轉語音（改寫自 Scratch 官方 text2speech）不依賴 Scratch 的部分：切句、選聲音、數值範圍。
+// 可以直接用 node 測試。
+
+// MIT 語音服務一次最多 128 字；瀏覽器的線上聲音（Chrome 的 Google 聲音）念太久會中斷，也一樣切短
+const MAX_CHUNK = 120;
+
+// 句子結尾的標點優先切，其次是逗號、頓號，最後才是空白
+const STRONG = /[。！？!?；;\n]/;
+const WEAK = /[，,、：:]/;
+
+/**
+ * 把一段文字切成每段不超過 max 字的幾段，盡量在標點或空白切開。
+ * @param {string} text 文字
+ * @param {number} [max] 每段最多幾個字
+ * @returns {Array<string>} 每段文字（去掉前後空白，不含空字串）
+ */
+const splitText = function (text, max) {
+    max = max || MAX_CHUNK;
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ')
+        .trim();
+    if (!s) return [];
+    const out = [];
+    let rest = s;
+    while (rest.length > max) {
+        let cut = -1;
+        const findLast = function (re) {
+            for (let i = max - 1; i >= Math.floor(max / 3); i--) {
+                if (re.test(rest[i])) return i + 1;
+            }
+            return -1;
+        };
+        cut = findLast(STRONG);
+        if (cut < 0) cut = findLast(WEAK);
+        if (cut < 0) cut = findLast(/ /);
+        if (cut < 0) cut = max;
+        const piece = rest.slice(0, cut).trim();
+        if (piece) out.push(piece);
+        rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
+};
+
+/**
+ * 把數字限制在範圍內；不是數字就用預設值。
+ * @param {*} value 輸入
+ * @param {number} min 最小
+ * @param {number} max 最大
+ * @param {number} def 預設
+ * @returns {number} 結果
+ */
+const clamp = function (value, min, max, def) {
+    const n = Number(value);
+    if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
+    return Math.min(max, Math.max(min, n));
+};
+
+const normLang = function (lang) {
+    return String(lang || '').replace(/_/g, '-')
+        .toLowerCase();
+};
+
+/**
+ * 依 Scratch 的念出語言決定要找哪些瀏覽器語言的聲音（前面的優先）。
+ * 中文：介面是繁體中文就先找台灣（zh-TW），再找香港、大陸；其他介面先找大陸。
+ * @param {string} extLang 擴充功能的語言 id（例如 zh-cn、en、ja、es-419）
+ * @param {string} synthLocale 這個語言在 MIT 服務的代碼（例如 cmn-CN、en-US、ja-JP）
+ * @param {string} editorLocale 介面語言（例如 zh-tw）
+ * @returns {Array<string>} BCP 47 語言代碼，小寫
+ */
+const langPrefs = function (extLang, synthLocale, editorLocale) {
+    const ext = normLang(extLang);
+    const editor = normLang(editorLocale);
+    if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
+        if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
+        return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
+    }
+    const prefs = [];
+    const add = function (l) {
+        l = normLang(l);
+        if (l && prefs.indexOf(l) < 0) prefs.push(l);
+    };
+    if (ext === 'es-419') {
+        add('es-mx');
+        add('es-us');
+    }
+    if (ext === 'nb' || ext === 'nn') {
+        add('nb-no');
+        add('no');
+    }
+    if (ext === 'ar') add('ar-sa');
+    add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
+    add(ext);
+    add(ext.split('-')[0]);
+    return prefs;
+};
+
+const isNatural = function (voice) {
+    return /natural|neural|online|google/i.test(voice.name || '');
+};
+
+/**
+ * 從所有聲音裡挑出符合語言的聲音，依語言優先順序排好。
+ * 同一個語言裡，品質較好的聲音（Edge 的 Natural、Chrome 的 Google 聲音）排前面，其餘照瀏覽器的順序。
+ * @param {Array<{name: string, lang: string}>} voices speechSynthesis.getVoices() 的結果
+ * @param {Array<string>} prefs langPrefs() 的結果
+ * @returns {Array<object>} 符合的聲音
+ */
+const rankVoices = function (voices, prefs) {
+    const scored = [];
+    (voices || []).forEach((v, i) => {
+        const lang = normLang(v.lang);
+        let best = -1;
+        for (let p = 0; p < prefs.length; p++) {
+            const want = prefs[p];
+            if (lang === want || (want.indexOf('-') < 0 && lang.split('-')[0] === want)) {
+                best = p;
+                break;
+            }
+        }
+        if (best >= 0) scored.push({v, score: (best * 2) + (isNatural(v) ? 0 : 1), i});
+    });
+    scored.sort((a, b) => (a.score - b.score) || (a.i - b.i));
+    return scored.map(s => s.v);
+};
+
+/**
+ * 選單上顯示的短名稱：「Microsoft Yating - Chinese (Traditional, Taiwan)」→「Yating」，
+ * 「Microsoft HsiaoChen Online (Natural) - Chinese (Taiwan)」→「HsiaoChen（線上）」，
+ * 「Google 國語（臺灣）」維持原樣。
+ * @param {string} name 聲音名稱
+ * @param {string} [onlineLabel] 線上聲音的標記
+ * @returns {string} 短名稱
+ */
+const shortName = function (name, onlineLabel) {
+    let s = String(name || '');
+    let online = false;
+    s = s.replace(/\s+-\s+.*$/, '');
+    s = s.replace(/^Microsoft\s+/i, '');
+    if (/\s+Online\s*\(Natural\)/i.test(s)) {
+        online = true;
+        s = s.replace(/\s+Online\s*\(Natural\)/i, '');
+    }
+    s = s.trim() || String(name || '');
+    return online && onlineLabel ? s + onlineLabel : s;
+};
+
+/**
+ * 找聲音：先比完整名稱，再比短名稱（不分大小寫），最後比名稱有包含。
+ * @param {Array<object>} voices 聲音
+ * @param {string} wanted 名稱
+ * @returns {?object} 找到的聲音
+ */
+const findVoice = function (voices, wanted) {
+    const w = String(wanted || '').trim();
+    if (!w) return null;
+    const lw = w.toLowerCase();
+    let found = null;
+    (voices || []).some(v => {
+        if (v.name === w) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (shortName(v.name).toLowerCase() === lw) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (String(v.name).toLowerCase()
+            .indexOf(lw) >= 0) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    return found;
+};
+
+/**
+ * 估計念完一段文字最多要多久（瀏覽器有時不會通知念完，用來當保險）。
+ * @param {string} text 文字
+ * @param {number} rate 語速倍數（1 是正常）
+ * @returns {number} 毫秒
+ */
+const estimateMs = function (text, rate) {
+    const n = String(text || '').length;
+    const r = rate > 0 ? rate : 1;
+    return Math.round(((n * 450) / r) + 8000);
+};
+
+module.exports = {
+    MAX_CHUNK,
+    splitText,
+    clamp,
+    langPrefs,
+    rankVoices,
+    shortName,
+    findVoice,
+    estimateMs
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 文字轉語音（改寫自 Scratch 官方 text2speech）新增積木的文字。
+// 原本 3 塊積木（唸出、語音設為、語言設為）的文字沿用 Scratch 官方翻譯（format-message 的 text2speech.* 訊息）。
+
+// new/ 注入版（id textToSpeech）的積木分類名稱，和官方的「文字轉語音」分開
+exports.nameNew = {
+    'en': 'Read Aloud',
+    'zh-tw': '語音朗讀'
+};
+
+exports.speak = {
+    'en': 'start speaking [WORDS]',
+    'zh-tw': '開始唸 [WORDS]'
+};
+
+exports.setBrowserVoice = {
+    'en': 'set browser voice to [NAME]',
+    'zh-tw': '瀏覽器聲音設為 [NAME]'
+};
+
+exports.autoVoice = {
+    'en': 'auto (by language)',
+    'zh-tw': '自動（依語言）'
+};
+
+exports.noVoice = {
+    'en': '(no browser voices)',
+    'zh-tw': '（沒有瀏覽器聲音）'
+};
+
+exports.online = {
+    'en': ' (online)',
+    'zh-tw': '（線上）'
+};
+
+exports.setRate = {
+    'en': 'set speed to [RATE] %',
+    'zh-tw': '語速設為 [RATE] %'
+};
+
+exports.setPitch = {
+    'en': 'set pitch to [PITCH] %',
+    'zh-tw': '音高設為 [PITCH] %'
+};
+
+exports.setVolume = {
+    'en': 'set speech volume to [VOLUME] %',
+    'zh-tw': '朗讀音量設為 [VOLUME] %'
+};
+
+exports.stopSpeaking = {
+    'en': 'stop speaking',
+    'zh-tw': '停止唸'
+};
+
+exports.isSpeaking = {
+    'en': 'speaking?',
+    'zh-tw': '正在唸？'
+};
+
+exports.currentVoice = {
+    'en': 'current voice',
+    'zh-tw': '目前聲音'
+};
+
+exports.voiceCount = {
+    'en': 'number of browser voices',
+    'zh-tw': '瀏覽器聲音數量'
+};
+
+exports.voiceNameAt = {
+    'en': 'browser voice [N]',
+    'zh-tw': '第 [N] 個瀏覽器聲音'
+};
+
+exports.errorText = {
+    'en': 'speech error',
+    'zh-tw': '朗讀錯誤訊息'
+};
+
+exports.scratchVoice = {
+    'en': 'Scratch voice: ',
+    'zh-tw': 'Scratch 語音：'
+};
+
+exports.errNoBrowser = {
+    'en': 'This browser has no built-in voices; using the Scratch voice instead.',
+    'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
+};
+
+exports.errVoiceNotFound = {
+    'en': 'Voice not found: ',
+    'zh-tw': '找不到聲音：'
+};
+
+exports.errService = {
+    'en': 'Could not reach the Scratch speech service',
+    'zh-tw': '連不上 Scratch 語音服務'
+};
+
+exports.errBrowser = {
+    'en': 'The browser could not speak: ',
+    'zh-tw': '瀏覽器唸不出來：'
 };
 
 
@@ -168301,6 +169802,23 @@ const translationMap = {
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Turn what you say into text (Chrome / Edge).",
     id: "gui.extension.speechToText.description"
+  }),
+  featured: true,
+  disabled: false,
+  internetConnectionRequired: true,
+  useAutoScan: false
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Read Aloud",
+    id: "gui.extension.textToSpeech.title"
+  }),
+  extensionId: "textToSpeech",
+  collaborator: "Amazon Web Services",
+  iconURL: "static/osep/textToSpeech.png",
+  insetIconURL: "static/osep/textToSpeech-small.svg",
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Make your projects talk, with many browser voices.",
+    id: "gui.extension.textToSpeech.description"
   }),
   featured: true,
   disabled: false,
@@ -465400,6 +466918,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.qrScanner.description":"用攝影機或舞台畫面掃描 QR Code（修正版）",
     "gui.extension.speechToText.title":"語音辨識",
     "gui.extension.speechToText.description":"把說的話轉成文字（修正版，限 Chrome／Edge）",
+    "gui.extension.textToSpeech.title":"語音朗讀",
+    "gui.extension.textToSpeech.description":"唸出文字，可選瀏覽器的多種聲音（改寫自文字轉語音）",
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",
     "gui.extension.llmstudio.title":"LLM Studio AI",
     "gui.extension.urltxt.description": "訪問網站和取得文字檔內容",
