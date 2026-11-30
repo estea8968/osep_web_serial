@@ -19,6 +19,8 @@ module.exports = {
     addMessage: t('add training message [TEXT] label [LABEL]', '加入訓練訊息 [TEXT] 標記 [LABEL]'),
     loadFromLists: t('load training data from list [TEXTS] with labels in list [LABELS]',
         '從清單 [TEXTS] 和標記清單 [LABELS] 讀入訓練資料'),
+    loadFromSheet: t('load training data from Google data [DATA] message column [TEXTCOL] label column [LABELCOL]',
+        '從 Google 資料 [DATA] 讀入訓練資料，訊息欄 [TEXTCOL] 標記欄 [LABELCOL]'),
     train: t('calculate risk values', '計算風險值'),
     dataCount: t('number of training messages', '訓練訊息數量'),
     dataProp: t('training message [N] [PROP]', '第 [N] 則訓練訊息的 [PROP]'),
@@ -49,6 +51,8 @@ module.exports = {
     defSafe: t('normal', '正常'),
     textsList: t('messages', '訊息'),
     labelsList: t('labels', '標記'),
+    colText: t('message', '訊息'),
+    colLabel: t('label', '標記'),
 
     // 選單
     prop_text: t('text', '內容'),
@@ -70,6 +74,10 @@ module.exports = {
     st_noFeature: t('no features yet: set a feature first', '還沒有特徵：請先設定特徵'),
     st_noData: t('no training data yet', '還沒有訓練資料'),
     st_loaded: t('loaded {n} training messages from lists', '從清單讀入 {n} 則訓練訊息'),
+    st_sheet: t('loaded {n} training messages from Google data', '從 Google 資料讀入 {n} 則訓練訊息'),
+    st_badData: t('Google data is not readable: put the "Google data" block of the Google Sheets extension here',
+        'Google 資料格式不對：請放「讀寫 Google 試算表」的「讀取的 Google 資料」積木'),
+    st_noColumn: t('Google data has no column "{name}" (columns: {cols})', 'Google 資料裡沒有「{name}」欄（有：{cols}）'),
     st_noList: t('cannot find list "{name}"', '找不到清單「{name}」'),
     st_judged: t('{verdict} (risk score {score})', '{verdict}（風險分數 {score}）'),
     st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示'),

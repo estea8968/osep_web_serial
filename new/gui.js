@@ -91834,6 +91834,14 @@ class Scratch3KeywordRisk {
                 }
             },
             {
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
+                }
+            },
+            {
                 opcode: 'loadFromLists', blockType: BlockType.COMMAND, text: s('loadFromLists'),
                 hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
                 arguments: {
@@ -92088,6 +92096,21 @@ class Scratch3KeywordRisk {
         this._data = data;
         this._changed();
         this._setStatus('st_loaded', {n: data.length});
+    }
+
+    loadFromSheet (args) {
+        const r = core.parseSheetData(args.DATA === undefined ? '' : args.DATA, args.TEXTCOL || '', args.LABELCOL || '');
+        if (r.error === 'noColumn') {
+            this._setStatus('st_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
+        }
+        if (r.error) {
+            this._setStatus('st_badData');
+            return;
+        }
+        this._data = r.rows;
+        this._changed();
+        this._setStatus('st_sheet', {n: r.rows.length});
     }
 
     train () {
@@ -92400,10 +92423,63 @@ const judge = (text, features, stats, threshold) => {
     return {vector, matched, score, risky: score + 1e-9 >= threshold};
 };
 
+/**
+ * 讀「讀寫 Google 試算表」擴充功能的資料（「讀取的 Google 資料」積木）
+ * 接受 JSON：[{欄名: 值}]（該擴充功能的格式），或 [[欄名...], [值...]]（第一列是欄名）
+ * 欄名比對忽略全形半形、大小寫、前後空白；欄名空白時訊息用第 1 欄、標記用第 2 欄
+ * @returns {{rows: [{text, label}], columns: [欄名]}} 或 {error: 'badData'|'noColumn', name, columns}
+ */
+const parseSheetData = (raw, textCol, labelCol) => {
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            return {error: 'badData'};
+        }
+    }
+    if (!Array.isArray(parsed)) return {error: 'badData'};
+    let columns = [];
+    let records = [];
+    if (parsed.length && Array.isArray(parsed[0])) {
+        columns = parsed[0].map(c => String(c === undefined || c === null ? '' : c));
+        records = parsed.slice(1).map(r => {
+            const o = {};
+            columns.forEach((c, i) => {
+                o[c] = Array.isArray(r) ? r[i] : undefined;
+            });
+            return o;
+        });
+    } else {
+        records = parsed.filter(r => r && typeof r === 'object');
+        if (records.length !== parsed.length) return {error: 'badData'};
+        records.forEach(r => Object.keys(r).forEach(k => {
+            if (columns.indexOf(k) < 0) columns.push(k);
+        }));
+    }
+    const key = s => norm(s).trim();
+    const pick = (name, fallback) => {
+        if (key(name) === '') return columns[fallback];
+        return columns.find(c => key(c) === key(name));
+    };
+    const shown = columns.map(c => String(c).trim()).filter(c => c);
+    const tc = pick(textCol, 0);
+    if (tc === undefined) return {error: 'noColumn', name: String(textCol).trim(), columns: shown};
+    const lc = pick(labelCol, 1);
+    if (lc === undefined) return {error: 'noColumn', name: String(labelCol).trim(), columns: shown};
+    const str = v => String(v === undefined || v === null ? '' : v);
+    const rows = [];
+    records.forEach(r => {
+        const text = str(r[tc]).trim();
+        if (text) rows.push({text, label: str(r[lc]).trim()});
+    });
+    return {rows, columns: shown};
+};
+
 /** 顯示用：最多 4 位小數（0.75、1、0.8、0.7667） */
 const round4 = x => Math.round(x * 10000) / 10000;
 
-module.exports = {norm, parseKeywords, foundKeywords, containsAny, featureVector, sameLabel, train, judge, round4};
+module.exports = {norm, parseKeywords, foundKeywords, containsAny, featureVector, sameLabel, train, judge, parseSheetData, round4};
 
 
 /***/ },
@@ -92585,6 +92661,8 @@ module.exports = {
     addMessage: t('add training message [TEXT] label [LABEL]', '加入訓練訊息 [TEXT] 標記 [LABEL]'),
     loadFromLists: t('load training data from list [TEXTS] with labels in list [LABELS]',
         '從清單 [TEXTS] 和標記清單 [LABELS] 讀入訓練資料'),
+    loadFromSheet: t('load training data from Google data [DATA] message column [TEXTCOL] label column [LABELCOL]',
+        '從 Google 資料 [DATA] 讀入訓練資料，訊息欄 [TEXTCOL] 標記欄 [LABELCOL]'),
     train: t('calculate risk values', '計算風險值'),
     dataCount: t('number of training messages', '訓練訊息數量'),
     dataProp: t('training message [N] [PROP]', '第 [N] 則訓練訊息的 [PROP]'),
@@ -92615,6 +92693,8 @@ module.exports = {
     defSafe: t('normal', '正常'),
     textsList: t('messages', '訊息'),
     labelsList: t('labels', '標記'),
+    colText: t('message', '訊息'),
+    colLabel: t('label', '標記'),
 
     // 選單
     prop_text: t('text', '內容'),
@@ -92636,6 +92716,10 @@ module.exports = {
     st_noFeature: t('no features yet: set a feature first', '還沒有特徵：請先設定特徵'),
     st_noData: t('no training data yet', '還沒有訓練資料'),
     st_loaded: t('loaded {n} training messages from lists', '從清單讀入 {n} 則訓練訊息'),
+    st_sheet: t('loaded {n} training messages from Google data', '從 Google 資料讀入 {n} 則訓練訊息'),
+    st_badData: t('Google data is not readable: put the "Google data" block of the Google Sheets extension here',
+        'Google 資料格式不對：請放「讀寫 Google 試算表」的「讀取的 Google 資料」積木'),
+    st_noColumn: t('Google data has no column "{name}" (columns: {cols})', 'Google 資料裡沒有「{name}」欄（有：{cols}）'),
     st_noList: t('cannot find list "{name}"', '找不到清單「{name}」'),
     st_judged: t('{verdict} (risk score {score})', '{verdict}（風險分數 {score}）'),
     st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示'),

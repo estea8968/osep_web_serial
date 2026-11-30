@@ -88,7 +88,60 @@ const judge = (text, features, stats, threshold) => {
     return {vector, matched, score, risky: score + 1e-9 >= threshold};
 };
 
+/**
+ * 讀「讀寫 Google 試算表」擴充功能的資料（「讀取的 Google 資料」積木）
+ * 接受 JSON：[{欄名: 值}]（該擴充功能的格式），或 [[欄名...], [值...]]（第一列是欄名）
+ * 欄名比對忽略全形半形、大小寫、前後空白；欄名空白時訊息用第 1 欄、標記用第 2 欄
+ * @returns {{rows: [{text, label}], columns: [欄名]}} 或 {error: 'badData'|'noColumn', name, columns}
+ */
+const parseSheetData = (raw, textCol, labelCol) => {
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            return {error: 'badData'};
+        }
+    }
+    if (!Array.isArray(parsed)) return {error: 'badData'};
+    let columns = [];
+    let records = [];
+    if (parsed.length && Array.isArray(parsed[0])) {
+        columns = parsed[0].map(c => String(c === undefined || c === null ? '' : c));
+        records = parsed.slice(1).map(r => {
+            const o = {};
+            columns.forEach((c, i) => {
+                o[c] = Array.isArray(r) ? r[i] : undefined;
+            });
+            return o;
+        });
+    } else {
+        records = parsed.filter(r => r && typeof r === 'object');
+        if (records.length !== parsed.length) return {error: 'badData'};
+        records.forEach(r => Object.keys(r).forEach(k => {
+            if (columns.indexOf(k) < 0) columns.push(k);
+        }));
+    }
+    const key = s => norm(s).trim();
+    const pick = (name, fallback) => {
+        if (key(name) === '') return columns[fallback];
+        return columns.find(c => key(c) === key(name));
+    };
+    const shown = columns.map(c => String(c).trim()).filter(c => c);
+    const tc = pick(textCol, 0);
+    if (tc === undefined) return {error: 'noColumn', name: String(textCol).trim(), columns: shown};
+    const lc = pick(labelCol, 1);
+    if (lc === undefined) return {error: 'noColumn', name: String(labelCol).trim(), columns: shown};
+    const str = v => String(v === undefined || v === null ? '' : v);
+    const rows = [];
+    records.forEach(r => {
+        const text = str(r[tc]).trim();
+        if (text) rows.push({text, label: str(r[lc]).trim()});
+    });
+    return {rows, columns: shown};
+};
+
 /** 顯示用：最多 4 位小數（0.75、1、0.8、0.7667） */
 const round4 = x => Math.round(x * 10000) / 10000;
 
-module.exports = {norm, parseKeywords, foundKeywords, containsAny, featureVector, sameLabel, train, judge, round4};
+module.exports = {norm, parseKeywords, foundKeywords, containsAny, featureVector, sameLabel, train, judge, parseSheetData, round4};

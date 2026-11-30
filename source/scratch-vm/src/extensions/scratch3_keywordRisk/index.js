@@ -144,6 +144,14 @@ class Scratch3KeywordRisk {
                 }
             },
             {
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
+                }
+            },
+            {
                 opcode: 'loadFromLists', blockType: BlockType.COMMAND, text: s('loadFromLists'),
                 hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
                 arguments: {
@@ -398,6 +406,21 @@ class Scratch3KeywordRisk {
         this._data = data;
         this._changed();
         this._setStatus('st_loaded', {n: data.length});
+    }
+
+    loadFromSheet (args) {
+        const r = core.parseSheetData(args.DATA === undefined ? '' : args.DATA, args.TEXTCOL || '', args.LABELCOL || '');
+        if (r.error === 'noColumn') {
+            this._setStatus('st_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
+        }
+        if (r.error) {
+            this._setStatus('st_badData');
+            return;
+        }
+        this._data = r.rows;
+        this._changed();
+        this._setStatus('st_sheet', {n: r.rows.length});
     }
 
     train () {
