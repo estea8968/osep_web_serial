@@ -153,11 +153,25 @@ window.OSEP_EXAMPLE_FILES = {
   "qrcode": {
     "zh": [
       "examples/qrcode/zh-1.sb3",
-      "examples/qrcode/zh-2.sb3"
+      "examples/qrcode/zh-2.sb3",
+      null
     ],
+    "new": {
+      "zh": [
+        "examples/qrcode/zh-1-new.sb3",
+        "examples/qrcode/zh-2-new.sb3",
+        "examples/qrcode/zh-3-new.sb3"
+      ],
+      "en": [
+        "examples/qrcode/en-1-new.sb3",
+        "examples/qrcode/en-2-new.sb3",
+        "examples/qrcode/en-3-new.sb3"
+      ]
+    },
     "en": [
       "examples/qrcode/en-1.sb3",
-      "examples/qrcode/en-2.sb3"
+      "examples/qrcode/en-2.sb3",
+      null
     ]
   },
   "tm2scratch": {

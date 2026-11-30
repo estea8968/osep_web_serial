@@ -502,7 +502,7 @@ const buildProject = (lang, pluginId, ex, infos) => {
  * 新版 OSEP（new/）和舊版（app/）擴充 id 不同的擴充功能：舊版 id → 新版 id。
  * 例：new/ 裡的 textSentiment 是原作者的 ml5 舊擴充功能，我們的版本叫 textSentimentTF（積木相同）。
  */
-const NEW_IDS = {textSentiment: 'textSentimentTF', gasoLASS: 'lassAirbox', gasoThingSpeak: 'thingSpeakIoT'};
+const NEW_IDS = {textSentiment: 'textSentimentTF', gasoLASS: 'lassAirbox', gasoThingSpeak: 'thingSpeakIoT', qrcode: 'qrScanner'};
 
 /** 用自訂欄位（customFieldTypes 的 value）的參數：擴充功能 id → 積木 → 參數名稱 */
 const CUSTOM_VALUE_ARGS = {decisionTree: {condition: ['YN'], setInput: ['VAL']}};
@@ -585,10 +585,12 @@ const main = () => {
                         fs.writeFileSync(path.join(SITE, rel), buf);
                     }));
                 };
-                // 舊版 app/ 用的檔（擴充功能原本的擴充 id）
+                // 舊版 app/ 用的檔（擴充功能原本的擴充 id）。
+                // 範例標了 newOnly（用到只有新版修正版才有的積木）就不產生，清單放 null，網站只顯示新版下載鈕
+                const newOnly = ((p.examples || [])[i] || {}).newOnly;
                 const rel = `examples/${id}/${lang}-${i + 1}.sb3`;
-                manifest[id][lang][i] = rel;
-                save(project, rel);
+                manifest[id][lang][i] = newOnly ? null : rel;
+                if (!newOnly) save(project, rel);
                 // 新版 new/ 的擴充 id 不同時，多存一份換過 id 的檔
                 if (project.extensions.some(x => NEW_IDS[x])) {
                     const relNew = `examples/${id}/${lang}-${i + 1}-new.sb3`;

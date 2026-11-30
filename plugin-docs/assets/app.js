@@ -587,6 +587,9 @@
                     dl = `<div class="ex-dls">${btn(fileNew, T('downloadNew'), fname)}${btn(file, T('downloadOld'), fname)}</div><div class="ex-dl-tip">${esc(T('versionTip'))}</div>`;
                 } else if (file) {
                     dl = btn(file, T('download'), fname);
+                } else if (fileNew) {
+                    // 只有新版能用的範例（例如用到修正版才有的積木）
+                    dl = `<div class="ex-dls">${btn(fileNew, T('downloadNew'), fname)}</div>`;
                 }
                 const e = h(`<div class="example"><div class="example-head"><h3>${esc(T('exampleN', i + 1, ex.title))}</h3>${ex.intro ? `<div class="prose">${md(ex.intro, p)}</div>` : ''}${dl}</div><div class="example-body"></div></div>`);
                 const body = $('.example-body', e);
