@@ -47,13 +47,29 @@ const hasWebGPU = () => typeof navigator !== 'undefined' && Boolean(navigator.gp
 
 /**
  * 下載模型並回報進度（0～1）
- * @param {string} url
+ * @param {string|Array<string>} urls 網址或網址清單；清單會依序嘗試，404、連不上或拿到網頁（HTML）就換下一個
  * @param {function} fetchFn
  * @param {function} [onProgress]
  * @returns {Promise<Uint8Array>}
  */
-const fetchModel = (url, fetchFn, onProgress) => fetchFn(url).then(res => {
+const fetchModel = (urls, fetchFn, onProgress) => {
+    const list = Array.isArray(urls) ? urls : [urls];
+    const errors = [];
+    const tryAt = i => {
+        if (i >= list.length) return Promise.reject(new Error(errors.join('；')));
+        return fetchOne(list[i], fetchFn, onProgress).catch(e => {
+            errors.push(e.message || String(e));
+            return tryAt(i + 1);
+        });
+    };
+    return tryAt(0);
+};
+
+const fetchOne = (url, fetchFn, onProgress) => Promise.resolve().then(() => fetchFn(url)).then(res => {
     if (!res.ok) throw new Error(`HTTP ${res.status}：${url}`);
+    // 有些伺服器找不到檔案時回首頁（200），不能當成模型
+    const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+    if (/text\/html/i.test(type)) throw new Error(`不是模型檔（${type}）：${url}`);
     const total = Number(res.headers && res.headers.get && res.headers.get('content-length')) || 0;
     if (!res.body || !res.body.getReader || !total || !onProgress) {
         return res.arrayBuffer().then(buf => new Uint8Array(buf));
@@ -153,7 +169,7 @@ const createDetector = (modelKey, opts = {}) => {
         return job;
     };
 
-    return fetchModel(model.url, fetchFn, opts.onProgress)
+    return fetchModel(model.urls || model.url, fetchFn, opts.onProgress)
         .catch(e => { throw stageError('download', e); })
         .then(bytes => cpuDetector(bytes)
             .then(det => {

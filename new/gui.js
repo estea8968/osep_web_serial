@@ -129632,24 +129632,29 @@ module.exports = {
  * - onnxruntime-web 執行期從 jsDelivr 載入（不必改 package.json）
  *   先用純 wasm 版（CPU）馬上開始；有 WebGPU 的瀏覽器同時在背景準備 webgpu 版，好了就換成 GPU
  *   （第一次在某台電腦上用 GPU 要編譯 shader，約 20～30 秒；之後瀏覽器有快取，約 1 秒）
- * - YOLOX 模型（Megvii，Apache 2.0）只放一份在 repo 根目錄的 static/osep/yolox/：
- *   新版頁面在 /new/，'../static/' 就是 repo 根目錄的 static/（GitHub Pages 會直接提供）；
- *   舊版開發伺服器的頁面在 /，'../' 不會超過根目錄，一樣指到 /static/（webpack 會複製 static/）
+ * - YOLOX 模型（Megvii，Apache 2.0）的位置依網站的做法不同，所以依序嘗試（見 yolo-loader.js 的 fetchModel）：
+ *   1. 'static/osep/yolox/'：頁面旁邊的 static。用 webpack 打包時 static/ 會複製到打包結果旁邊
+ *      （原作者的 new/ = new/static/osep/yolox/；舊版開發伺服器 = /static/osep/yolox/）
+ *   2. '../static/osep/yolox/'：上一層。我們 fork 用 patch_new.py 注入的 new/，模型只放一份在 repo 根目錄的 static/
+ *   （2026-12-02：原作者網站只有第 1 個位置，原本只寫第 2 個 → 下載模型 404）
  */
 // 1.20.1 的 WebGPU 推論在部分 Intel 顯示卡上會一直不回來，1.23 以後正常（2026-11-21 測試）
 const ORT_VERSION = '1.24.3';
 const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const MODEL_DIRS = ['static/osep/yolox/', '../static/osep/yolox/'];
+const modelUrls = file => MODEL_DIRS.map(dir => dir + file);
 
 module.exports = {
     ORT_VERSION,
     ORT_BASE,
+    MODEL_DIRS,
     ORT_WEBGPU_URL: `${ORT_BASE}ort.webgpu.min.mjs`,
     ORT_WASM_URL: `${ORT_BASE}ort.wasm.min.mjs`,
     MODELS: {
         // 快速：視訊比較順（COCO AP 25.8）
-        fast: {url: '../static/osep/yolox/yolox_nano.onnx', size: 416, name: 'YOLOX-Nano'},
+        fast: {urls: modelUrls('yolox_nano.onnx'), size: 416, name: 'YOLOX-Nano'},
         // 準確：比較準，但比較慢（COCO AP 32.8）
-        accurate: {url: '../static/osep/yolox/yolox_tiny.onnx', size: 416, name: 'YOLOX-Tiny'}
+        accurate: {urls: modelUrls('yolox_tiny.onnx'), size: 416, name: 'YOLOX-Tiny'}
     },
     DEFAULT_MODEL: 'fast'
 };
@@ -129965,13 +129970,29 @@ const hasWebGPU = () => typeof navigator !== 'undefined' && Boolean(navigator.gp
 
 /**
  * 下載模型並回報進度（0～1）
- * @param {string} url
+ * @param {string|Array<string>} urls 網址或網址清單；清單會依序嘗試，404、連不上或拿到網頁（HTML）就換下一個
  * @param {function} fetchFn
  * @param {function} [onProgress]
  * @returns {Promise<Uint8Array>}
  */
-const fetchModel = (url, fetchFn, onProgress) => fetchFn(url).then(res => {
+const fetchModel = (urls, fetchFn, onProgress) => {
+    const list = Array.isArray(urls) ? urls : [urls];
+    const errors = [];
+    const tryAt = i => {
+        if (i >= list.length) return Promise.reject(new Error(errors.join('；')));
+        return fetchOne(list[i], fetchFn, onProgress).catch(e => {
+            errors.push(e.message || String(e));
+            return tryAt(i + 1);
+        });
+    };
+    return tryAt(0);
+};
+
+const fetchOne = (url, fetchFn, onProgress) => Promise.resolve().then(() => fetchFn(url)).then(res => {
     if (!res.ok) throw new Error(`HTTP ${res.status}：${url}`);
+    // 有些伺服器找不到檔案時回首頁（200），不能當成模型
+    const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+    if (/text\/html/i.test(type)) throw new Error(`不是模型檔（${type}）：${url}`);
     const total = Number(res.headers && res.headers.get && res.headers.get('content-length')) || 0;
     if (!res.body || !res.body.getReader || !total || !onProgress) {
         return res.arrayBuffer().then(buf => new Uint8Array(buf));
@@ -130071,7 +130092,7 @@ const createDetector = (modelKey, opts = {}) => {
         return job;
     };
 
-    return fetchModel(model.url, fetchFn, opts.onProgress)
+    return fetchModel(model.urls || model.url, fetchFn, opts.onProgress)
         .catch(e => { throw stageError('download', e); })
         .then(bytes => cpuDetector(bytes)
             .then(det => {
