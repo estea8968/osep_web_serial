@@ -94431,16 +94431,14 @@ module.exports = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_lass/index.js"
-/*!***********************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_lass/index.js ***!
-  \***********************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const ml5 = __webpack_require__(/*! ml5 */ "./node_modules/ml5/dist/ml5.min.js");
+// const ml5 = require('ml5');  // new/ 注入版不需要
 const menuIconURI = null;
 const blockIconURI = null;
 
@@ -94453,649 +94451,720 @@ const LASS_URI = AIRBOX_RELAY_URL + '?device_id=';
 const AIRBOX_FINDER_URL = 'https://andrewyang92.github.io/osep_web_serial/airbox/';
 const AQI_URI = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=0ef90d4c-45c1-4b11-b8cc-b9a28b142096';
 const WERTHER_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?format=JSON&Authorization=';
+
 let theLocale = null;
 
 // 比對地點名稱用：去掉空白、英文不分大小寫、「臺」「台」視為相同
 function normalizeName(s) {
-  return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
+    return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
 }
+
 class gasoLASS {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.comm = runtime.ioDevices.comm;
-    this.session = null;
-    this.runtime.registerPeripheralExtension('gasoLASS', this);
-    this.reporter = null;
-    this.onmessage = this.onmessage.bind(this);
-    this.onclose = this.onclose.bind(this);
-    this.write = this.write.bind(this);
-    this.decoder = new TextDecoder();
-    this.lineBuffer = '';
-    this.LASSData = {};
-    this.fetched = false;
-    this.getEPAStation();
-    this.siteName = ["基隆"];
-    this.EPAData = {};
-    this.weatherData = {};
-  }
-  onclose() {
-    this.session = null;
-  }
-  write(data) {
-    let parser = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-    if (this.session) {
-      return new Promise(resolve => {
-        if (parser) {
-          this.reporter = {
-            parser,
-            resolve
-          };
-        }
-        this.session.write(data);
-      });
+    constructor(runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.comm = runtime.ioDevices.comm;
+        this.session = null;
+        this.runtime.registerPeripheralExtension('gasoLASS', this);
+        this.reporter = null;
+        this.onmessage = this.onmessage.bind(this);
+        this.onclose = this.onclose.bind(this);
+        this.write = this.write.bind(this);
+
+        this.decoder = new TextDecoder();
+        this.lineBuffer = '';
+
+        this.LASSData = {};
+        this.fetched = false;
+
+        this.getEPAStation();
+        this.siteName = ["基隆"];
+        this.EPAData = {};
+
+        this.weatherData = {};
     }
-  }
-  onmessage(data) {
-    const dataStr = this.decoder.decode(data);
-    this.lineBuffer += dataStr;
-    if (this.lineBuffer.indexOf('\n') !== -1) {
-      const lines = this.lineBuffer.split('\n');
-      this.lineBuffer = lines.pop();
-      for (const l of lines) {
-        if (this.reporter) {
-          const _this$reporter = this.reporter,
-            parser = _this$reporter.parser,
-            resolve = _this$reporter.resolve;
-          resolve(parser(l));
-        }
-      }
+
+
+    onclose() {
+        this.session = null;
     }
-  }
-  scan() {
-    this.comm.getDeviceList().then(result => {
-      this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
-    });
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'gasoLASS',
-      name: 'LASS',
-      color1: '#4a90e2',
-      color2: '#4a90e2',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'openEdiGreen',
-        blockType: BlockType.COMMAND,
-        text: msg.openEdiGreen[theLocale]
-      }, {
-        opcode: 'openAirBoxDeviceData',
-        blockType: BlockType.COMMAND,
-        text: msg.openAirBoxDeviceData[theLocale]
-      }, {
-        opcode: 'openAirboxFinder',
-        blockType: BlockType.COMMAND,
-        text: msg.openAirboxFinder[theLocale]
-      }, {
-        // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
-        // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
-        opcode: 'searchDeviceMAC',
-        blockType: BlockType.REPORTER,
-        hideFromPalette: true,
-        arguments: {
-          name: {
-            type: ArgumentType.STRING,
-            defaultValue: '竹林國小'
-          }
-        },
-        text: msg.searchDeviceMAC[theLocale]
-      }, {
-        opcode: 'fetchLASS',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          id: {
-            type: ArgumentType.STRING,
-            defaultValue: "74DA38F208E2"
-          }
-        },
-        text: msg.fetchLASS[theLocale]
-      }, {
-        opcode: 'onLASSReceived',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        arguments: {},
-        text: msg.onLASSReceived[theLocale]
-      }, {
-        opcode: 'parseAttrFromLASS',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          attr: {
-            type: ArgumentType.STRING,
-            menu: 'lassAttrs',
-            defaultValue: 'PM2.5'
-          }
-        },
-        text: msg.parseAttrFromLASS[theLocale]
-      }, "---", {
-        opcode: 'getEPAData',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          siteName: {
-            type: ArgumentType.STRING,
-            menu: 'sitename',
-            defaultValue: "基隆"
-          },
-          attr: {
-            type: ArgumentType.STRING,
-            menu: 'EPAAttrs',
-            defaultValue: 'aqi'
-          }
-        },
-        text: msg.getEPAData[theLocale]
-      }, {
-        opcode: 'EPAStation',
-        blockType: BlockType.REPORTER,
-        text: msg.EPAStation[theLocale]
-      }, "---", {
-        opcode: 'authorization',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          apiKey: {
-            type: ArgumentType.STRING,
-            defaultValue: "API Key"
-          }
-        },
-        text: msg.authorization[theLocale]
-      }, {
-        opcode: 'getWeatherData',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          locationName: {
-            type: ArgumentType.STRING,
-            menu: 'locationName',
-            defaultValue: msg.taipeiCity[theLocale]
-          },
-          forecastTime: {
-            type: ArgumentType.NUMBER,
-            menu: 'forecastTime',
-            defaultValue: '12'
-          },
-          weatherAttrs: {
-            type: ArgumentType.STRING,
-            menu: 'weatherAttrs',
-            defaultValue: msg.Wx[theLocale]
-          }
-        },
-        text: msg.getWeatherData[theLocale]
-      }],
-      menus: {
-        lassAttrs: {
-          acceptReporters: true,
-          items: ["PM2.5", msg.tempc[theLocale], msg.humidity[theLocale], msg.time[theLocale]]
-        },
-        sitename: {
-          acceptReporters: true,
-          items: 'get_sitename_items'
-        },
-        EPAAttrs: {
-          acceptReporters: true,
-          items: [{
-            text: 'AQI',
-            value: 'aqi'
-          }, {
-            text: 'PM2.5',
-            value: 'pm2.5'
-          }, {
-            text: 'PM10',
-            value: 'pm10'
-          }, {
-            text: 'O3',
-            value: 'o3'
-          }, {
-            text: msg.publishTime[theLocale],
-            value: 'publishtime'
-          }]
-        },
-        locationName: {
-          acceptReporters: true,
-          items: [msg.taipeiCity[theLocale], msg.newTaipeiCity[theLocale], msg.taoyuanCity[theLocale], msg.taichungCity[theLocale], msg.tainanCity[theLocale], msg.kaohsiungCity[theLocale], msg.keelungCity[theLocale], msg.hsinchuCounty[theLocale], msg.hsinchuCity[theLocale], msg.miaoliCounty[theLocale], msg.changhuaCounty[theLocale], msg.nantouCounty[theLocale], msg.yunlinCounty[theLocale], msg.chiayiCounty[theLocale], msg.chiayiCity[theLocale], msg.pingtungCounty[theLocale], msg.yilanCounty[theLocale], msg.hualienCounty[theLocale], msg.taitungCounty[theLocale], msg.penghuCounty[theLocale], msg.kinmenCounty[theLocale], msg.lienchiangCounty[theLocale]]
-        },
-        forecastTime: {
-          acceptReporters: true,
-          items: ['12', '24', '36']
-        },
-        weatherAttrs: {
-          acceptReporters: true,
-          items: [msg.Wx[theLocale], msg.MaxT[theLocale], msg.MinT[theLocale], msg.CI[theLocale], msg.PoP[theLocale]]
+
+    write(data, parser = null) {
+        if (this.session) {
+            return new Promise(resolve => {
+                if (parser) {
+                    this.reporter = {
+                        parser,
+                        resolve
+                    };
+                }
+                this.session.write(data);
+            });
         }
-      }
-    };
-  }
-  openEdiGreen() {
-    window.open("https://airbox.edimaxcloud.com/");
-  }
-  openAirBoxDeviceData() {
-    // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
-    window.open(AIRBOX_RELAY_URL);
-  }
-  async fetchLASS(args) {
-    const id = args.id;
-    const url = "".concat(LASS_URI).concat(id);
-    await fetch(url).then(res => {
-      if (res.ok) {
-        res.json().then(json => {
-          var jsonData = JSON.stringify(json);
-          var feeds = JSON.parse(jsonData)["feeds"];
-          var AirBox = feeds.length == 1 ? feeds[0]["AirBox"] : "設備不存在";
-          this.fetched = true;
-          this.LASSData = AirBox;
-          this.runtime.startHats('gasoLASS_onLASSReceived', {});
+    }
+
+    onmessage(data) {
+        const dataStr = this.decoder.decode(data);
+        this.lineBuffer += dataStr;
+        if (this.lineBuffer.indexOf('\n') !== -1) {
+            const lines = this.lineBuffer.split('\n');
+            this.lineBuffer = lines.pop();
+            for (const l of lines) {
+                if (this.reporter) {
+                    const { parser, resolve } = this.reporter;
+                    resolve(parser(l));
+                }
+            }
+        }
+    }
+
+    scan() {
+        this.comm.getDeviceList().then(result => {
+            this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
         });
-      }
-    });
-  }
-
-  // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
-  openAirboxFinder() {
-    window.open(AIRBOX_FINDER_URL);
-  }
-
-  // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
-  // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
-  // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
-  // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
-  searchDeviceMAC(args) {
-    const keyword = normalizeName(args.name);
-    if (!keyword) return '';
-    return this._loadAllAirbox().then(feeds => {
-      const hit = feeds.find(f => normalizeName(f.name) === keyword) || feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) || feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
-      return hit ? hit.device_id : msg.deviceNotFound[theLocale];
-    }).catch(() => msg.deviceNotFound[theLocale]);
-  }
-  _loadAllAirbox() {
-    const now = Date.now();
-    if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
-      return Promise.resolve(this._allAirbox);
     }
-    return fetch(AIRBOX_RELAY_URL).then(res => res.json()).then(data => {
-      this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
-      this._allAirboxTime = now;
-      return this._allAirbox;
-    });
-  }
-  onLASSReceived() {
-    if (this.fetched) return true;
-  }
-  parseAttrFromLASS(args) {
-    var attr = args.attr;
-    console.log(this.LASSData);
-    if (this.fetched) {
-      if (attr == "PM2.5") return this.LASSData["s_d0"];
-      if (attr == msg.tempc[theLocale]) return this.LASSData["s_t0"];
-      if (attr == msg.humidity[theLocale]) return this.LASSData["s_h0"];
-      if (attr == msg.time[theLocale]) {
-        var date = this.LASSData["timestamp"].substring(0, 10);
-        var dateTime = date + " " + this.LASSData["time"];
-        return dateTime;
-      }
-    }
-    return msg.readFromLASSErr[theLocale];
-  }
-  get_sitename_items() {
-    return this.siteName;
-  }
-  async getEPAStation() {
-    try {
-      const res = await fetch(AQI_URI);
-      if (!res.ok) return;
-      const data = await res.json();
-      const records = Array.isArray(data) ? data : data.records || [];
-      for (var i = 0; i < records.length; i++) {
-        var tmpSitename = records[i]["sitename"];
-        if (tmpSitename && this.siteName.indexOf(tmpSitename) === -1) {
-          this.siteName.push(tmpSitename);
+
+    _setLocale() {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+            case 'zh-tw':
+                nowLocale = 'zh-tw';
+                break;
+            default:
+                nowLocale = 'en';
+                break;
         }
-      }
-    } catch (e) {
-      console.warn('getEPAStation failed:', e);
+        return nowLocale;
     }
-  }
-  EPAStation() {
-    var siteName = "";
-    for (var i = 0; i < this.siteName.length; i++) siteName += this.siteName[i] + ", ";
-    return siteName;
-  }
-  async fetchEPAData(siteName, attr) {
-    const res = await fetch(AQI_URI);
-    if (!res.ok) return undefined;
-    const data = await res.json();
-    // 環保署 API 直接回傳陣列，不是 { records: [...] }
-    const records = Array.isArray(data) ? data : data.records || [];
-    for (var i = 0; i < records.length; i++) {
-      if (siteName === records[i]["sitename"]) {
-        return records[i][attr];
-      }
+
+    getInfo() {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'gasoLASS',
+            name: 'LASS',
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'openEdiGreen',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openEdiGreen[theLocale]
+                },
+                {
+                    opcode: 'openAirBoxDeviceData',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirBoxDeviceData[theLocale]
+                },
+                {
+                    opcode: 'openAirboxFinder',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirboxFinder[theLocale]
+                },
+                {
+                    // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
+                    // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
+                    opcode: 'searchDeviceMAC',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true,
+                    arguments: {
+                        name: {
+                            type: ArgumentType.STRING,
+                            defaultValue: '竹林國小'
+                        }
+                    },
+                    text: msg.searchDeviceMAC[theLocale]
+                },
+                {
+                    opcode: 'fetchLASS',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "74DA38F208E2"
+                        }
+                    },
+                    text: msg.fetchLASS[theLocale]
+                },
+                {
+                    opcode: 'onLASSReceived',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    arguments: {},
+                    text: msg.onLASSReceived[theLocale]
+                },
+                {
+                    opcode: 'parseAttrFromLASS',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'lassAttrs',
+                            defaultValue: 'PM2.5'
+                        }
+                    },
+                    text: msg.parseAttrFromLASS[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'getEPAData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        siteName: {
+                            type: ArgumentType.STRING,
+                            menu: 'sitename',
+                            defaultValue: "基隆"
+                        },
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'EPAAttrs',
+                            defaultValue: 'aqi',
+                        }
+                    },
+                    text: msg.getEPAData[theLocale]
+                },
+                {
+                    opcode: 'EPAStation',
+                    blockType: BlockType.REPORTER,
+                    text: msg.EPAStation[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'authorization',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        apiKey: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "API Key"
+                        }
+                    },
+                    text: msg.authorization[theLocale]
+                },
+                {
+                    opcode: 'getWeatherData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        locationName: {
+                            type: ArgumentType.STRING,
+                            menu: 'locationName',
+                            defaultValue: msg.taipeiCity[theLocale]
+                        },
+                        forecastTime: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'forecastTime',
+                            defaultValue: '12'
+                        },
+                        weatherAttrs: {
+                            type: ArgumentType.STRING,
+                            menu: 'weatherAttrs',
+                            defaultValue: msg.Wx[theLocale]
+                        }
+                    },
+                    text: msg.getWeatherData[theLocale]
+                },
+            ],
+            menus: {
+                lassAttrs: {
+                    acceptReporters: true,
+                    items: ["PM2.5", msg.tempc[theLocale], msg.humidity[theLocale], msg.time[theLocale]],
+                },
+                sitename: {
+                    acceptReporters: true,
+                    items: 'get_sitename_items',
+                },
+                EPAAttrs: {
+                    acceptReporters: true,
+                    items: [
+                        { text: 'AQI', value: 'aqi' },
+                        { text: 'PM2.5', value: 'pm2.5' },
+                        { text: 'PM10', value: 'pm10' },
+                        { text: 'O3', value: 'o3' },
+                        { text: msg.publishTime[theLocale], value: 'publishtime' }
+                    ]
+                },
+                locationName: {
+                    acceptReporters: true,
+                    items: [
+                        msg.taipeiCity[theLocale],
+                        msg.newTaipeiCity[theLocale],
+                        msg.taoyuanCity[theLocale],
+                        msg.taichungCity[theLocale],
+                        msg.tainanCity[theLocale],
+                        msg.kaohsiungCity[theLocale],
+                        msg.keelungCity[theLocale],
+                        msg.hsinchuCounty[theLocale],
+                        msg.hsinchuCity[theLocale],
+                        msg.miaoliCounty[theLocale],
+                        msg.changhuaCounty[theLocale],
+                        msg.nantouCounty[theLocale],
+                        msg.yunlinCounty[theLocale],
+                        msg.chiayiCounty[theLocale],
+                        msg.chiayiCity[theLocale],
+                        msg.pingtungCounty[theLocale],
+                        msg.yilanCounty[theLocale],
+                        msg.hualienCounty[theLocale],
+                        msg.taitungCounty[theLocale],
+                        msg.penghuCounty[theLocale],
+                        msg.kinmenCounty[theLocale],
+                        msg.lienchiangCounty[theLocale],
+                    ]
+                },
+                forecastTime: {
+                    acceptReporters: true,
+                    items: ['12', '24', '36']
+                },
+                weatherAttrs: {
+                    acceptReporters: true,
+                    items: [msg.Wx[theLocale], msg.MaxT[theLocale], msg.MinT[theLocale], msg.CI[theLocale], msg.PoP[theLocale]]
+                },
+            }
+        };
     }
-    return undefined;
-  }
-  async getEPAData(args) {
-    var siteName = args.siteName;
-    var attr = args.attr;
-    const value = await this.fetchEPAData(siteName, attr);
-    return value !== undefined ? value : '';
-  }
-  authorization(args) {
-    var apiKey = args.apiKey;
-    const url = "".concat(WERTHER_URL).concat(apiKey);
-    fetch(url).then(response => {
-      if (!response.ok) {
-        throw new Error('Network response was not ok');
-      }
-      return response.json();
-    }).then(data => {
-      this.weatherData = data;
-    });
-  }
-  getWeatherData(args) {
-    var locationName = args.locationName;
-    var forecastTime = args.forecastTime;
-    var weatherAttrs = args.weatherAttrs;
-    var locationMap = {
-      [msg.taipeiCity[theLocale]]: 5,
-      [msg.newTaipeiCity[theLocale]]: 1,
-      [msg.taoyuanCity[theLocale]]: 13,
-      [msg.taichungCity[theLocale]]: 11,
-      [msg.tainanCity[theLocale]]: 6,
-      [msg.kaohsiungCity[theLocale]]: 15,
-      [msg.keelungCity[theLocale]]: 18,
-      [msg.hsinchuCounty[theLocale]]: 3,
-      [msg.hsinchuCity[theLocale]]: 4,
-      [msg.miaoliCounty[theLocale]]: 8,
-      [msg.changhuaCounty[theLocale]]: 20,
-      [msg.nantouCounty[theLocale]]: 14,
-      [msg.yunlinCounty[theLocale]]: 9,
-      [msg.chiayiCounty[theLocale]]: 0,
-      [msg.chiayiCity[theLocale]]: 2,
-      [msg.pingtungCounty[theLocale]]: 17,
-      [msg.yilanCounty[theLocale]]: 7,
-      [msg.hualienCounty[theLocale]]: 10,
-      [msg.taitungCounty[theLocale]]: 12,
-      [msg.penghuCounty[theLocale]]: 19,
-      [msg.kinmenCounty[theLocale]]: 16,
-      [msg.lienchiangCounty[theLocale]]: 21
-    };
-    locationName = locationMap[locationName];
-    var forecastTimeMap = {
-      '12': 0,
-      '24': 1,
-      '36': 2
-    };
-    forecastTime = forecastTimeMap[forecastTime];
-    var weatherAttrsMap = {
-      [msg.Wx[theLocale]]: 0,
-      [msg.MaxT[theLocale]]: 4,
-      [msg.MinT[theLocale]]: 2,
-      [msg.CI[theLocale]]: 3,
-      [msg.PoP[theLocale]]: 1
-    };
-    weatherAttrs = weatherAttrsMap[weatherAttrs];
-    var jsonData = JSON.stringify(this.weatherData);
-    var parseData = JSON.parse(jsonData);
-    var wx8 = parseData["records"]["location"][locationName]["weatherElement"][weatherAttrs]["time"][forecastTime]["parameter"]["parameterName"];
-    return wx8;
-  }
+
+    openEdiGreen() {
+        window.open("https://airbox.edimaxcloud.com/");
+    }
+
+    openAirBoxDeviceData() {
+        // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
+        window.open(AIRBOX_RELAY_URL);
+    }
+
+    async fetchLASS(args) {
+        const id = args.id;
+        const url = `${LASS_URI}${id}`;
+
+        await fetch(url).then(res => {
+            if (res.ok) {
+                res.json().then(json => {
+                    var jsonData = JSON.stringify(json);
+                    var feeds = JSON.parse(jsonData)["feeds"]
+                    var AirBox = feeds.length == 1 ? feeds[0]["AirBox"] : "設備不存在";
+                    this.fetched = true;
+                    this.LASSData = AirBox;
+                    this.runtime.startHats('gasoLASS_onLASSReceived', {});
+                });
+            }
+        });
+    }
+
+    // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
+    openAirboxFinder() {
+        window.open(AIRBOX_FINDER_URL);
+    }
+
+    // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
+    // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
+    // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
+    // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
+    searchDeviceMAC(args) {
+        const keyword = normalizeName(args.name);
+        if (!keyword) return '';
+        return this._loadAllAirbox()
+            .then(feeds => {
+                const hit = feeds.find(f => normalizeName(f.name) === keyword) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
+                return hit ? hit.device_id : msg.deviceNotFound[theLocale];
+            })
+            .catch(() => msg.deviceNotFound[theLocale]);
+    }
+
+    _loadAllAirbox() {
+        const now = Date.now();
+        if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
+            return Promise.resolve(this._allAirbox);
+        }
+        return fetch(AIRBOX_RELAY_URL)
+            .then(res => res.json())
+            .then(data => {
+                this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
+                this._allAirboxTime = now;
+                return this._allAirbox;
+            });
+    }
+
+    onLASSReceived() {
+        if (this.fetched) return true;
+    }
+
+    parseAttrFromLASS(args) {
+        var attr = args.attr;
+        console.log(this.LASSData);
+        if (this.fetched) {
+            if (attr == "PM2.5")
+                return this.LASSData["s_d0"];
+            if (attr == msg.tempc[theLocale])
+                return this.LASSData["s_t0"];
+            if (attr == msg.humidity[theLocale])
+                return this.LASSData["s_h0"];
+            if (attr == msg.time[theLocale]) {
+                var date = this.LASSData["timestamp"].substring(0, 10);
+                var dateTime = date + " " + this.LASSData["time"];
+                return dateTime;
+            }
+        }
+        return msg.readFromLASSErr[theLocale];
+    }
+
+    get_sitename_items() {
+        return this.siteName;
+    }
+
+    async getEPAStation() {
+        try {
+            const res = await fetch(AQI_URI);
+            if (!res.ok) return;
+
+            const data = await res.json();
+            const records = Array.isArray(data) ? data : (data.records || []);
+            for (var i = 0; i < records.length; i++) {
+                var tmpSitename = records[i]["sitename"];
+                if (tmpSitename && this.siteName.indexOf(tmpSitename) === -1) {
+                    this.siteName.push(tmpSitename);
+                }
+            }
+        } catch (e) {
+            console.warn('getEPAStation failed:', e);
+        }
+    }
+
+    EPAStation() {
+        var siteName = "";
+        for (var i = 0; i < this.siteName.length; i++)
+            siteName += this.siteName[i] + ", ";
+        return siteName;
+    }
+
+    async fetchEPAData(siteName, attr) {
+        const res = await fetch(AQI_URI);
+        if (!res.ok) return undefined;
+        const data = await res.json();
+        // 環保署 API 直接回傳陣列，不是 { records: [...] }
+        const records = Array.isArray(data) ? data : (data.records || []);
+        for (var i = 0; i < records.length; i++) {
+            if (siteName === records[i]["sitename"]) {
+                return records[i][attr];
+            }
+        }
+        return undefined;
+    }
+
+    async getEPAData(args) {
+        var siteName = args.siteName;
+        var attr = args.attr;
+        const value = await this.fetchEPAData(siteName, attr);
+        return value !== undefined ? value : '';
+    }
+
+    authorization(args) {
+        var apiKey = args.apiKey;
+        const url = `${WERTHER_URL}${apiKey}`;
+
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                this.weatherData = data;
+            });
+    }
+
+    getWeatherData(args) {
+        var locationName = args.locationName;
+        var forecastTime = args.forecastTime;
+        var weatherAttrs = args.weatherAttrs;
+
+        var locationMap = {
+            [msg.taipeiCity[theLocale]]: 5,
+            [msg.newTaipeiCity[theLocale]]: 1,
+            [msg.taoyuanCity[theLocale]]: 13,
+            [msg.taichungCity[theLocale]]: 11,
+            [msg.tainanCity[theLocale]]: 6,
+            [msg.kaohsiungCity[theLocale]]: 15,
+            [msg.keelungCity[theLocale]]: 18,
+            [msg.hsinchuCounty[theLocale]]: 3,
+            [msg.hsinchuCity[theLocale]]: 4,
+            [msg.miaoliCounty[theLocale]]: 8,
+            [msg.changhuaCounty[theLocale]]: 20,
+            [msg.nantouCounty[theLocale]]: 14,
+            [msg.yunlinCounty[theLocale]]: 9,
+            [msg.chiayiCounty[theLocale]]: 0,
+            [msg.chiayiCity[theLocale]]: 2,
+            [msg.pingtungCounty[theLocale]]: 17,
+            [msg.yilanCounty[theLocale]]: 7,
+            [msg.hualienCounty[theLocale]]: 10,
+            [msg.taitungCounty[theLocale]]: 12,
+            [msg.penghuCounty[theLocale]]: 19,
+            [msg.kinmenCounty[theLocale]]: 16,
+            [msg.lienchiangCounty[theLocale]]: 21
+        };
+
+        locationName = locationMap[locationName];
+
+        var forecastTimeMap = {
+            '12': 0,
+            '24': 1,
+            '36': 2,
+        };
+
+        forecastTime = forecastTimeMap[forecastTime];
+
+        var weatherAttrsMap = {
+            [msg.Wx[theLocale]]: 0,
+            [msg.MaxT[theLocale]]: 4,
+            [msg.MinT[theLocale]]: 2,
+            [msg.CI[theLocale]]: 3,
+            [msg.PoP[theLocale]]: 1
+        };
+
+        weatherAttrs = weatherAttrsMap[weatherAttrs];
+
+        var jsonData = JSON.stringify(this.weatherData);
+        var parseData = JSON.parse(jsonData);
+
+        var wx8 = parseData["records"]["location"][locationName]["weatherElement"][weatherAttrs]["time"][forecastTime]["parameter"]["parameterName"];
+
+        return wx8;
+    }
 }
+
 module.exports = gasoLASS;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js ***!
-  \*****************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   CI: () => (/* binding */ CI),
-/* harmony export */   EPAStation: () => (/* binding */ EPAStation),
-/* harmony export */   MaxT: () => (/* binding */ MaxT),
-/* harmony export */   MinT: () => (/* binding */ MinT),
-/* harmony export */   PoP: () => (/* binding */ PoP),
-/* harmony export */   Wx: () => (/* binding */ Wx),
-/* harmony export */   authorization: () => (/* binding */ authorization),
-/* harmony export */   changhuaCounty: () => (/* binding */ changhuaCounty),
-/* harmony export */   chiayiCity: () => (/* binding */ chiayiCity),
-/* harmony export */   chiayiCounty: () => (/* binding */ chiayiCounty),
-/* harmony export */   deviceNotFound: () => (/* binding */ deviceNotFound),
-/* harmony export */   fetchLASS: () => (/* binding */ fetchLASS),
-/* harmony export */   getEPAData: () => (/* binding */ getEPAData),
-/* harmony export */   getWeatherData: () => (/* binding */ getWeatherData),
-/* harmony export */   hsinchuCity: () => (/* binding */ hsinchuCity),
-/* harmony export */   hsinchuCounty: () => (/* binding */ hsinchuCounty),
-/* harmony export */   hualienCounty: () => (/* binding */ hualienCounty),
-/* harmony export */   humidity: () => (/* binding */ humidity),
-/* harmony export */   kaohsiungCity: () => (/* binding */ kaohsiungCity),
-/* harmony export */   keelungCity: () => (/* binding */ keelungCity),
-/* harmony export */   kinmenCounty: () => (/* binding */ kinmenCounty),
-/* harmony export */   lienchiangCounty: () => (/* binding */ lienchiangCounty),
-/* harmony export */   miaoliCounty: () => (/* binding */ miaoliCounty),
-/* harmony export */   nantouCounty: () => (/* binding */ nantouCounty),
-/* harmony export */   newTaipeiCity: () => (/* binding */ newTaipeiCity),
-/* harmony export */   onLASSReceived: () => (/* binding */ onLASSReceived),
-/* harmony export */   openAirBoxDeviceData: () => (/* binding */ openAirBoxDeviceData),
-/* harmony export */   openAirboxFinder: () => (/* binding */ openAirboxFinder),
-/* harmony export */   openEdiGreen: () => (/* binding */ openEdiGreen),
-/* harmony export */   parseAttrFromLASS: () => (/* binding */ parseAttrFromLASS),
-/* harmony export */   penghuCounty: () => (/* binding */ penghuCounty),
-/* harmony export */   pingtungCounty: () => (/* binding */ pingtungCounty),
-/* harmony export */   publishTime: () => (/* binding */ publishTime),
-/* harmony export */   readFromLASSErr: () => (/* binding */ readFromLASSErr),
-/* harmony export */   searchDeviceMAC: () => (/* binding */ searchDeviceMAC),
-/* harmony export */   taichungCity: () => (/* binding */ taichungCity),
-/* harmony export */   tainanCity: () => (/* binding */ tainanCity),
-/* harmony export */   taipeiCity: () => (/* binding */ taipeiCity),
-/* harmony export */   taitungCounty: () => (/* binding */ taitungCounty),
-/* harmony export */   taoyuanCity: () => (/* binding */ taoyuanCity),
-/* harmony export */   tempc: () => (/* binding */ tempc),
-/* harmony export */   time: () => (/* binding */ time),
-/* harmony export */   yilanCounty: () => (/* binding */ yilanCounty),
-/* harmony export */   yunlinCounty: () => (/* binding */ yunlinCounty)
-/* harmony export */ });
-const openEdiGreen = {
-  'en': 'Open the EdiGreen AirBox website',
-  'zh-tw': '開啟 EdiGreen 空氣盒子網站'
+exports.openEdiGreen = {
+    'en': 'Open the EdiGreen AirBox website',
+    'zh-tw': '開啟 EdiGreen 空氣盒子網站'
 };
-const openAirBoxDeviceData = {
-  'en': 'Open the AirBox device data',
-  'zh-tw': '開啟空氣盒子設備資料'
+
+exports.openAirBoxDeviceData = {
+    'en': 'Open the AirBox device data',
+    'zh-tw': '開啟空氣盒子設備資料'
 };
-const fetchLASS = {
-  'en': 'LASS Device [id]',
-  'zh-tw': 'LASS 設備編號 [id]'
+
+exports.fetchLASS = {
+    'en': 'LASS Device [id]',
+    'zh-tw': 'LASS 設備編號 [id]'
 };
-const onLASSReceived = {
-  'en': 'When data is received from LASS',
-  'zh-tw': '當收到 LASS 資料時'
+
+exports.onLASSReceived = {
+    'en': 'When data is received from LASS',
+    'zh-tw': '當收到 LASS 資料時'
 };
-const parseAttrFromLASS = {
-  'en': 'LASS read [attr]',
-  'zh-tw': 'LASS 讀取 [attr]'
+
+exports.parseAttrFromLASS = {
+    'en': 'LASS read [attr]',
+    'zh-tw': 'LASS 讀取 [attr]'
 };
-const EPAStation = {
-  'en': 'EPA Station',
-  'zh-tw': '環保署測站'
+
+exports.EPAStation = {
+    'en': 'EPA Station',
+    'zh-tw': '環保署測站'
 };
-const readFromLASSErr = {
-  'en': 'Error： Data does not exist',
-  'zh-tw': '錯誤： 資料不存在'
+
+exports.readFromLASSErr = {
+    'en': 'Error： Data does not exist',
+    'zh-tw': '錯誤： 資料不存在',
 };
-const tempc = {
-  'en': 'Temperature (°C)',
-  'zh-tw': '溫度 °C'
+
+exports.tempc = {
+    'en': 'Temperature (°C)',
+    'zh-tw': '溫度 °C'
 };
-const humidity = {
-  'en': 'Humidity (%)',
-  'zh-tw': '濕度 %'
+
+exports.humidity = {
+    'en': 'Humidity (%)',
+    'zh-tw': '濕度 %'
 };
-const publishTime = {
-  'en': 'Publish Time',
-  'zh-tw': '發佈時間'
+
+
+exports.publishTime = {
+    'en': 'Publish Time',
+    'zh-tw': '發佈時間'
 };
-const getEPAData = {
-  'en': 'LASS AQI city [siteName] read [attr]',
-  'zh-tw': '環保署測站 [siteName] 讀取 [attr]'
+
+exports.getEPAData = {
+    'en': 'LASS AQI city [siteName] read [attr]',
+    'zh-tw': '環保署測站 [siteName] 讀取 [attr]'
 };
-const time = {
-  'en': 'Date and Time',
-  'zh-tw': '日期與時間'
+
+exports.time = {
+    'en': 'Date and Time',
+    'zh-tw': '日期與時間'
+}
+
+exports.authorization = {
+    'en': 'Open weather data platform authorization key[apiKey]',
+    'zh-tw': '氣象開放資料平臺的授權碼[apiKey]'
+}
+
+exports.getWeatherData = {
+    'en': 'Query the weather forecast for [locationName] in the next [forecastTime] hours with [weatherAttrs]',
+    'zh-tw': '查詢[locationName] 未來 [forecastTime] 小時 [weatherAttrs] 的天氣預報'
+}
+
+exports.taipeiCity = {
+    'en': 'Taipei City',
+    'zh-tw': '臺北市'
 };
-const authorization = {
-  'en': 'Open weather data platform authorization key[apiKey]',
-  'zh-tw': '氣象開放資料平臺的授權碼[apiKey]'
+
+exports.kaohsiungCity = {
+    'en': 'Kaohsiung City',
+    'zh-tw': '高雄市'
 };
-const getWeatherData = {
-  'en': 'Query the weather forecast for [locationName] in the next [forecastTime] hours with [weatherAttrs]',
-  'zh-tw': '查詢[locationName] 未來 [forecastTime] 小時 [weatherAttrs] 的天氣預報'
+
+exports.newTaipeiCity = {
+    'en': 'New Taipei City',
+    'zh-tw': '新北市'
 };
-const taipeiCity = {
-  'en': 'Taipei City',
-  'zh-tw': '臺北市'
+
+exports.taichungCity = {
+    'en': 'Taichung City',
+    'zh-tw': '臺中市'
 };
-const kaohsiungCity = {
-  'en': 'Kaohsiung City',
-  'zh-tw': '高雄市'
+
+exports.tainanCity = {
+    'en': 'Tainan City',
+    'zh-tw': '臺南市'
 };
-const newTaipeiCity = {
-  'en': 'New Taipei City',
-  'zh-tw': '新北市'
+
+exports.taoyuanCity = {
+    'en': 'Taoyuan City',
+    'zh-tw': '桃園市'
 };
-const taichungCity = {
-  'en': 'Taichung City',
-  'zh-tw': '臺中市'
+
+exports.keelungCity = {
+    'en': 'Keelung City',
+    'zh-tw': '基隆市'
 };
-const tainanCity = {
-  'en': 'Tainan City',
-  'zh-tw': '臺南市'
+
+exports.hsinchuCity = {
+    'en': 'Hsinchu City',
+    'zh-tw': '新竹市'
 };
-const taoyuanCity = {
-  'en': 'Taoyuan City',
-  'zh-tw': '桃園市'
+
+exports.chiayiCity = {
+    'en': 'Chiayi City',
+    'zh-tw': '嘉義市'
 };
-const keelungCity = {
-  'en': 'Keelung City',
-  'zh-tw': '基隆市'
+
+exports.yilanCounty = {
+    'en': 'Yilan County',
+    'zh-tw': '宜蘭縣'
 };
-const hsinchuCity = {
-  'en': 'Hsinchu City',
-  'zh-tw': '新竹市'
+
+exports.hsinchuCounty = {
+    'en': 'Hsinchu County',
+    'zh-tw': '新竹縣'
 };
-const chiayiCity = {
-  'en': 'Chiayi City',
-  'zh-tw': '嘉義市'
+
+exports.miaoliCounty = {
+    'en': 'Miaoli County',
+    'zh-tw': '苗栗縣'
 };
-const yilanCounty = {
-  'en': 'Yilan County',
-  'zh-tw': '宜蘭縣'
+
+exports.changhuaCounty = {
+    'en': 'Changhua County',
+    'zh-tw': '彰化縣'
 };
-const hsinchuCounty = {
-  'en': 'Hsinchu County',
-  'zh-tw': '新竹縣'
+
+exports.nantouCounty = {
+    'en': 'Nantou County',
+    'zh-tw': '南投縣'
 };
-const miaoliCounty = {
-  'en': 'Miaoli County',
-  'zh-tw': '苗栗縣'
+
+exports.yunlinCounty = {
+    'en': 'Yunlin County',
+    'zh-tw': '雲林縣'
 };
-const changhuaCounty = {
-  'en': 'Changhua County',
-  'zh-tw': '彰化縣'
+
+exports.chiayiCounty = {
+    'en': 'Chiayi County',
+    'zh-tw': '嘉義縣'
 };
-const nantouCounty = {
-  'en': 'Nantou County',
-  'zh-tw': '南投縣'
+
+exports.pingtungCounty = {
+    'en': 'Pingtung County',
+    'zh-tw': '屏東縣'
 };
-const yunlinCounty = {
-  'en': 'Yunlin County',
-  'zh-tw': '雲林縣'
+
+exports.taitungCounty = {
+    'en': 'Taitung County',
+    'zh-tw': '臺東縣'
 };
-const chiayiCounty = {
-  'en': 'Chiayi County',
-  'zh-tw': '嘉義縣'
+
+exports.hualienCounty = {
+    'en': 'Hualien County',
+    'zh-tw': '花蓮縣'
 };
-const pingtungCounty = {
-  'en': 'Pingtung County',
-  'zh-tw': '屏東縣'
+
+exports.penghuCounty = {
+    'en': 'Penghu County',
+    'zh-tw': '澎湖縣'
 };
-const taitungCounty = {
-  'en': 'Taitung County',
-  'zh-tw': '臺東縣'
+
+exports.kinmenCounty = {
+    'en': 'Kinmen County',
+    'zh-tw': '金門縣'
 };
-const hualienCounty = {
-  'en': 'Hualien County',
-  'zh-tw': '花蓮縣'
+
+exports.lienchiangCounty = {
+    'en': 'Lienchiang County',
+    'zh-tw': '連江縣'
 };
-const penghuCounty = {
-  'en': 'Penghu County',
-  'zh-tw': '澎湖縣'
-};
-const kinmenCounty = {
-  'en': 'Kinmen County',
-  'zh-tw': '金門縣'
-};
-const lienchiangCounty = {
-  'en': 'Lienchiang County',
-  'zh-tw': '連江縣'
-};
-const Wx = {
-  'en': 'Weather Phenomenon',
-  'zh-tw': '天氣現象'
-};
-const MaxT = {
-  'en': '	Maximum Temperature',
-  'zh-tw': '最高溫度'
-};
-const MinT = {
-  'en': 'Minimum Temperature',
-  'zh-tw': '最低溫度'
-};
-const CI = {
-  'en': 'Comfort',
-  'zh-tw': '舒適度'
-};
-const PoP = {
-  'en': 'Rainfall Probability',
-  'zh-tw': '降雨機率'
-};
+
+exports.Wx = {
+    'en': 'Weather Phenomenon',
+    'zh-tw': '天氣現象'
+}
+
+exports.MaxT = {
+    'en': '	Maximum Temperature',
+    'zh-tw': '最高溫度'
+}
+
+exports.MinT = {
+    'en': 'Minimum Temperature',
+    'zh-tw': '最低溫度'
+}
+
+exports.CI = {
+    'en': 'Comfort',
+    'zh-tw': '舒適度'
+}
+
+exports.PoP = {
+    'en': 'Rainfall Probability',
+    'zh-tw': '降雨機率'
+}
 // 2026-11-27 Andrew Yang：用地點名稱查空氣盒子的設備編號（MAC）
-const searchDeviceMAC = {
-  'en': 'device ID of AirBox at [name]',
-  'zh-tw': '地點 [name] 空氣盒子的設備編號'
+exports.searchDeviceMAC = {
+    'en': 'device ID of AirBox at [name]',
+    'zh-tw': '地點 [name] 空氣盒子的設備編號'
 };
-const deviceNotFound = {
-  'en': 'not found',
-  'zh-tw': '找不到'
+
+exports.deviceNotFound = {
+    'en': 'not found',
+    'zh-tw': '找不到'
 };
 
 // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站
-const openAirboxFinder = {
-  'en': 'Look up AirBox device IDs',
-  'zh-tw': '空氣盒子設備編號查詢'
+exports.openAirboxFinder = {
+    'en': 'Look up AirBox device IDs',
+    'zh-tw': '空氣盒子設備編號查詢'
 };
+
 
 /***/ },
 
@@ -105947,10 +106016,8 @@ const seturl = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js"
-/*!*************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js ***!
-  \*************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
@@ -105959,6 +106026,7 @@ const Cast = __webpack_require__(/*! ../../util/cast.js */ "./node_modules/scrat
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const Video = __webpack_require__(/*! ../../io/video */ "./node_modules/scratch-vm/src/io/video.js");
 const StageLayering = __webpack_require__(/*! ../../engine/stage-layering */ "./node_modules/scratch-vm/src/engine/stage-layering.js");
+
 const jsQR = __webpack_require__(/*! jsqr */ "./node_modules/jsqr/dist/jsQR.js"); //https://github.com/cozmo/jsQR
 const encoding = __webpack_require__(/*! encoding-japanese */ "./node_modules/encoding-japanese/src/index.js"); //https://github.com/polygonplanet/encoding.js
 // 2026-11-29 Andrew Yang 修正（原作者 Sugiura Lab，切換鏡頭積木 estea chen）：
@@ -105968,117 +106036,122 @@ const encoding = __webpack_require__(/*! encoding-japanese */ "./node_modules/en
 const qrCore = __webpack_require__(/*! ./qr-core */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js");
 // 2026-11-29 改用 zxing-wasm（CDN 載入，讀得到發票這類小又密、好幾個並排的 QR Code）；載入失敗時用 jsQR
 const qrLoader = __webpack_require__(/*! ./qr-loader */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js");
+
 const blockIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDQwIDQwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjQwcHgiIGhlaWdodD0iNDBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cmVjdCB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHN0eWxlPSJmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7IiB4PSIxIiB5PSIxIi8+CiAgPGcgdHJhbnNmb3JtPSJtYXRyaXgoMC4wNjQ0NTMsIDAsIDAsIDAuMDY0NDUzLCAzLjUwMDAzMSwgMy41MDAwMzEpIj4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMCwwdjIzMy43MzloMjMzLjczOVYwSDB6IE0yMDAuMzQ4LDIwMC4zNDhIMzMuMzkxVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMjc4LjI2MSwwdjIzMy43MzlINTEyVjBIMjc4LjI2MXogTTQ3OC42MDksMjAwLjM0OEgzMTEuNjUyVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iMzQ1LjA0MyIgeT0iNjYuNzgzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBhdGggZD0iTTAsMjc4LjI2MVY1MTJoMjMzLjczOVYyNzguMjYxSDB6IE0yMDAuMzQ4LDQ3OC42MDlIMzMuMzkxVjMxMS42NTJoMTY2Ljk1N1Y0NzguNjA5eiIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjY2Ljc4MyIgeT0iMzQ1LjA0MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iMzQ1LjA0MywzMTEuNjUyIDM0NS4wNDMsMjc4LjI2MSAyNzguMjYxLDI3OC4yNjEgMjc4LjI2MSw1MTIgMzQ1LjA0Myw1MTIgMzQ1LjA0Myw0NzguNjA5IDMxMS42NTIsNDc4LjYwOSAmIzEwOyYjOTsmIzk7JiM5OzMxMS42NTIsNDExLjgyNiAzNDUuMDQzLDQxMS44MjYgMzQ1LjA0MywzNzguNDM1IDMxMS42NTIsMzc4LjQzNSAzMTEuNjUyLDMxMS42NTIgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSI0NzguNjA5IiB5PSIyNzguMjYxIiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iNDc4LjYwOSwzNTYuMTc0IDQ3OC42MDksNDc4LjYwOSA0NDUuMjE3LDQ3OC42MDkgNDQ1LjIxNyw1MTIgNTEyLDUxMiA1MTIsMzU2LjE3NCAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjI3OC4yNjEiIHdpZHRoPSI2Ni43ODMiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NDUuMjE3LDM3OC40MzUgNDQ1LjIxNywzNDUuMDQzIDM3OC40MzUsMzQ1LjA0MyAzNzguNDM1LDQ0NS4yMTcgNDQ1LjIxNyw0NDUuMjE3IDQ0NS4yMTcsNDExLjgyNiAmIzEwOyYjOTsmIzk7JiM5OzQxMS44MjYsNDExLjgyNiA0MTEuODI2LDM3OC40MzUgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSIzNzguNDM1IiB5PSI0NzguNjA5IiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogIDwvZz4KPC9zdmc+';
+
 const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDIwIDIwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjIwcHgiIGhlaWdodD0iMjBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8Zz4KICAgIDxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgc3R5bGU9InN0cm9rZS13aWR0aDogMHB4OyBmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7Ii8+CiAgICA8ZyB0cmFuc2Zvcm09Im1hdHJpeCgwLjAzNTE1NiwgMCwgMCwgMC4wMzUxNTYsIDEuMDAwMDYzLCAxLjAwMDA2MykiPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0wLDB2MjMzLjczOWgyMzMuNzM5VjBIMHogTTIwMC4zNDgsMjAwLjM0OEgzMy4zOTFWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSI2Ni43ODMiIHk9IjY2Ljc4MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNzguMjYxLDB2MjMzLjczOUg1MTJWMEgyNzguMjYxeiBNNDc4LjYwOSwyMDAuMzQ4SDMxMS42NTJWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSIzNDUuMDQzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cGF0aCBkPSJNMCwyNzguMjYxVjUxMmgyMzMuNzM5VjI3OC4yNjFIMHogTTIwMC4zNDgsNDc4LjYwOUgzMy4zOTFWMzExLjY1MmgxNjYuOTU3VjQ3OC42MDl6IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSIzNDUuMDQzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSIzNDUuMDQzLDMxMS42NTIgMzQ1LjA0MywyNzguMjYxIDI3OC4yNjEsMjc4LjI2MSAyNzguMjYxLDUxMiAzNDUuMDQzLDUxMiAzNDUuMDQzLDQ3OC42MDkgMzExLjY1Miw0NzguNjA5ICYjMTA7JiM5OyYjOTsmIzk7MzExLjY1Miw0MTEuODI2IDM0NS4wNDMsNDExLjgyNiAzNDUuMDQzLDM3OC40MzUgMzExLjY1MiwzNzguNDM1IDMxMS42NTIsMzExLjY1MiAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjQ3OC42MDkiIHk9IjI3OC4yNjEiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NzguNjA5LDM1Ni4xNzQgNDc4LjYwOSw0NzguNjA5IDQ0NS4yMTcsNDc4LjYwOSA0NDUuMjE3LDUxMiA1MTIsNTEyIDUxMiwzNTYuMTc0ICYjOTsmIzk7IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iMzc4LjQzNSIgeT0iMjc4LjI2MSIgd2lkdGg9IjY2Ljc4MyIgaGVpZ2h0PSIzMy4zOTEiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cG9seWdvbiBwb2ludHM9IjQ0NS4yMTcsMzc4LjQzNSA0NDUuMjE3LDM0NS4wNDMgMzc4LjQzNSwzNDUuMDQzIDM3OC40MzUsNDQ1LjIxNyA0NDUuMjE3LDQ0NS4yMTcgNDQ1LjIxNyw0MTEuODI2ICYjMTA7JiM5OyYjOTsmIzk7NDExLjgyNiw0MTEuODI2IDQxMS44MjYsMzc4LjQzNSAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjQ3OC42MDkiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=';
+
 const Locales = ['ja', 'ja-Hira', 'en', 'zh-tw'];
+
 const Message = {
-  qrCode: {
-    'ja': 'QRコード',
-    'ja-Hira': 'QRコード',
-    'en': 'QR Code',
-    'zh-tw': '二維條碼'
-  },
-  qrStart: {
-    'ja': '[INPUT]の読み取りを始める',
-    'ja-Hira': '[INPUT]のよみとりをはじめる',
-    'en': 'start scanning [INPUT]',
-    'zh-tw': '開始掃瞄[INPUT]'
-  },
-  qrCameraInput: {
-    'ja': 'カメラ',
-    'ja-Hira': 'カメラ',
-    'en': 'camera',
-    'zh-tw': '相機'
-  },
-  qrStageInput: {
-    'ja': 'ステージ',
-    'ja-Hira': 'ステージ',
-    'en': 'stage',
-    'zh-tw': '舞台'
-  },
-  qrStop: {
-    'ja': '読み取りを止める',
-    'ja-Hira': 'よみとりをとめる',
-    'en': 'stop scanning',
-    'zh-tw': '停止掃瞄'
-  },
-  qrScanning: {
-    'ja': '読み取り中',
-    'ja-Hira': 'よみとりちゅう',
-    'en': 'scanning?',
-    'zh-tw': '掃瞄中?'
-  },
-  qrSetInterval: {
-    'ja': '読み取りの間隔を[INTERVAL]秒にする',
-    'ja-Hira': 'よみとりのかんかくを[INTERVAL]びょうにする',
-    'en': 'set scan interval [INTERVAL] sec',
-    'zh-tw': '設定掃瞄間隔[INTERVAL]秒'
-  },
-  qrData: {
-    'ja': '読み取り結果',
-    'ja-Hira': 'よみとりけっか',
-    'en': 'data',
-    'zh-tw': '條碼內容'
-  },
-  qrASCII: {
-    'ja': '読み取り結果の[INDEX]番目の文字のASCIIコード',
-    'ja-Hira': 'よみとりけっかの[INDEX]ばんめのもじのASCIIコード',
-    'en': 'letter [INDEX] ASCII code of data',
-    'zh-tw': '文字[INDEX]的ASCII碼'
-  },
-  qrCount: {
-    'ja': '読み取ったコードの数',
-    'ja-Hira': 'よみとったコードのかず',
-    'en': 'number of codes',
-    'zh-tw': '條碼數量'
-  },
-  qrDataAt: {
-    'ja': '[INDEX]番目のコードの読み取り結果',
-    'ja-Hira': '[INDEX]ばんめのコードのよみとりけっか',
-    'en': 'data of code [INDEX]',
-    'zh-tw': '第[INDEX]個條碼內容'
-  },
-  qrReset: {
-    'ja': '読み取り結果を消す',
-    'ja-Hira': 'よみとりけっかをけす',
-    'en': 'reset data',
-    'zh-tw': '清除資料'
-  },
-  qrSetCameraTransparency: {
-    'ja': 'カメラの透明度を[TRANSPARENCY]にする',
-    'ja-Hira': 'カメラのとうめいどを[TRANSPARENCY]にする',
-    'en': 'set camera transparency to [TRANSPARENCY]',
-    'zh-tw': '相機透明度設定為[TRANSPARENCY]'
-  },
-  changeUsbWebcam: {
-    'ja': 'カメラを切り替える',
-    'ja-Hira': 'カメラをきりかえる',
-    'en': 'use another camera',
-    'zh-tw': '切換鏡頭'
-  },
-  ue_cam: {
-    'ja': '[WEBCAM]カメラを使う',
-    'ja-Hira': '[WEBCAM]カメラをつかう',
-    'en': 'use the [WEBCAM] camera',
-    'zh-tw': '使用[WEBCAM]鏡頭'
-  },
-  ue_Webcam: {
-    'ja': ['背面', '前面'],
-    'ja-Hira': ['うしろ', 'まえ'],
-    'en': ['back', 'front'],
-    'zh-tw': ['後', '前']
-  },
-  // new/ 注入版（id qrScanner）的積木分類名稱，和原作者的「二維條碼」分開
-  qrScanner: {
-    'ja': 'QRコードスキャナー',
-    'ja-Hira': 'QRコードスキャナー',
-    'en': 'QR Code Scanner',
-    'zh-tw': 'QR Code 掃描'
-  }
+    qrCode : {
+        'ja': 'QRコード',
+        'ja-Hira': 'QRコード',
+        'en': 'QR Code',
+        'zh-tw': '二維條碼'
+    },
+    qrStart : {
+        'ja': '[INPUT]の読み取りを始める',
+        'ja-Hira': '[INPUT]のよみとりをはじめる',
+        'en': 'start scanning [INPUT]',
+        'zh-tw': '開始掃瞄[INPUT]'
+    },
+    qrCameraInput : {
+        'ja': 'カメラ',
+        'ja-Hira': 'カメラ',
+        'en': 'camera',
+        'zh-tw': '相機'
+    },
+    qrStageInput : {
+        'ja': 'ステージ',
+        'ja-Hira': 'ステージ',
+        'en': 'stage',
+        'zh-tw': '舞台'
+    },
+    qrStop : {
+        'ja': '読み取りを止める',
+        'ja-Hira': 'よみとりをとめる',
+        'en': 'stop scanning',
+        'zh-tw': '停止掃瞄'
+    },
+    qrScanning : {
+        'ja': '読み取り中',
+        'ja-Hira': 'よみとりちゅう',
+        'en': 'scanning?',
+        'zh-tw': '掃瞄中?'
+    },
+    qrSetInterval : {
+        'ja': '読み取りの間隔を[INTERVAL]秒にする',
+        'ja-Hira': 'よみとりのかんかくを[INTERVAL]びょうにする',
+        'en': 'set scan interval [INTERVAL] sec',
+        'zh-tw': '設定掃瞄間隔[INTERVAL]秒'
+    },
+    qrData : {
+        'ja': '読み取り結果',
+        'ja-Hira': 'よみとりけっか',
+        'en': 'data',
+        'zh-tw': '條碼內容'
+    },
+    qrASCII : {
+        'ja': '読み取り結果の[INDEX]番目の文字のASCIIコード',
+        'ja-Hira': 'よみとりけっかの[INDEX]ばんめのもじのASCIIコード',
+        'en': 'letter [INDEX] ASCII code of data',
+        'zh-tw': '文字[INDEX]的ASCII碼'
+    },
+    qrCount : {
+        'ja': '読み取ったコードの数',
+        'ja-Hira': 'よみとったコードのかず',
+        'en': 'number of codes',
+        'zh-tw': '條碼數量'
+    },
+    qrDataAt : {
+        'ja': '[INDEX]番目のコードの読み取り結果',
+        'ja-Hira': '[INDEX]ばんめのコードのよみとりけっか',
+        'en': 'data of code [INDEX]',
+        'zh-tw': '第[INDEX]個條碼內容'
+    },
+    qrReset : {
+        'ja': '読み取り結果を消す',
+        'ja-Hira': 'よみとりけっかをけす',
+        'en': 'reset data',
+        'zh-tw': '清除資料'
+    },
+    qrSetCameraTransparency : {
+        'ja': 'カメラの透明度を[TRANSPARENCY]にする',
+        'ja-Hira': 'カメラのとうめいどを[TRANSPARENCY]にする',
+        'en': 'set camera transparency to [TRANSPARENCY]',
+        'zh-tw': '相機透明度設定為[TRANSPARENCY]'
+    },
+    changeUsbWebcam:{
+        'ja': 'カメラを切り替える',
+        'ja-Hira': 'カメラをきりかえる',
+        'en': 'use another camera',
+        'zh-tw': '切換鏡頭'
+    },
+    ue_cam:{
+        'ja': '[WEBCAM]カメラを使う',
+        'ja-Hira': '[WEBCAM]カメラをつかう',
+        'en': 'use the [WEBCAM] camera',
+        'zh-tw': '使用[WEBCAM]鏡頭',
+    },
+    ue_Webcam:{
+        'ja': ['背面', '前面'],
+        'ja-Hira': ['うしろ', 'まえ'],
+        'en': ['back','front'],
+        'zh-tw':['後','前']
+    },
+    // new/ 注入版（id qrScanner）的積木分類名稱，和原作者的「二維條碼」分開
+    qrScanner : {
+        'ja': 'QRコードスキャナー',
+        'ja-Hira': 'QRコードスキャナー',
+        'en': 'QR Code Scanner',
+        'zh-tw': 'QR Code 掃描'
+    }
 };
 
 // ue_cam 選單：後鏡頭、前鏡頭對應的 facingMode
 const FacingModes = ['environment', 'user'];
+
 const DefaultInterval = 300;
 
 // 掃描相機時要求的攝影機寬度（4:3），以及送去辨識的畫面最大寬度
@@ -106087,620 +106160,647 @@ const MaxScanWidth = 1920;
 
 // zxing-wasm 的讀取設定：QR Code（含 Micro QR），反色、旋轉、縮小都試，最多 8 個
 const ZXingOptions = {
-  formats: ['QRCode'],
-  tryHarder: true,
-  tryInvert: true,
-  tryRotate: true,
-  tryDownscale: true,
-  maxNumberOfSymbols: 8
+    formats: ['QRCode'],
+    tryHarder: true,
+    tryInvert: true,
+    tryRotate: true,
+    tryDownscale: true,
+    maxNumberOfSymbols: 8
 };
+
 const DefaultStageWidth = 480;
 const DefaultStageHeight = 360;
+
 const MakerAttributes = {
-  color4f: [0.9, 0.6, 0.2, 0.7],
-  diameter: 5
+    color4f: [0.9, 0.6, 0.2, 0.7],
+    diameter: 5
 };
+
 const Mode = {
-  CAMERA: 1,
-  STAGE: 2
+    CAMERA: 1,
+    STAGE: 2
 };
+
 class Scratch3QRCodeBlocks {
-  constructor(runtime) {
-    this.runtime = runtime;
-    this.locale = this._getViewerLanguageCode();
-    this._scanning = false;
-    this._waiting = false; // 開始掃描相機，正在等攝影機
-    this._timer = null;
-    this._mode = null;
-    this._interval = DefaultInterval;
-    this._data = '';
-    this._binaryData = null;
-    this._codes = []; // 最近一次讀到的所有條碼（由上到下、由左到右）：{text, bytes, corners}
-    this._scanToken = 0; // 停止或重新開始後，還沒讀完的那一次結果不要用
-    this._zxing = null; // zxing-wasm 模組（載入前用 jsQR）
-    this._zxingLoading = null;
-    this._camera = null; // 指定的鏡頭：{deviceId} 或 {facingMode}
-    this._cameraTrack = null; // 已經換成指定鏡頭的畫面
-    this._savedMirror = null; // 開始掃描相機前的鏡像設定，停止時還原
-    this._applying = false; // 正在換攝影機畫面
-    this._transparencyInited = false;
-    this.runtime.on('PROJECT_STOP_ALL', this.qrStop.bind(this));
-    this._penSkinId = this.runtime.renderer.createPenSkin();
-    this._penDrawableId = this.runtime.renderer.createDrawable(StageLayering.SPRITE_LAYER);
-    this.runtime.renderer.updateDrawableProperties(this._penDrawableId, {
-      skinId: this._penSkinId
-    });
-  }
-  getInfo() {
-    // 原作者的設定：這個擴充功能的相機預設不透明（Scratch 預設 50）。
-    // 只在第一次設定，切換語言時重新產生積木不會把使用者設的透明度改回 0
-    const stage = this.runtime.getTargetForStage();
-    if (stage && !this._transparencyInited) {
-      stage.videoTransparency = 0;
-      this._transparencyInited = true;
-    }
-    this.locale = this._getViewerLanguageCode();
-    return {
-      id: 'qrcode',
-      name: Message.qrCode[this.locale],
-      blockIconURI: blockIconURI,
-      menuIconURI: menuIconURI,
-      //docsURI: 'https://',
-      blocks: [{
-        opcode: 'qrStart',
-        text: Message.qrStart[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          INPUT: {
-            type: ArgumentType.STRING,
-            menu: 'inputMenu',
-            defaultValue: Message.qrCameraInput[this.locale]
-          }
-        }
-      }, {
-        opcode: 'changewebcam',
-        text: Message.changeUsbWebcam[this.locale],
-        blockType: BlockType.COMMAND
-      }, {
-        opcode: 'ue_cam',
-        text: Message.ue_cam[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WEBCAM: {
-            menu: 'UE_WEBCAM',
-            type: ArgumentType.STRING,
-            defaultValue: Message.ue_Webcam[this.locale][0]
-          }
-        }
-      }, {
-        opcode: 'qrStop',
-        text: Message.qrStop[this.locale],
-        blockType: BlockType.COMMAND
-      }, {
-        opcode: 'qrSetInterval',
-        text: Message.qrSetInterval[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          INTERVAL: {
-            type: ArgumentType.NUMBER,
-            menu: 'intervalMenu',
-            defaultValue: 0.3
-          }
-        }
-      }, {
-        opcode: 'qrScanning',
-        text: Message.qrScanning[this.locale],
-        blockType: BlockType.BOOLEAN
-      }, '---', {
-        opcode: 'qrData',
-        text: Message.qrData[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'qrASCII',
-        text: Message.qrASCII[this.locale],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          INDEX: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'qrCount',
-        text: Message.qrCount[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'qrDataAt',
-        text: Message.qrDataAt[this.locale],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          INDEX: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'qrReset',
-        text: Message.qrReset[this.locale],
-        blockType: BlockType.COMMAND
-      }, '---', {
-        opcode: 'qrSetCameraTransparency',
-        text: Message.qrSetCameraTransparency[this.locale],
-        arguments: {
-          TRANSPARENCY: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 0
-          }
-        }
-      }],
-      menus: {
-        inputMenu: {
-          acceptReporters: false,
-          items: [Message.qrCameraInput[this.locale], Message.qrStageInput[this.locale]]
-        },
-        intervalMenu: {
-          acceptReporters: false,
-          items: ['0.3', '0.5', '1']
-        },
-        UE_WEBCAM: {
-          acceptReporters: false,
-          items: Message.ue_Webcam[this.locale]
-        }
-      }
-    };
-  }
-  _getViewerLanguageCode() {
-    const locale = formatMessage.setup().locale;
-    if (Locales.includes(locale)) {
-      return locale;
-    }
-    return 'en';
-  }
-  _video() {
-    return this.runtime.ioDevices ? this.runtime.ioDevices.video : null;
-  }
+    constructor (runtime) {
+        this.runtime = runtime;
+        this.locale = this._getViewerLanguageCode();
+        this._scanning = false;
+        this._waiting = false; // 開始掃描相機，正在等攝影機
+        this._timer = null;
+        this._mode = null;
+        this._interval = DefaultInterval;
+        this._data = '';
+        this._binaryData = null;
+        this._codes = []; // 最近一次讀到的所有條碼（由上到下、由左到右）：{text, bytes, corners}
+        this._scanToken = 0; // 停止或重新開始後，還沒讀完的那一次結果不要用
+        this._zxing = null; // zxing-wasm 模組（載入前用 jsQR）
+        this._zxingLoading = null;
+        this._camera = null; // 指定的鏡頭：{deviceId} 或 {facingMode}
+        this._cameraTrack = null; // 已經換成指定鏡頭的畫面
+        this._savedMirror = null; // 開始掃描相機前的鏡像設定，停止時還原
+        this._applying = false; // 正在換攝影機畫面
+        this._transparencyInited = false;
 
-  /** 選單的值 → Mode（不分存檔時的語言） */
-  _inputMode(value) {
-    if (qrCore.matchText(value, Message.qrCameraInput)) return Mode.CAMERA;
-    if (qrCore.matchText(value, Message.qrStageInput)) return Mode.STAGE;
-    return null;
-  }
-  _schedule(fn, ms) {
-    clearTimeout(this._timer);
-    this._timer = setTimeout(fn, ms);
-  }
-  _scan() {
-    this._timer = null;
-    const video = this._video();
-    if (!this._scanning || this._mode == Mode.CAMERA && !(video && video.videoReady)) {
-      this._scanning = false;
-      this._clearMark();
-      return;
-    }
-    let image = null;
-    if (this._mode == Mode.CAMERA) {
-      const provider = video.provider;
-      // 攝影機換成別的畫面（例如其他擴充功能重新開了攝影機）→ 再換回高解析度
-      if (provider && provider._track && provider._track !== this._cameraTrack && !this._applying) {
-        this._applyCamera();
-      }
-      image = this._grabCameraFrame(provider);
-    } else if (this._mode == Mode.STAGE) {
-      image = this._grabStageFrame();
-    }
-    const token = this._scanToken;
-    const started = Date.now();
-    this._detect(image).then(codes => {
-      if (token !== this._scanToken || !this._scanning) return;
-      this._clearMark();
-      if (codes.length > 0) {
-        this._codes = codes;
-        this._data = codes[0].text;
-        this._binaryData = codes[0].bytes;
-        // 橘框移到最上層，免得被 QR Code 角色蓋住
-        const renderer = this.runtime.renderer;
-        if (renderer.setDrawableOrder) {
-          renderer.setDrawableOrder(this._penDrawableId, Infinity, StageLayering.SPRITE_LAYER);
-        }
-        codes.forEach(c => this._drawMark(c.corners, image.width, image.height));
-      }
-      if (this._mode == Mode.STAGE) {
-        this.runtime.renderer.draw();
-      }
-      // 電腦比較慢、一次掃描花很久時，拉長間隔（至少是掃描時間的 2 倍），免得畫面卡住
-      const spent = Date.now() - started;
-      this._schedule(this._scan.bind(this), Math.max(this._interval, spent * 2));
-    });
-  }
+        this.runtime.on('PROJECT_STOP_ALL', this.qrStop.bind(this));
 
-  /**
-   * 讀出畫面裡的條碼：有 zxing-wasm 就用它（一次可讀好幾個），否則用 jsQR（一次一個）
-   * @return {Promise<Array<{text: string, bytes: Array<number>, corners: Array<{x, y}>}>>} 條碼（已排序）
-   */
-  _detect(image) {
-    if (!image) return Promise.resolve([]);
-    if (!this._zxing) return Promise.resolve(this._detectJsQR(image));
-    let imageData = image;
-    if (typeof ImageData !== 'undefined' && !(image instanceof ImageData)) {
-      imageData = new ImageData(image.data, image.width, image.height);
+        this._penSkinId = this.runtime.renderer.createPenSkin();
+        this._penDrawableId = this.runtime.renderer.createDrawable(StageLayering.SPRITE_LAYER);
+        this.runtime.renderer.updateDrawableProperties(this._penDrawableId, {skinId: this._penSkinId});
     }
-    return this._zxing.readBarcodes(imageData, ZXingOptions).then(results => {
-      const codes = results.filter(r => r.isValid !== false).map(r => {
-        const bytes = qrCore.cutAtNull(r.bytes);
-        const p = r.position;
+
+    getInfo () {
+        // 原作者的設定：這個擴充功能的相機預設不透明（Scratch 預設 50）。
+        // 只在第一次設定，切換語言時重新產生積木不會把使用者設的透明度改回 0
+        const stage = this.runtime.getTargetForStage();
+        if (stage && !this._transparencyInited) {
+            stage.videoTransparency = 0;
+            this._transparencyInited = true;
+        }
+
+        this.locale = this._getViewerLanguageCode();
         return {
-          text: r.text || this._decodeBinaryData(bytes, ''),
-          bytes: bytes,
-          corners: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]
-        };
-      });
-      return qrCore.orderCodes(codes);
-    }).catch(err => {
-      console.warn('QR Code: zxing-wasm 讀取失敗，改用 jsQR', err);
-      return this._detectJsQR(image);
-    });
-  }
-  _detectJsQR(image) {
-    let code = null;
-    try {
-      // attemptBoth：白底黑碼、黑底白碼（反色）都讀得到
-      code = jsQR(image.data, image.width, image.height, {
-        inversionAttempts: 'attemptBoth'
-      });
-    } catch (e) {
-      code = null;
-    }
-    if (!code) return [];
-    const bytes = qrCore.cutAtNull(code.binaryData);
-    const l = code.location;
-    return [{
-      text: this._decodeBinaryData(bytes, code.data),
-      bytes: bytes,
-      corners: [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner]
-    }];
-  }
-
-  /**
-   * 舞台畫面（上下翻正）。
-   * 舞台的 WebGL 不保留畫面（preserveDrawingBuffer: false），畫面送出後再讀會是全黑，
-   * 所以先自己重畫一次（不畫橘框，免得框線擋住 QR Code）再立刻讀，讀完畫回有框的畫面
-   * @return {{data: Uint8ClampedArray, width: number, height: number}} 畫面
-   */
-  _grabStageFrame() {
-    const renderer = this.runtime.renderer;
-    const webgl = renderer.gl;
-    renderer.updateDrawableVisible(this._penDrawableId, false);
-    renderer.draw();
-    const width = webgl.drawingBufferWidth;
-    const height = webgl.drawingBufferHeight;
-    const raw = new Uint8Array(width * height * 4);
-    webgl.readPixels(0, 0, width, height, webgl.RGBA, webgl.UNSIGNED_BYTE, raw);
-    renderer.updateDrawableVisible(this._penDrawableId, true);
-    // readPixels 是由下往上，翻成由上往下
-    const data = new Uint8ClampedArray(raw.length);
-    const row = width * 4;
-    for (let y = 0; y < height; y++) {
-      data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
-    }
-    return {
-      data,
-      width,
-      height
+            id: 'qrcode',
+            name: Message.qrCode[this.locale],
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            //docsURI: 'https://',
+            blocks: [
+                {
+                    opcode: 'qrStart',
+                    text: Message.qrStart[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INPUT: {
+                            type: ArgumentType.STRING,
+                            menu: 'inputMenu',
+                            defaultValue: Message.qrCameraInput[this.locale]
+                        }
+                    }
+                },
+                {
+                    opcode:'changewebcam',
+                    text:Message.changeUsbWebcam[this.locale],
+                    blockType:BlockType.COMMAND,
+                },
+                {
+                    opcode:'ue_cam',
+                    text: Message.ue_cam[this.locale],
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        WEBCAM: {
+                            menu: 'UE_WEBCAM',
+                            type: ArgumentType.STRING,
+                            defaultValue: Message.ue_Webcam[this.locale][0]
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrStop',
+                    text: Message.qrStop[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                {
+                    opcode: 'qrSetInterval',
+                    text: Message.qrSetInterval[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INTERVAL: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'intervalMenu',
+                            defaultValue: 0.3
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrScanning',
+                    text: Message.qrScanning[this.locale],
+                    blockType: BlockType.BOOLEAN
+                },
+                '---',
+                {
+                    opcode: 'qrData',
+                    text: Message.qrData[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrASCII',
+                    text: Message.qrASCII[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrCount',
+                    text: Message.qrCount[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrDataAt',
+                    text: Message.qrDataAt[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrReset',
+                    text: Message.qrReset[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'qrSetCameraTransparency',
+                    text: Message.qrSetCameraTransparency[this.locale],
+                    arguments: {
+                        TRANSPARENCY: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 0
+                        }
+                    }
+                }
+            ],
+            menus: {
+                inputMenu: {
+                    acceptReporters: false,
+                    items: [Message.qrCameraInput[this.locale], Message.qrStageInput[this.locale]]
+                },
+                intervalMenu: {
+                    acceptReporters: false,
+                    items: ['0.3', '0.5', '1']
+                },
+                UE_WEBCAM: {
+                    acceptReporters: false,
+                    items: Message.ue_Webcam[this.locale]
+                }
+            }
+        }
     };
-  }
 
-  /**
-   * 用攝影機原本的解析度取一張畫面（Scratch 的 getFrame 只有 480×360，發票這類小又密的 QR Code 讀不到）。
-   * 寬度超過 MaxScanWidth 時等比例縮小。取不到時改用 getFrame。
-   * @return {?{data: Uint8ClampedArray, width: number, height: number}} 畫面
-   */
-  _grabCameraFrame(provider) {
-    const v = provider && provider._video;
-    if (v && v.videoWidth > 0 && v.videoHeight > 0 && typeof document !== 'undefined') {
-      const scale = Math.min(1, MaxScanWidth / v.videoWidth);
-      const width = Math.round(v.videoWidth * scale);
-      const height = Math.round(v.videoHeight * scale);
-      if (!this._grabCanvas) {
-        this._grabCanvas = document.createElement('canvas');
-        this._grabContext = this._grabCanvas.getContext('2d', {
-          willReadFrequently: true
+
+    _getViewerLanguageCode () {
+        const locale = formatMessage.setup().locale;
+        if (Locales.includes(locale)) {
+            return locale;
+        }
+        return 'en';
+    }
+
+    _video () {
+        return this.runtime.ioDevices ? this.runtime.ioDevices.video : null;
+    }
+
+    /** 選單的值 → Mode（不分存檔時的語言） */
+    _inputMode (value) {
+        if (qrCore.matchText(value, Message.qrCameraInput)) return Mode.CAMERA;
+        if (qrCore.matchText(value, Message.qrStageInput)) return Mode.STAGE;
+        return null;
+    }
+
+    _schedule (fn, ms) {
+        clearTimeout(this._timer);
+        this._timer = setTimeout(fn, ms);
+    }
+
+    _scan(){
+        this._timer = null;
+        const video = this._video();
+        if(!this._scanning || (this._mode == Mode.CAMERA && !(video && video.videoReady))){
+            this._scanning = false;
+            this._clearMark();
+            return;
+        }
+
+        let image = null;
+        if(this._mode == Mode.CAMERA){
+            const provider = video.provider;
+            // 攝影機換成別的畫面（例如其他擴充功能重新開了攝影機）→ 再換回高解析度
+            if (provider && provider._track && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            image = this._grabCameraFrame(provider);
+        } else if (this._mode == Mode.STAGE){
+            image = this._grabStageFrame();
+        }
+
+        const token = this._scanToken;
+        const started = Date.now();
+        this._detect(image).then(codes => {
+            if (token !== this._scanToken || !this._scanning) return;
+            this._clearMark();
+            if (codes.length > 0) {
+                this._codes = codes;
+                this._data = codes[0].text;
+                this._binaryData = codes[0].bytes;
+                // 橘框移到最上層，免得被 QR Code 角色蓋住
+                const renderer = this.runtime.renderer;
+                if (renderer.setDrawableOrder) {
+                    renderer.setDrawableOrder(this._penDrawableId, Infinity, StageLayering.SPRITE_LAYER);
+                }
+                codes.forEach(c => this._drawMark(c.corners, image.width, image.height));
+            }
+            if (this._mode == Mode.STAGE) {
+                this.runtime.renderer.draw();
+            }
+            // 電腦比較慢、一次掃描花很久時，拉長間隔（至少是掃描時間的 2 倍），免得畫面卡住
+            const spent = Date.now() - started;
+            this._schedule(this._scan.bind(this), Math.max(this._interval, spent * 2));
         });
-      }
-      const canvas = this._grabCanvas;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      try {
-        this._grabContext.drawImage(v, 0, 0, width, height);
-        return this._grabContext.getImageData(0, 0, width, height);
-      } catch (e) {
-        // 改用 getFrame
-      }
     }
-    const image = this._video().getFrame({
-      format: Video.FORMAT_IMAGE_DATA,
-      dimensions: Video.DIMENSIONS
-    });
-    return image || null;
-  }
 
-  /** 在舞台上畫出條碼的框（corners：畫面座標的四個角，由上往下） */
-  _drawMark(corners, width, height) {
-    const widthScale = DefaultStageWidth / width;
-    const heightScale = DefaultStageHeight / height;
-    const pts = corners.map(p => ({
-      x: (p.x - width / 2) * widthScale,
-      y: (height / 2 - p.y) * heightScale
-    }));
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      this.runtime.renderer.penLine(this._penSkinId, MakerAttributes, a.x, a.y, b.x, b.y);
+    /**
+     * 讀出畫面裡的條碼：有 zxing-wasm 就用它（一次可讀好幾個），否則用 jsQR（一次一個）
+     * @return {Promise<Array<{text: string, bytes: Array<number>, corners: Array<{x, y}>}>>} 條碼（已排序）
+     */
+    _detect (image) {
+        if (!image) return Promise.resolve([]);
+        if (!this._zxing) return Promise.resolve(this._detectJsQR(image));
+        let imageData = image;
+        if (typeof ImageData !== 'undefined' && !(image instanceof ImageData)) {
+            imageData = new ImageData(image.data, image.width, image.height);
+        }
+        return this._zxing.readBarcodes(imageData, ZXingOptions)
+            .then(results => {
+                const codes = results.filter(r => r.isValid !== false).map(r => {
+                    const bytes = qrCore.cutAtNull(r.bytes);
+                    const p = r.position;
+                    return {
+                        text: r.text || this._decodeBinaryData(bytes, ''),
+                        bytes: bytes,
+                        corners: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]
+                    };
+                });
+                return qrCore.orderCodes(codes);
+            })
+            .catch(err => {
+                console.warn('QR Code: zxing-wasm 讀取失敗，改用 jsQR', err);
+                return this._detectJsQR(image);
+            });
     }
-  }
-  _clearMark() {
-    this.runtime.renderer.penClear(this._penSkinId);
-  }
-  _decodeBinaryData(binaryData, fallback) {
-    let detected = false;
-    try {
-      detected = encoding.detect(binaryData);
-    } catch (e) {
-      detected = false;
-    }
-    const decoder = typeof TextDecoder === 'undefined' ? null : TextDecoder;
-    return qrCore.decodeText(binaryData, detected, fallback, decoder);
-  }
-  _getGlobalVideoTransparency() {
-    const stage = this.runtime.getTargetForStage();
-    if (stage) {
-      return stage.videoTransparency;
-    }
-    return 0;
-  }
 
-  /**
-   * 換成 this._camera 指定的鏡頭。
-   * 新版 new/ 的攝影機程式不看 window.now_webcamId，所以這裡自己用 getUserMedia 取得畫面，
-   * 換掉 GUI 攝影機（video provider）的畫面來源；攝影機還沒開時，等開始掃描相機時再換。
-   * @return {Promise<boolean>} 是否換成功
-   */
-  _applyCamera() {
-    const video = this._video();
-    const provider = video && video.provider;
-    if (this._camera) {
-      // 舊版 app/ 的攝影機程式（src/lib/video/camera.js）下次開攝影機時會用這個值
-      window.now_webcamId = this._camera.deviceId || this._camera.facingMode;
+    _detectJsQR (image) {
+        let code = null;
+        try {
+            // attemptBoth：白底黑碼、黑底白碼（反色）都讀得到
+            code = jsQR(image.data, image.width, image.height, {
+                inversionAttempts: 'attemptBoth',
+            });
+        } catch (e) {
+            code = null;
+        }
+        if (!code) return [];
+        const bytes = qrCore.cutAtNull(code.binaryData);
+        const l = code.location;
+        return [{
+            text: this._decodeBinaryData(bytes, code.data),
+            bytes: bytes,
+            corners: [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner]
+        }];
     }
-    if (!provider || !provider.enabled || !provider._video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return Promise.resolve(false);
-    }
-    // Scratch 原本只開 640×480；改開高解析度（4:3，舞台上的預覽才不會變形），小又密的 QR Code 才讀得到。
-    // 攝影機做不到時瀏覽器會給最接近的解析度
-    const constraints = {
-      width: {
-        ideal: CameraWidth
-      },
-      height: {
-        ideal: CameraWidth * 3 / 4
-      },
-      aspectRatio: {
-        ideal: 4 / 3
-      }
-    };
-    if (this._camera && this._camera.deviceId) {
-      constraints.deviceId = {
-        exact: this._camera.deviceId
-      };
-    } else if (this._camera) {
-      constraints.facingMode = this._camera.facingMode;
-    } else if (provider._track && provider._track.getSettings) {
-      // 沒指定鏡頭時沿用目前這顆
-      const now = provider._track.getSettings().deviceId;
-      if (now) constraints.deviceId = {
-        exact: now
-      };
-    }
-    this._applying = true;
-    return navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: constraints
-    }).then(stream => {
-      this._applying = false;
-      const p = video.provider;
-      if (!p || !p.enabled || !p._video) {
-        stream.getTracks().forEach(t => t.stop());
-        return false;
-      }
-      const oldTrack = p._track;
-      p._video.srcObject = stream;
-      const playing = p._video.play();
-      if (playing && playing.catch) playing.catch(() => {});
-      p._track = stream.getVideoTracks()[0];
-      this._cameraTrack = p._track;
-      if (oldTrack && oldTrack !== p._track) oldTrack.stop();
-      return true;
-    }).catch(err => {
-      this._applying = false;
-      // 換不成功就繼續用原本的畫面；記住這個畫面，免得每次掃描都重試
-      const p = video.provider;
-      if (p && p._track) this._cameraTrack = p._track;
-      console.warn('QR Code: 無法切換鏡頭或解析度', err);
-      return false;
-    });
-  }
 
-  /** 開始掃描相機後，等攝影機準備好才開始讀（停止時取消） */
-  _waitCamera() {
-    this._timer = null;
-    if (!this._waiting) return;
-    const video = this._video();
-    if (!video) {
-      this._waiting = false;
-      return;
+    /**
+     * 舞台畫面（上下翻正）。
+     * 舞台的 WebGL 不保留畫面（preserveDrawingBuffer: false），畫面送出後再讀會是全黑，
+     * 所以先自己重畫一次（不畫橘框，免得框線擋住 QR Code）再立刻讀，讀完畫回有框的畫面
+     * @return {{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabStageFrame () {
+        const renderer = this.runtime.renderer;
+        const webgl = renderer.gl;
+        renderer.updateDrawableVisible(this._penDrawableId, false);
+        renderer.draw();
+        const width = webgl.drawingBufferWidth;
+        const height = webgl.drawingBufferHeight;
+        const raw = new Uint8Array(width * height * 4);
+        webgl.readPixels(0, 0, width, height, webgl.RGBA, webgl.UNSIGNED_BYTE, raw);
+        renderer.updateDrawableVisible(this._penDrawableId, true);
+        // readPixels 是由下往上，翻成由上往下
+        const data = new Uint8ClampedArray(raw.length);
+        const row = width * 4;
+        for (let y = 0; y < height; y++) {
+            data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+        }
+        return {data, width, height};
     }
-    if (video.videoReady) {
-      this._waiting = false;
-      this._scanning = true;
-      const provider = video.provider;
-      if (provider && provider._track !== this._cameraTrack && !this._applying) {
-        this._applyCamera();
-      }
-      this._scan();
-    } else {
-      video.enableVideo();
-      this._schedule(this._waitCamera.bind(this), 500);
-    }
-  }
-  _stopScan() {
-    this._scanToken++;
-    clearTimeout(this._timer);
-    this._timer = null;
-    this._scanning = false;
-    this._waiting = false;
-    this._clearMark();
-  }
-  qrStart(args, util) {
-    const mode = this._inputMode(args.INPUT);
-    if (!mode) return;
-    if (this._scanning || this._waiting) {
-      if (mode == this._mode) return;
-      // 相機 ↔ 舞台：先停掉目前的掃描
-      this.qrStop();
-    }
-    this._mode = mode;
-    // 第一次開始掃描時才下載 zxing-wasm（約 1MB）；下載好之前用 jsQR
-    if (!this._zxingLoading) {
-      this._zxingLoading = qrLoader.loadZXing().then(mod => {
-        this._zxing = mod;
-      });
-    }
-    if (this._mode == Mode.CAMERA) {
-      const video = this._video();
-      if (!video) return;
-      if (this._savedMirror === null) this._savedMirror = video.mirror;
-      video.setPreviewGhost(this._getGlobalVideoTransparency());
-      video.mirror = false;
-      video.enableVideo();
-      this._waiting = true;
-      this._waitCamera();
-    } else if (this._mode == Mode.STAGE) {
-      this._scanning = true;
-      this._scan();
-    }
-  }
-  qrStop(args, util) {
-    if (!this._scanning && !this._waiting) {
-      return;
-    }
-    const wasCamera = this._mode == Mode.CAMERA;
-    this._stopScan();
-    // 只關掉掃描相機時開的攝影機（掃舞台時不動攝影機）
-    const video = this._video();
-    if (wasCamera && video) {
-      video.disableVideo();
-      if (this._savedMirror !== null) video.mirror = this._savedMirror;
-      this._savedMirror = null;
-    }
-  }
-  qrSetInterval(args, util) {
-    const sec = Cast.toNumber(args.INTERVAL);
-    // 太短會讓畫面變卡，最短 0.05 秒
-    this._interval = Math.max(50, (sec > 0 ? sec : DefaultInterval / 1000) * 1000);
-  }
-  qrScanning(args, util) {
-    return this._scanning;
-  }
-  qrData(args, util) {
-    return this._data;
-  }
-  qrASCII(args, util) {
-    if (this._data.length == 0 || !this._binaryData || this._binaryData.length == 0) {
-      return 0;
-    }
-    const index = Cast.toNumber(args.INDEX) - 1;
-    if (index < 0 || index >= this._data.length) {
-      return 0;
-    }
-    const encoder = new TextEncoder();
-    const codes = encoder.encode(this._data.charAt(index));
-    if (codes.length != 1 && codes[0] > 127) {
-      return 0;
-    }
-    return codes[0];
-  }
-  qrReset(args, util) {
-    this._data = '';
-    this._binaryData = null;
-    this._codes = [];
-  }
-  qrCount(args, util) {
-    return this._codes.length;
-  }
-  qrDataAt(args, util) {
-    const index = Cast.toNumber(args.INDEX) - 1;
-    const code = this._codes[index];
-    return code ? code.text : '';
-  }
-  qrSetCameraTransparency(args, util) {
-    const transparency = Cast.toNumber(args.TRANSPARENCY);
-    const stage = this.runtime.getTargetForStage();
-    if (stage) {
-      stage.videoTransparency = transparency;
-    }
-    const video = this._video();
-    if (video) video.setPreviewGhost(transparency);
-  }
 
-  /** 切換鏡頭（estea chen）：換成攝影機清單裡的下一顆 */
-  changewebcam() {
-    const video = this._video();
-    const provider = video && video.provider;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-    const track = provider && provider._track;
-    const settings = track && track.getSettings ? track.getSettings() : {};
-    // 攝影機清單要在取得攝影機權限後才有 deviceId 和名稱，所以每次切換時才讀
-    return navigator.mediaDevices.enumerateDevices().then(devices => {
-      const cameras = devices.filter(d => d.kind == 'videoinput');
-      const current = settings.deviceId || this._camera && this._camera.deviceId || '';
-      const next = qrCore.nextCamera(cameras, current, track ? track.label : '');
-      if (!next) return false;
-      this._camera = {
-        deviceId: next.deviceId
-      };
-      this._cameraTrack = null;
-      return this._applyCamera();
-    }).then(() => {}, err => {
-      console.warn('QR Code: 無法讀取攝影機清單', err);
-    });
-  }
-
-  /** 使用[後／前]鏡頭（estea chen）：用 facingMode 指定 */
-  ue_cam(args) {
-    let facingMode = null;
-    for (let i = 0; i < FacingModes.length; i++) {
-      if (qrCore.matchText(args.WEBCAM, Message.ue_Webcam, i)) {
-        facingMode = FacingModes[i];
-        break;
-      }
+    /**
+     * 用攝影機原本的解析度取一張畫面（Scratch 的 getFrame 只有 480×360，發票這類小又密的 QR Code 讀不到）。
+     * 寬度超過 MaxScanWidth 時等比例縮小。取不到時改用 getFrame。
+     * @return {?{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabCameraFrame (provider) {
+        const v = provider && provider._video;
+        if (v && v.videoWidth > 0 && v.videoHeight > 0 && typeof document !== 'undefined') {
+            const scale = Math.min(1, MaxScanWidth / v.videoWidth);
+            const width = Math.round(v.videoWidth * scale);
+            const height = Math.round(v.videoHeight * scale);
+            if (!this._grabCanvas) {
+                this._grabCanvas = document.createElement('canvas');
+                this._grabContext = this._grabCanvas.getContext('2d', {willReadFrequently: true});
+            }
+            const canvas = this._grabCanvas;
+            if (canvas.width !== width) canvas.width = width;
+            if (canvas.height !== height) canvas.height = height;
+            try {
+                this._grabContext.drawImage(v, 0, 0, width, height);
+                return this._grabContext.getImageData(0, 0, width, height);
+            } catch (e) {
+                // 改用 getFrame
+            }
+        }
+        const image = this._video().getFrame({
+            format: Video.FORMAT_IMAGE_DATA,
+            dimensions: Video.DIMENSIONS
+        });
+        return image || null;
     }
-    if (!facingMode) return;
-    this._camera = {
-      facingMode: facingMode
-    };
-    this._cameraTrack = null;
-    return this._applyCamera().then(() => {});
-  }
+
+    /** 在舞台上畫出條碼的框（corners：畫面座標的四個角，由上往下） */
+    _drawMark(corners, width, height){
+        const widthScale = DefaultStageWidth / width;
+        const heightScale = DefaultStageHeight / height;
+        const pts = corners.map(p => ({
+            x: (p.x - width / 2) * widthScale,
+            y: (height / 2 - p.y) * heightScale
+        }));
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            this.runtime.renderer.penLine(this._penSkinId, MakerAttributes, a.x, a.y, b.x, b.y);
+        }
+    }
+
+    _clearMark(){
+        this.runtime.renderer.penClear(this._penSkinId);
+    }
+
+    _decodeBinaryData(binaryData, fallback){
+        let detected = false;
+        try {
+            detected = encoding.detect(binaryData);
+        } catch (e) {
+            detected = false;
+        }
+        const decoder = typeof TextDecoder === 'undefined' ? null : TextDecoder;
+        return qrCore.decodeText(binaryData, detected, fallback, decoder);
+    }
+
+    _getGlobalVideoTransparency () {
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            return stage.videoTransparency;
+        }
+        return 0;
+    }
+
+    /**
+     * 換成 this._camera 指定的鏡頭。
+     * 新版 new/ 的攝影機程式不看 window.now_webcamId，所以這裡自己用 getUserMedia 取得畫面，
+     * 換掉 GUI 攝影機（video provider）的畫面來源；攝影機還沒開時，等開始掃描相機時再換。
+     * @return {Promise<boolean>} 是否換成功
+     */
+    _applyCamera () {
+        const video = this._video();
+        const provider = video && video.provider;
+        if (this._camera) {
+            // 舊版 app/ 的攝影機程式（src/lib/video/camera.js）下次開攝影機時會用這個值
+            window.now_webcamId = this._camera.deviceId || this._camera.facingMode;
+        }
+        if (!provider || !provider.enabled || !provider._video ||
+            !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return Promise.resolve(false);
+        }
+        // Scratch 原本只開 640×480；改開高解析度（4:3，舞台上的預覽才不會變形），小又密的 QR Code 才讀得到。
+        // 攝影機做不到時瀏覽器會給最接近的解析度
+        const constraints = {
+            width: {ideal: CameraWidth},
+            height: {ideal: CameraWidth * 3 / 4},
+            aspectRatio: {ideal: 4 / 3}
+        };
+        if (this._camera && this._camera.deviceId) {
+            constraints.deviceId = {exact: this._camera.deviceId};
+        } else if (this._camera) {
+            constraints.facingMode = this._camera.facingMode;
+        } else if (provider._track && provider._track.getSettings) {
+            // 沒指定鏡頭時沿用目前這顆
+            const now = provider._track.getSettings().deviceId;
+            if (now) constraints.deviceId = {exact: now};
+        }
+        this._applying = true;
+        return navigator.mediaDevices.getUserMedia({audio: false, video: constraints}).then(stream => {
+            this._applying = false;
+            const p = video.provider;
+            if (!p || !p.enabled || !p._video) {
+                stream.getTracks().forEach(t => t.stop());
+                return false;
+            }
+            const oldTrack = p._track;
+            p._video.srcObject = stream;
+            const playing = p._video.play();
+            if (playing && playing.catch) playing.catch(() => {});
+            p._track = stream.getVideoTracks()[0];
+            this._cameraTrack = p._track;
+            if (oldTrack && oldTrack !== p._track) oldTrack.stop();
+            return true;
+        })
+            .catch(err => {
+                this._applying = false;
+                // 換不成功就繼續用原本的畫面；記住這個畫面，免得每次掃描都重試
+                const p = video.provider;
+                if (p && p._track) this._cameraTrack = p._track;
+                console.warn('QR Code: 無法切換鏡頭或解析度', err);
+                return false;
+            });
+    }
+
+    /** 開始掃描相機後，等攝影機準備好才開始讀（停止時取消） */
+    _waitCamera () {
+        this._timer = null;
+        if (!this._waiting) return;
+        const video = this._video();
+        if (!video) {
+            this._waiting = false;
+            return;
+        }
+        if (video.videoReady) {
+            this._waiting = false;
+            this._scanning = true;
+            const provider = video.provider;
+            if (provider && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            this._scan();
+        } else {
+            video.enableVideo();
+            this._schedule(this._waitCamera.bind(this), 500);
+        }
+    }
+
+    _stopScan () {
+        this._scanToken++;
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._scanning = false;
+        this._waiting = false;
+        this._clearMark();
+    }
+
+    qrStart(args, util) {
+        const mode = this._inputMode(args.INPUT);
+        if (!mode) return;
+        if (this._scanning || this._waiting) {
+            if (mode == this._mode) return;
+            // 相機 ↔ 舞台：先停掉目前的掃描
+            this.qrStop();
+        }
+        this._mode = mode;
+        // 第一次開始掃描時才下載 zxing-wasm（約 1MB）；下載好之前用 jsQR
+        if (!this._zxingLoading) {
+            this._zxingLoading = qrLoader.loadZXing().then(mod => {
+                this._zxing = mod;
+            });
+        }
+
+        if(this._mode == Mode.CAMERA){
+            const video = this._video();
+            if (!video) return;
+            if (this._savedMirror === null) this._savedMirror = video.mirror;
+            video.setPreviewGhost(this._getGlobalVideoTransparency());
+            video.mirror = false;
+            video.enableVideo();
+            this._waiting = true;
+            this._waitCamera();
+        } else if (this._mode == Mode.STAGE){
+            this._scanning = true;
+            this._scan();
+        }
+    }
+
+    qrStop(args, util) {
+        if(!this._scanning && !this._waiting){
+            return;
+        }
+        const wasCamera = this._mode == Mode.CAMERA;
+        this._stopScan();
+        // 只關掉掃描相機時開的攝影機（掃舞台時不動攝影機）
+        const video = this._video();
+        if (wasCamera && video) {
+            video.disableVideo();
+            if (this._savedMirror !== null) video.mirror = this._savedMirror;
+            this._savedMirror = null;
+        }
+    }
+
+    qrSetInterval(args, util){
+        const sec = Cast.toNumber(args.INTERVAL);
+        // 太短會讓畫面變卡，最短 0.05 秒
+        this._interval = Math.max(50, (sec > 0 ? sec : DefaultInterval / 1000) * 1000);
+    }
+
+    qrScanning(args, util){
+        return this._scanning;
+    }
+
+    qrData(args, util) {
+        return this._data;
+    }
+
+    qrASCII(args, util) {
+        if(this._data.length == 0 || !this._binaryData || this._binaryData.length == 0){
+            return 0;
+        }
+        const index = Cast.toNumber(args.INDEX) - 1;
+        if (index < 0 || index >= this._data.length) {
+            return 0;
+        }
+
+        const encoder = new TextEncoder();
+        const codes = encoder.encode(this._data.charAt(index));
+        if(codes.length != 1 && codes[0] > 127){
+            return 0;
+        }
+        return codes[0];
+    }
+
+    qrReset(args, util) {
+        this._data = '';
+        this._binaryData = null;
+        this._codes = [];
+    }
+
+    qrCount(args, util) {
+        return this._codes.length;
+    }
+
+    qrDataAt(args, util) {
+        const index = Cast.toNumber(args.INDEX) - 1;
+        const code = this._codes[index];
+        return code ? code.text : '';
+    }
+
+    qrSetCameraTransparency(args, util) {
+        const transparency = Cast.toNumber(args.TRANSPARENCY);
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            stage.videoTransparency = transparency;
+        }
+        const video = this._video();
+        if (video) video.setPreviewGhost(transparency);
+    }
+
+    /** 切換鏡頭（estea chen）：換成攝影機清單裡的下一顆 */
+    changewebcam(){
+        const video = this._video();
+        const provider = video && video.provider;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        const track = provider && provider._track;
+        const settings = track && track.getSettings ? track.getSettings() : {};
+        // 攝影機清單要在取得攝影機權限後才有 deviceId 和名稱，所以每次切換時才讀
+        return navigator.mediaDevices.enumerateDevices().then(devices => {
+            const cameras = devices.filter(d => d.kind == 'videoinput');
+            const current = settings.deviceId || (this._camera && this._camera.deviceId) || '';
+            const next = qrCore.nextCamera(cameras, current, track ? track.label : '');
+            if (!next) return false;
+            this._camera = {deviceId: next.deviceId};
+            this._cameraTrack = null;
+            return this._applyCamera();
+        })
+            .then(() => {}, err => {
+                console.warn('QR Code: 無法讀取攝影機清單', err);
+            });
+    }
+
+    /** 使用[後／前]鏡頭（estea chen）：用 facingMode 指定 */
+    ue_cam(args){
+        let facingMode = null;
+        for (let i = 0; i < FacingModes.length; i++) {
+            if (qrCore.matchText(args.WEBCAM, Message.ue_Webcam, i)) {
+                facingMode = FacingModes[i];
+                break;
+            }
+        }
+        if (!facingMode) return;
+        this._camera = {facingMode: facingMode};
+        this._cameraTrack = null;
+        return this._applyCamera().then(() => {});
+    }
 }
+
 module.exports = Scratch3QRCodeBlocks;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js"
-/*!***************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js ***!
-  \***************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -106716,19 +106816,20 @@ module.exports = Scratch3QRCodeBlocks;
  * @param {number} [index] texts 是陣列時要比對第幾個
  * @return {boolean} 是否符合
  */
-function matchText(value, texts, index) {
-  const v = String(value).trim().toLowerCase();
-  return Object.keys(texts).some(lang => {
-    const t = typeof index === 'number' ? texts[lang][index] : texts[lang];
-    return typeof t === 'string' && t.toLowerCase() === v;
-  });
+function matchText (value, texts, index) {
+    const v = String(value).trim()
+        .toLowerCase();
+    return Object.keys(texts).some(lang => {
+        const t = typeof index === 'number' ? texts[lang][index] : texts[lang];
+        return typeof t === 'string' && t.toLowerCase() === v;
+    });
 }
 
 /** 去掉 NULL（0）之後的資料（原作者的做法：有些 QR Code 會在結尾補 0） */
-function cutAtNull(bytes) {
-  const list = Array.from(bytes || []);
-  const i = list.indexOf(0);
-  return i === -1 ? list : list.slice(0, i);
+function cutAtNull (bytes) {
+    const list = Array.from(bytes || []);
+    const i = list.indexOf(0);
+    return i === -1 ? list : list.slice(0, i);
 }
 
 /**
@@ -106737,27 +106838,27 @@ function cutAtNull(bytes) {
  * @param {Array<number>} bytes 資料
  * @return {?string} 編碼名稱；無法解碼（BINARY、UTF32 等）時是 null
  */
-function decoderLabel(detected, bytes) {
-  switch (detected) {
+function decoderLabel (detected, bytes) {
+    switch (detected) {
     case 'UTF8':
     case 'ASCII':
-      return 'utf-8';
+        return 'utf-8';
     case 'SJIS':
-      return 'shift_jis';
+        return 'shift_jis';
     case 'EUCJP':
-      return 'euc-jp';
+        return 'euc-jp';
     case 'JIS':
-      return 'iso-2022-jp';
+        return 'iso-2022-jp';
     case 'UTF16BE':
-      return 'utf-16be';
+        return 'utf-16be';
     case 'UTF16LE':
-      return 'utf-16le';
+        return 'utf-16le';
     case 'UTF16':
-      // 有 FF FE（BOM）是 little endian，其他依 UTF-16 預設的 big endian
-      return bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-16be';
+        // 有 FF FE（BOM）是 little endian，其他依 UTF-16 預設的 big endian
+        return bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-16be';
     default:
-      return null;
-  }
+        return null;
+    }
 }
 
 /**
@@ -106768,20 +106869,18 @@ function decoderLabel(detected, bytes) {
  * @param {Function} Decoder TextDecoder
  * @return {string} 文字
  */
-function decodeText(bytes, detected, fallback, Decoder) {
-  const label = decoderLabel(detected, bytes);
-  if (label && Decoder) {
-    try {
-      return new Decoder(label, {
-        fatal: true
-      }).decode(Uint8Array.from(bytes));
-    } catch (e) {
-      // 編碼判斷錯了或瀏覽器不支援這個編碼 → 用 jsQR 的結果
+function decodeText (bytes, detected, fallback, Decoder) {
+    const label = decoderLabel(detected, bytes);
+    if (label && Decoder) {
+        try {
+            return new Decoder(label, {fatal: true}).decode(Uint8Array.from(bytes));
+        } catch (e) {
+            // 編碼判斷錯了或瀏覽器不支援這個編碼 → 用 jsQR 的結果
+        }
     }
-  }
-  if (typeof fallback !== 'string') return '';
-  const i = fallback.indexOf('\u0000');
-  return i === -1 ? fallback : fallback.slice(0, i);
+    if (typeof fallback !== 'string') return '';
+    const i = fallback.indexOf('\u0000');
+    return i === -1 ? fallback : fallback.slice(0, i);
 }
 
 /**
@@ -106791,15 +106890,15 @@ function decodeText(bytes, detected, fallback, Decoder) {
  * @param {string} currentLabel 目前的名稱（可能是空的）
  * @return {?object} 下一顆攝影機；清單是空的時是 null
  */
-function nextCamera(cameras, currentId, currentLabel) {
-  const list = (cameras || []).filter(c => c && c.deviceId);
-  if (list.length === 0) return null;
-  let i = -1;
-  if (currentId) i = list.findIndex(c => c.deviceId === currentId);
-  if (i === -1 && currentLabel) i = list.findIndex(c => c.label === currentLabel);
-  // 不知道目前用哪一顆時，瀏覽器預設的通常是第一顆
-  if (i === -1) i = 0;
-  return list[(i + 1) % list.length];
+function nextCamera (cameras, currentId, currentLabel) {
+    const list = (cameras || []).filter(c => c && c.deviceId);
+    if (list.length === 0) return null;
+    let i = -1;
+    if (currentId) i = list.findIndex(c => c.deviceId === currentId);
+    if (i === -1 && currentLabel) i = list.findIndex(c => c.label === currentLabel);
+    // 不知道目前用哪一顆時，瀏覽器預設的通常是第一顆
+    if (i === -1) i = 0;
+    return list[(i + 1) % list.length];
 }
 
 /**
@@ -106808,39 +106907,32 @@ function nextCamera(cameras, currentId, currentLabel) {
  * @param {Array<{corners: Array<{x: number, y: number}>}>} codes 每個條碼的四個角
  * @return {Array} 排好的新陣列
  */
-function orderCodes(codes) {
-  const info = (codes || []).map(c => {
-    const xs = c.corners.map(p => p.x);
-    const ys = c.corners.map(p => p.y);
-    return {
-      code: c,
-      cx: (Math.min(...xs) + Math.max(...xs)) / 2,
-      cy: (Math.min(...ys) + Math.max(...ys)) / 2,
-      h: Math.max(...ys) - Math.min(...ys)
-    };
-  });
-  info.sort((a, b) => {
-    if (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) / 2) return a.cx - b.cx;
-    return a.cy - b.cy;
-  });
-  return info.map(i => i.code);
+function orderCodes (codes) {
+    const info = (codes || []).map(c => {
+        const xs = c.corners.map(p => p.x);
+        const ys = c.corners.map(p => p.y);
+        return {
+            code: c,
+            cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+            cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+            h: Math.max(...ys) - Math.min(...ys)
+        };
+    });
+    info.sort((a, b) => {
+        if (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) / 2) return a.cx - b.cx;
+        return a.cy - b.cy;
+    });
+    return info.map(i => i.code);
 }
-module.exports = {
-  matchText,
-  cutAtNull,
-  decoderLabel,
-  decodeText,
-  nextCamera,
-  orderCodes
-};
+
+module.exports = {matchText, cutAtNull, decoderLabel, decodeText, nextCamera, orderCodes};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js ***!
-  \*****************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -106851,14 +106943,15 @@ module.exports = {
  * 不可使用 async/await。
  */
 const ZXING_VERSION = '3.1.7';
-const ZXING_BASE = "https://cdn.jsdelivr.net/npm/zxing-wasm@".concat(ZXING_VERSION, "/dist");
-const ZXING_URL = "".concat(ZXING_BASE, "/es/reader/index.js");
+const ZXING_BASE = `https://cdn.jsdelivr.net/npm/zxing-wasm@${ZXING_VERSION}/dist`;
+const ZXING_URL = `${ZXING_BASE}/es/reader/index.js`;
 
 /** 用動態 import 從 CDN 載入（避開 webpack 打包 ES module 的問題） */
 const defaultImport = url => {
-  const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
-  return dynamicImport(url);
+    const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
+    return dynamicImport(url);
 };
+
 let loading = null;
 
 /**
@@ -106867,27 +106960,27 @@ let loading = null;
  * @return {Promise<?object>} zxing-wasm 模組；失敗時是 null
  */
 const loadZXing = importFn => {
-  if (loading) return loading;
-  loading = (importFn || defaultImport)(ZXING_URL).then(mod => {
-    // wasm 也從同一個 CDN、同一個版本下載
-    const ready = mod.prepareZXingModule({
-      overrides: {
-        locateFile: (path, prefix) => /\.wasm$/.test(path) ? "".concat(ZXING_BASE, "/reader/").concat(path) : prefix + path
-      },
-      fireImmediately: true
-    });
-    return Promise.resolve(ready).then(() => mod);
-  }).catch(err => {
-    console.warn('QR Code: zxing-wasm 載入失敗，改用 jsQR', err);
-    return null;
-  });
-  return loading;
+    if (loading) return loading;
+    loading = (importFn || defaultImport)(ZXING_URL)
+        .then(mod => {
+            // wasm 也從同一個 CDN、同一個版本下載
+            const ready = mod.prepareZXingModule({
+                overrides: {
+                    locateFile: (path, prefix) => (/\.wasm$/.test(path) ? `${ZXING_BASE}/reader/${path}` : prefix + path)
+                },
+                fireImmediately: true
+            });
+            return Promise.resolve(ready).then(() => mod);
+        })
+        .catch(err => {
+            console.warn('QR Code: zxing-wasm 載入失敗，改用 jsQR', err);
+            return null;
+        });
+    return loading;
 };
-module.exports = {
-  loadZXing,
-  ZXING_VERSION,
-  ZXING_URL
-};
+
+module.exports = {loadZXing, ZXING_VERSION, ZXING_URL};
+
 
 /***/ },
 
@@ -111853,10 +111946,8 @@ const SendImageFile = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/index.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/index.js ***!
-  \******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 原始程式：Scratch Foundation（scratch-vm 的 scratch3_text2speech，BSD-3-Clause，Copyright (c) 2016, MIT）
 // Copyright (c) 2026 Andrew Yang（改寫）
@@ -111872,6 +111963,7 @@ const SendImageFile = {
 // 原本 3 塊積木的 opcode、文字（Scratch 官方翻譯）、選單值都不變；語言一樣存在舞台的 textToSpeechLanguage。
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const languageNames = __webpack_require__(/*! scratch-translate-extension-languages */ "./node_modules/scratch-translate-extension-languages/languages.json");
+
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const Cast = __webpack_require__(/*! ../../util/cast */ "./node_modules/scratch-vm/src/util/cast.js");
@@ -111889,8 +111981,9 @@ const fetchWithTimeout = fetchModule.fetchWithTimeout || fetchModule;
 const EXT_ID = 'text2speech';
 const IS_NEW = false;
 const STATE_KEY = 'osep.' + EXT_ID;
-const getLocale = function getLocale() {
-  return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
+
+const getLocale = function () {
+    return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
 };
 
 /**
@@ -111992,1136 +112085,1153 @@ const WELSH_ID = 'cy';
  * @constructor
  */
 class Scratch3Text2SpeechBlocks {
-  constructor(runtime) {
-    /**
-     * The runtime instantiating this block package.
-     * @type {Runtime}
-     */
-    this.runtime = runtime;
+    constructor (runtime) {
+        /**
+         * The runtime instantiating this block package.
+         * @type {Runtime}
+         */
+        this.runtime = runtime;
 
-    /**
-     * Map of soundPlayers by sound id.
-     * @type {Map<string, SoundPlayer>}
-     */
-    this._soundPlayers = new Map();
-    this._stopAllSpeech = this._stopAllSpeech.bind(this);
-    if (this.runtime) {
-      this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
-    }
-    this._onTargetCreated = this._onTargetCreated.bind(this);
-    if (this.runtime) {
-      runtime.on('targetWasCreated', this._onTargetCreated);
-    }
+        /**
+         * Map of soundPlayers by sound id.
+         * @type {Map<string, SoundPlayer>}
+         */
+        this._soundPlayers = new Map();
 
-    /**
-     * A list of all Scratch locales that are supported by the extension.
-     * @type {Array}
-     */
-    this._supportedLocales = this._getSupportedLocales();
-
-    // 瀏覽器內建聲音
-    this._synth = typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
-    this._voices = [];
-    this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
-    this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
-    this._speaking = 0;
-    this._error = '';
-    this._stopToken = 0;
-    this._loadVoices();
-    if (this._synth && this._synth.addEventListener) {
-      this._synth.addEventListener('voiceschanged', () => this._loadVoices());
-    }
-  }
-
-  /**
-   * An object with info for each voice.
-   */
-  get VOICE_INFO() {
-    return {
-      [ALTO_ID]: {
-        name: formatMessage({
-          id: 'text2speech.alto',
-          default: 'alto',
-          description: 'Name for a voice with ambiguous gender.'
-        }),
-        gender: 'female',
-        playbackRate: 1
-      },
-      [TENOR_ID]: {
-        name: formatMessage({
-          id: 'text2speech.tenor',
-          default: 'tenor',
-          description: 'Name for a voice with ambiguous gender.'
-        }),
-        gender: 'male',
-        playbackRate: 1
-      },
-      [SQUEAK_ID]: {
-        name: formatMessage({
-          id: 'text2speech.squeak',
-          default: 'squeak',
-          description: 'Name for a funny voice with a high pitch.'
-        }),
-        gender: 'female',
-        playbackRate: 1.19 // +3 semitones
-      },
-      [GIANT_ID]: {
-        name: formatMessage({
-          id: 'text2speech.giant',
-          default: 'giant',
-          description: 'Name for a funny voice with a low pitch.'
-        }),
-        gender: 'male',
-        playbackRate: 0.84 // -3 semitones
-      },
-      [KITTEN_ID]: {
-        name: formatMessage({
-          id: 'text2speech.kitten',
-          default: 'kitten',
-          description: 'A baby cat.'
-        }),
-        gender: 'female',
-        playbackRate: 1.41 // +6 semitones
-      }
-    };
-  }
-
-  /**
-   * An object with information for each language.
-   *
-   * A note on the different sets of locales referred to in this extension:
-   *
-   * SCRATCH LOCALE
-   *      Set by the editor, and used to store the language state in the project.
-   *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
-   * SUPPORTED LOCALE
-   *      A Scratch locale that has a corresponding extension locale.
-   * EXTENSION LOCALE
-   *      A locale corresponding to one of the available spoken languages
-   *      in the extension. There can be multiple supported locales for a single
-   *      extension locale. For example, for both written versions of chinese,
-   *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
-   *      are two supported locales, with a single extension locale.
-   * SPEECH SYNTH LOCALE
-   *      A different locale code system, used by our speech synthesis service.
-   *      Each extension locale has a speech synth locale.
-   */
-  get LANGUAGE_INFO() {
-    return {
-      [ARABIC_ID]: {
-        name: 'Arabic',
-        locales: ['ar'],
-        speechSynthLocale: 'arb',
-        singleGender: true
-      },
-      [CHINESE_ID]: {
-        name: 'Chinese (Mandarin)',
-        locales: ['zh-cn', 'zh-tw'],
-        speechSynthLocale: 'cmn-CN',
-        singleGender: true
-      },
-      [DANISH_ID]: {
-        name: 'Danish',
-        locales: ['da'],
-        speechSynthLocale: 'da-DK'
-      },
-      [DUTCH_ID]: {
-        name: 'Dutch',
-        locales: ['nl'],
-        speechSynthLocale: 'nl-NL'
-      },
-      [ENGLISH_ID]: {
-        name: 'English',
-        locales: ['en'],
-        speechSynthLocale: 'en-US'
-      },
-      [FRENCH_ID]: {
-        name: 'French',
-        locales: ['fr'],
-        speechSynthLocale: 'fr-FR'
-      },
-      [GERMAN_ID]: {
-        name: 'German',
-        locales: ['de'],
-        speechSynthLocale: 'de-DE'
-      },
-      [HINDI_ID]: {
-        name: 'Hindi',
-        locales: ['hi'],
-        speechSynthLocale: 'hi-IN',
-        singleGender: true
-      },
-      [ICELANDIC_ID]: {
-        name: 'Icelandic',
-        locales: ['is'],
-        speechSynthLocale: 'is-IS'
-      },
-      [ITALIAN_ID]: {
-        name: 'Italian',
-        locales: ['it'],
-        speechSynthLocale: 'it-IT'
-      },
-      [JAPANESE_ID]: {
-        name: 'Japanese',
-        locales: ['ja', 'ja-hira'],
-        speechSynthLocale: 'ja-JP'
-      },
-      [KOREAN_ID]: {
-        name: 'Korean',
-        locales: ['ko'],
-        speechSynthLocale: 'ko-KR',
-        singleGender: true
-      },
-      [NORWEGIAN_ID]: {
-        name: 'Norwegian',
-        locales: ['nb', 'nn'],
-        speechSynthLocale: 'nb-NO',
-        singleGender: true
-      },
-      [POLISH_ID]: {
-        name: 'Polish',
-        locales: ['pl'],
-        speechSynthLocale: 'pl-PL'
-      },
-      [PORTUGUESE_BR_ID]: {
-        name: 'Portuguese (Brazilian)',
-        locales: ['pt-br'],
-        speechSynthLocale: 'pt-BR'
-      },
-      [PORTUGUESE_ID]: {
-        name: 'Portuguese (European)',
-        locales: ['pt'],
-        speechSynthLocale: 'pt-PT'
-      },
-      [ROMANIAN_ID]: {
-        name: 'Romanian',
-        locales: ['ro'],
-        speechSynthLocale: 'ro-RO',
-        singleGender: true
-      },
-      [RUSSIAN_ID]: {
-        name: 'Russian',
-        locales: ['ru'],
-        speechSynthLocale: 'ru-RU'
-      },
-      [SPANISH_ID]: {
-        name: 'Spanish (European)',
-        locales: ['es'],
-        speechSynthLocale: 'es-ES'
-      },
-      [SPANISH_419_ID]: {
-        name: 'Spanish (Latin American)',
-        locales: ['es-419'],
-        speechSynthLocale: 'es-US'
-      },
-      [SWEDISH_ID]: {
-        name: 'Swedish',
-        locales: ['sv'],
-        speechSynthLocale: 'sv-SE',
-        singleGender: true
-      },
-      [TURKISH_ID]: {
-        name: 'Turkish',
-        locales: ['tr'],
-        speechSynthLocale: 'tr-TR',
-        singleGender: true
-      },
-      [WELSH_ID]: {
-        name: 'Welsh',
-        locales: ['cy'],
-        speechSynthLocale: 'cy-GB',
-        singleGender: true
-      }
-    };
-  }
-
-  /**
-   * The key to load & store a target's text2speech state.
-   * @return {string} The key.
-   */
-  static get STATE_KEY() {
-    return STATE_KEY;
-  }
-
-  /**
-   * The default state, to be used when a target has no existing state.
-   * @type {Text2SpeechState}
-   */
-  static get DEFAULT_TEXT2SPEECH_STATE() {
-    return {
-      voiceId: ALTO_ID,
-      engine: 'scratch',
-      // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
-      browserVoice: 'auto',
-      rate: 100,
-      pitch: 100,
-      volume: 100
-    };
-  }
-
-  /**
-   * A default language to use for speech synthesis.
-   * @type {string}
-   */
-  get DEFAULT_LANGUAGE() {
-    return ENGLISH_ID;
-  }
-
-  /**
-   * @param {Target} target - collect  state for this target.
-   * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
-   * @private
-   */
-  _getState(target) {
-    let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
-    if (!state) {
-      state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
-      target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
-    }
-    return state;
-  }
-
-  /**
-   * When a Target is cloned, clone the state.
-   * @param {Target} newTarget - the newly created target.
-   * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
-   * @listens Runtime#event:targetWasCreated
-   * @private
-   */
-  _onTargetCreated(newTarget, sourceTarget) {
-    if (sourceTarget) {
-      const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
-      if (state) {
-        newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
-      }
-    }
-  }
-
-  /**
-   * @returns {object} metadata for this extension and its blocks.
-   */
-  getInfo() {
-    // Only localize the default input to the "speak" block if we are in a
-    // supported language.
-    let defaultTextToSpeak = 'hello';
-    if (this.isSupportedLanguage(this.getEditorLanguage())) {
-      defaultTextToSpeak = formatMessage({
-        id: 'text2speech.defaultTextToSpeak',
-        default: 'hello',
-        description: 'hello: the default text to speak'
-      });
-    }
-    const L = getLocale();
-    return {
-      id: 'text2speech',
-      name: IS_NEW ? msg.nameNew[L] : formatMessage({
-        id: 'text2speech.categoryName',
-        default: 'Text to Speech',
-        description: 'Name of the Text to Speech extension.'
-      }),
-      blockIconURI: blockIconURI,
-      menuIconURI: menuIconURI,
-      blocks: [{
-        opcode: 'speakAndWait',
-        text: formatMessage({
-          id: 'text2speech.speakAndWaitBlock',
-          default: 'speak [WORDS]',
-          description: 'Speak some words.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WORDS: {
-            type: ArgumentType.STRING,
-            defaultValue: defaultTextToSpeak
-          }
+        this._stopAllSpeech = this._stopAllSpeech.bind(this);
+        if (this.runtime) {
+            this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
         }
-      }, {
-        opcode: 'speak',
-        hideFromPalette: true,
-        // 2026-11-30 使用者要求先隱藏（功能保留）
-        text: msg.speak[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WORDS: {
-            type: ArgumentType.STRING,
-            defaultValue: defaultTextToSpeak
-          }
+
+        this._onTargetCreated = this._onTargetCreated.bind(this);
+        if (this.runtime) {
+            runtime.on('targetWasCreated', this._onTargetCreated);
         }
-      }, {
-        opcode: 'stopSpeaking',
-        text: msg.stopSpeaking[L],
-        blockType: BlockType.COMMAND
-      }, '---', {
-        opcode: 'setVoice',
-        text: formatMessage({
-          id: 'text2speech.setVoiceBlock',
-          default: 'set voice to [VOICE]',
-          description: 'Set the voice for speech synthesis.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          VOICE: {
-            type: ArgumentType.STRING,
-            menu: 'voices',
-            defaultValue: ALTO_ID
-          }
-        }
-      }, {
-        opcode: 'setBrowserVoice',
-        text: msg.setBrowserVoice[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          NAME: {
-            type: ArgumentType.STRING,
-            menu: 'browserVoices',
-            defaultValue: 'auto'
-          }
-        }
-      }, {
-        opcode: 'setLanguage',
-        text: formatMessage({
-          id: 'text2speech.setLanguageBlock',
-          default: 'set language to [LANGUAGE]',
-          description: 'Set the language for speech synthesis.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          LANGUAGE: {
-            type: ArgumentType.STRING,
-            menu: 'languages',
-            defaultValue: this.getCurrentLanguage()
-          }
-        }
-      }, '---', {
-        opcode: 'setRate',
-        text: msg.setRate[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          RATE: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, {
-        opcode: 'setPitch',
-        text: msg.setPitch[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          PITCH: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, {
-        opcode: 'setVolume',
-        text: msg.setVolume[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          VOLUME: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, '---', {
-        opcode: 'isSpeaking',
-        text: msg.isSpeaking[L],
-        blockType: BlockType.BOOLEAN
-      }, {
-        opcode: 'currentVoice',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.currentVoice[L],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'voiceCount',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.voiceCount[L],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'voiceNameAt',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.voiceNameAt[L],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          N: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'errorText',
-        text: msg.errorText[L],
-        blockType: BlockType.REPORTER
-      }],
-      menus: {
-        voices: {
-          acceptReporters: true,
-          items: this.getVoiceMenu()
-        },
-        languages: {
-          acceptReporters: true,
-          items: this.getLanguageMenu()
-        },
-        browserVoices: {
-          acceptReporters: true,
-          items: 'getBrowserVoiceMenu'
-        }
-      }
-    };
-  }
 
-  /**
-   * Get the language code currently set in the editor, or fall back to the
-   * browser locale.
-   * @return {string} a Scratch locale code.
-   */
-  getEditorLanguage() {
-    const locale = formatMessage.setup().locale || navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
-    return locale.toLowerCase();
-  }
+        /**
+         * A list of all Scratch locales that are supported by the extension.
+         * @type {Array}
+         */
+        this._supportedLocales = this._getSupportedLocales();
 
-  /**
-   * Get the language code currently set for the extension.
-   * @returns {string} a Scratch locale code.
-   */
-  getCurrentLanguage() {
-    const stage = this.runtime.getTargetForStage();
-    if (!stage) return this.DEFAULT_LANGUAGE;
-    // If no language has been set, set it to the editor locale (or default).
-    if (!stage.textToSpeechLanguage) {
-      this.setCurrentLanguage(this.getEditorLanguage());
-    }
-    return stage.textToSpeechLanguage;
-  }
-
-  /**
-   * Set the language code for the extension.
-   * It is stored in the stage so it can be saved and loaded with the project.
-   * @param {string} locale a locale code.
-   */
-  setCurrentLanguage(locale) {
-    const stage = this.runtime.getTargetForStage();
-    if (!stage) return;
-    if (this.isSupportedLanguage(locale)) {
-      stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
-    }
-
-    // Support language names dropped onto the menu via reporter block
-    // such as a variable containing a language name (in any language),
-    // or the translate extension's language reporter.
-    const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
-    if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
-      stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
-    }
-
-    // If the language is null, set it to the default language.
-    // This can occur e.g. if the extension was loaded with the editor
-    // set to a language that is not in the list.
-    if (!stage.textToSpeechLanguage) {
-      stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
-    }
-  }
-
-  /**
-   * Get the extension locale for a supported locale, or null.
-   * @param {string} locale a locale code.
-   * @returns {?string} a locale supported by the extension.
-   */
-  _getExtensionLocaleForSupportedLocale(locale) {
-    for (const lang in this.LANGUAGE_INFO) {
-      if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
-        return lang;
-      }
-    }
-    log.error("cannot find extension locale for locale ".concat(locale));
-  }
-
-  /**
-   * Get the locale code used by the speech synthesis server corresponding to
-   * the current language code set for the extension.
-   * @returns {string} a speech synthesis locale.
-   */
-  _getSpeechSynthLocale() {
-    let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
-    if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
-      speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
-    }
-    return speechSynthLocale;
-  }
-
-  /**
-   * Get an array of the locales supported by this extension.
-   * @returns {Array} An array of locale strings.
-   */
-  _getSupportedLocales() {
-    return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) => acc.concat(this.LANGUAGE_INFO[lang].locales), []);
-  }
-
-  /**
-   * Check if a Scratch language code is in the list of supported languages for the
-   * speech synthesis service.
-   * @param {string} languageCode the language code to check.
-   * @returns {boolean} true if the language code is supported.
-   */
-  isSupportedLanguage(languageCode) {
-    return this._supportedLocales.includes(languageCode);
-  }
-
-  /**
-   * Get the menu of voices for the "set voice" block.
-   * @return {array} the text and value for each menu item.
-   */
-  getVoiceMenu() {
-    return Object.keys(this.VOICE_INFO).map(voiceId => ({
-      text: this.VOICE_INFO[voiceId].name,
-      value: voiceId
-    }));
-  }
-
-  /**
-   * Get the localized menu of languages for the "set language" block.
-   * For each language:
-   *   if there is a custom translated spoken language name, use that;
-   *   otherwise use the translation in the languageNames menuMap;
-   *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
-   * @return {array} the text and value for each menu item.
-   */
-  getLanguageMenu() {
-    const editorLanguage = this.getEditorLanguage();
-    // Get the array of localized language names
-    const localizedNameMap = {};
-    let nameArray = languageNames.menuMap[editorLanguage];
-    if (nameArray) {
-      // Also get any localized names of spoken languages
-      let spokenNameArray = [];
-      if (languageNames.spokenLanguages) {
-        spokenNameArray = languageNames.spokenLanguages[editorLanguage];
-        nameArray = nameArray.concat(spokenNameArray);
-      }
-      // Create a map of language code to localized name
-      // The localized spoken language names have been concatenated onto
-      // the end of the name array, so the result of the forEach below is
-      // when there is both a written language name (e.g. 'Chinese
-      // (simplified)') and a spoken language name (e.g. 'Chinese
-      // (Mandarin)', we always use the spoken version.
-      nameArray.forEach(lang => {
-        localizedNameMap[lang.code] = lang.name;
-      });
-    }
-    return Object.keys(this.LANGUAGE_INFO).map(key => {
-      let name = this.LANGUAGE_INFO[key].name;
-      const localizedName = localizedNameMap[key];
-      if (localizedName) {
-        name = localizedName;
-      }
-      // Uppercase the first character of the name
-      name = name.charAt(0).toUpperCase() + name.slice(1);
-      return {
-        text: name,
-        value: key
-      };
-    });
-  }
-
-  /**
-   * Set the voice for speech synthesis for this sprite.
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   */
-  setVoice(args, util) {
-    const state = this._getState(util.target);
-    let voice = args.VOICE;
-
-    // If the arg is a dropped number, treat it as a voice index
-    let voiceNum = parseInt(voice, 10);
-    if (!isNaN(voiceNum)) {
-      voiceNum -= 1; // Treat dropped args as one-indexed
-      voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
-      voice = Object.keys(this.VOICE_INFO)[voiceNum];
-    }
-
-    // Only set the voice if the arg is a valid voice id.
-    if (Object.keys(this.VOICE_INFO).includes(voice)) {
-      state.voiceId = voice;
-      state.engine = 'scratch';
-    }
-  }
-
-  /**
-   * Set the language for speech synthesis.
-   * @param  {object} args Block arguments
-   */
-  setLanguage(args) {
-    this.setCurrentLanguage(args.LANGUAGE);
-  }
-
-  /**
-   * Stop all currently playing speech sounds.
-   */
-  _stopAllSpeech() {
-    this._stopToken++;
-    this._soundPlayers.forEach(player => {
-      player.stop();
-    });
-    if (this._synth) {
-      try {
-        this._synth.cancel();
-      } catch (e) {
-        log.warn(e);
-      }
-    }
-    Array.from(this._pending).forEach(entry => entry.resolve());
-    this._pending.clear();
-  }
-
-  // ---------- 瀏覽器內建聲音 ----------
-
-  _loadVoices() {
-    if (!this._synth) return;
-    try {
-      this._voices = this._synth.getVoices() || [];
-    } catch (e) {
-      this._voices = [];
-    }
-  }
-
-  /**
-   * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
-   * @returns {Promise} 載入好（或等不到）就 resolve
-   */
-  _waitVoices() {
-    this._loadVoices();
-    if (!this._synth || this._voices.length) return Promise.resolve();
-    return new Promise(resolve => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
+        // 瀏覽器內建聲音
+        this._synth = (typeof window !== 'undefined' && window.speechSynthesis &&
+            typeof window.SpeechSynthesisUtterance === 'function') ? window.speechSynthesis : null;
+        this._voices = [];
+        this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
+        this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
+        this._speaking = 0;
+        this._error = '';
+        this._stopToken = 0;
         this._loadVoices();
-        resolve();
-      };
-      if (this._synth.addEventListener) {
-        this._synth.addEventListener('voiceschanged', finish);
-      }
-      setTimeout(finish, 1500);
-    });
-  }
-
-  /**
-   * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
-   * @returns {Array<SpeechSynthesisVoice>} 聲音
-   */
-  _langVoices() {
-    this._loadVoices();
-    const lang = this.getCurrentLanguage();
-    const info = this.LANGUAGE_INFO[lang];
-    const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
-    return core.rankVoices(this._voices, prefs);
-  }
-
-  /**
-   * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
-   * @param {object} state 角色的狀態
-   * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
-   * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
-   */
-  _pickVoice(state, report) {
-    if (state.browserVoice && state.browserVoice !== 'auto') {
-      const v = core.findVoice(this._voices, state.browserVoice);
-      if (v) return v;
-      if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
-    }
-    return this._langVoices()[0] || null;
-  }
-
-  /**
-   * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
-   * @returns {Array} 選單項目
-   */
-  getBrowserVoiceMenu() {
-    const L = getLocale();
-    const items = [{
-      text: msg.autoVoice[L],
-      value: 'auto'
-    }];
-    const voices = this._langVoices();
-    voices.forEach(v => {
-      items.push({
-        text: "".concat(core.shortName(v.name, msg.online[L]), " (").concat(v.lang, ")"),
-        value: v.name
-      });
-    });
-    if (!voices.length && !this._voices.length) items.push({
-      text: msg.noVoice[L],
-      value: 'auto'
-    });
-    return items;
-  }
-
-  // ---------- 念 ----------
-
-  /**
-   * Convert the provided text into speech and play it.
-   * 長句會切成幾段依序念。
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   * @return {Promise} A promise that resolves after playing the sound
-   */
-  speakAndWait(args, util) {
-    return this._speak(Cast.toString(args.WORDS), util.target);
-  }
-
-  /**
-   * 開始念，不等念完就往下執行。
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   */
-  speak(args, util) {
-    this._speak(Cast.toString(args.WORDS), util.target);
-  }
-  stopSpeaking() {
-    this._stopAllSpeech();
-  }
-  _speak(text, target) {
-    const state = this._getState(target);
-    const token = this._stopToken;
-    this._error = '';
-    let useBrowser = state.engine === 'browser';
-    if (useBrowser && !this._synth) {
-      this._error = msg.errNoBrowser[getLocale()];
-      useBrowser = false;
-    }
-    const chunks = core.splitText(text, core.MAX_CHUNK);
-    if (!chunks.length) return Promise.resolve();
-    this._speaking++;
-    let p = Promise.resolve();
-    chunks.forEach(chunk => {
-      p = p.then(() => {
-        if (token !== this._stopToken) return;
-        return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
-      });
-    });
-    const done = () => {
-      this._speaking = Math.max(0, this._speaking - 1);
-    };
-    return p.then(done, err => {
-      log.warn(err);
-      done();
-    });
-  }
-
-  /**
-   * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
-   * @param {string} text 文字
-   * @param {object} state 角色的狀態
-   * @param {number} token 開始時的停止編號（中途按了停止就不念）
-   * @returns {Promise} 念完就 resolve
-   */
-  _speakBrowser(text, state, token) {
-    return this._waitVoices().then(() => {
-      if (token !== this._stopToken) return;
-      const voice = this._pickVoice(state, true);
-      // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
-      if (!voice) return this._speakScratch(text, state, token);
-      return new Promise(resolve => {
-        const u = new window.SpeechSynthesisUtterance(text);
-        u.voice = voice;
-        u.lang = voice.lang;
-        u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
-        u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
-        u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
-        let finished = false;
-        let started = false;
-        let timer = null;
-        let poll = null;
-        const entry = {};
-        const finish = err => {
-          if (finished) return;
-          finished = true;
-          clearTimeout(timer);
-          clearInterval(poll);
-          this._utterances.delete(u);
-          this._pending.delete(entry);
-          resolve(err || null);
-        };
-        entry.resolve = () => finish(null);
-        this._pending.add(entry);
-        this._utterances.add(u);
-        u.onstart = () => {
-          started = true;
-        };
-        u.onend = () => finish(null);
-        u.onerror = e => finish(e && e.error || 'error');
-
-        // Chrome 有時會卡在暫停狀態
-        if (this._synth.paused) this._synth.resume();
-        this._synth.speak(u);
-        // 保險：瀏覽器有時不叫 onend
-        timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
-        poll = setInterval(() => {
-          if (started && !this._synth.speaking) finish(null);
-        }, 300);
-      }).then(err => {
-        if (!err || err === 'interrupted' || err === 'canceled') return;
-        if (token !== this._stopToken) return;
-        this._error = msg.errBrowser[getLocale()] + err;
-        log.warn(this._error);
-        return this._speakScratch(text, state, token);
-      });
-    });
-  }
-
-  /**
-   * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
-   * @param {string} text 文字（最多 128 字）
-   * @param {object} state 角色的狀態
-   * @param {number} token 開始時的停止編號
-   * @returns {Promise} 念完就 resolve
-   */
-  _speakScratch(text, state, token) {
-    let words = text;
-    let locale = this._getSpeechSynthLocale();
-    const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
-    const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
-    let gender = voiceInfo.gender;
-    let playbackRate = voiceInfo.playbackRate;
-
-    // Special case for voices where the synthesis service only provides a
-    // single gender voice. In that case, always request the female voice,
-    // and set special playback rates for the tenor and giant voices.
-    if (langInfo.singleGender) {
-      gender = 'female';
-      if (state.voiceId === TENOR_ID) {
-        playbackRate = FEMALE_TENOR_RATE;
-      }
-      if (state.voiceId === GIANT_ID) {
-        playbackRate = FEMALE_GIANT_RATE;
-      }
-    }
-    if (state.voiceId === KITTEN_ID) {
-      words = words.replace(/\S+/g, 'meow');
-      locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
-    }
-
-    // 語速：Scratch 語音只能用播放速度調，音高會一起變
-    playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
-    const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
-
-    // Build up URL
-    let path = "".concat(SERVER_HOST, "/synth");
-    path += "?locale=".concat(locale);
-    path += "&gender=".concat(gender);
-    path += "&text=".concat(encodeURIComponent(words.substring(0, 128)));
-
-    // Perform HTTP request to get audio file
-    return fetchWithTimeout(path, {}, SERVER_TIMEOUT).then(res => {
-      if (res.status !== 200) {
-        throw new Error("HTTP ".concat(res.status));
-      }
-      return res.arrayBuffer();
-    }).then(buffer => {
-      if (token !== this._stopToken) return null;
-      // Play the sound
-      const sound = {
-        data: {
-          buffer
+        if (this._synth && this._synth.addEventListener) {
+            this._synth.addEventListener('voiceschanged', () => this._loadVoices());
         }
-      };
-      return this.runtime.audioEngine.decodeSoundPlayer(sound);
-    }).then(soundPlayer => {
-      if (!soundPlayer || token !== this._stopToken) return;
-      this._soundPlayers.set(soundPlayer.id, soundPlayer);
-      soundPlayer.setPlaybackRate(playbackRate);
-
-      // Increase the volume
-      const engine = this.runtime.audioEngine;
-      const chain = engine.createEffectChain();
-      chain.set('volume', volume);
-      soundPlayer.connect(chain);
-      soundPlayer.play();
-      return new Promise(resolve => {
-        soundPlayer.on('stop', () => {
-          this._soundPlayers.delete(soundPlayer.id);
-          resolve();
-        });
-      });
-    }).catch(err => {
-      this._error = "".concat(msg.errService[getLocale()], "\uFF08").concat(err && err.message || err, "\uFF09");
-      log.warn(err);
-    });
-  }
-
-  // ---------- 設定與狀態 ----------
-
-  setBrowserVoice(args, util) {
-    const state = this._getState(util.target);
-    state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
-    state.engine = 'browser';
-  }
-  setRate(args, util) {
-    this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
-  }
-  setPitch(args, util) {
-    this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
-  }
-  setVolume(args, util) {
-    this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
-  }
-  isSpeaking() {
-    return this._speaking > 0;
-  }
-  currentVoice(args, util) {
-    const state = this._getState(util.target);
-    if (state.engine === 'browser' && this._synth) {
-      const v = this._pickVoice(state, false);
-      if (v) return v.name;
     }
-    const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
-    return msg.scratchVoice[getLocale()] + info.name;
-  }
-  voiceCount() {
-    return this._langVoices().length;
-  }
-  voiceNameAt(args) {
-    const voices = this._langVoices();
-    const n = Math.floor(Cast.toNumber(args.N));
-    if (n < 1 || n > voices.length) return '';
-    return voices[n - 1].name;
-  }
-  errorText() {
-    return this._error;
-  }
+
+    /**
+     * An object with info for each voice.
+     */
+    get VOICE_INFO () {
+        return {
+            [ALTO_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.alto',
+                    default: 'alto',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'female',
+                playbackRate: 1
+            },
+            [TENOR_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.tenor',
+                    default: 'tenor',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'male',
+                playbackRate: 1
+            },
+            [SQUEAK_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.squeak',
+                    default: 'squeak',
+                    description: 'Name for a funny voice with a high pitch.'
+                }),
+                gender: 'female',
+                playbackRate: 1.19 // +3 semitones
+            },
+            [GIANT_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.giant',
+                    default: 'giant',
+                    description: 'Name for a funny voice with a low pitch.'
+                }),
+                gender: 'male',
+                playbackRate: 0.84 // -3 semitones
+            },
+            [KITTEN_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.kitten',
+                    default: 'kitten',
+                    description: 'A baby cat.'
+                }),
+                gender: 'female',
+                playbackRate: 1.41 // +6 semitones
+            }
+        };
+    }
+
+    /**
+     * An object with information for each language.
+     *
+     * A note on the different sets of locales referred to in this extension:
+     *
+     * SCRATCH LOCALE
+     *      Set by the editor, and used to store the language state in the project.
+     *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
+     * SUPPORTED LOCALE
+     *      A Scratch locale that has a corresponding extension locale.
+     * EXTENSION LOCALE
+     *      A locale corresponding to one of the available spoken languages
+     *      in the extension. There can be multiple supported locales for a single
+     *      extension locale. For example, for both written versions of chinese,
+     *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
+     *      are two supported locales, with a single extension locale.
+     * SPEECH SYNTH LOCALE
+     *      A different locale code system, used by our speech synthesis service.
+     *      Each extension locale has a speech synth locale.
+     */
+    get LANGUAGE_INFO () {
+        return {
+            [ARABIC_ID]: {
+                name: 'Arabic',
+                locales: ['ar'],
+                speechSynthLocale: 'arb',
+                singleGender: true
+            },
+            [CHINESE_ID]: {
+                name: 'Chinese (Mandarin)',
+                locales: ['zh-cn', 'zh-tw'],
+                speechSynthLocale: 'cmn-CN',
+                singleGender: true
+            },
+            [DANISH_ID]: {
+                name: 'Danish',
+                locales: ['da'],
+                speechSynthLocale: 'da-DK'
+            },
+            [DUTCH_ID]: {
+                name: 'Dutch',
+                locales: ['nl'],
+                speechSynthLocale: 'nl-NL'
+            },
+            [ENGLISH_ID]: {
+                name: 'English',
+                locales: ['en'],
+                speechSynthLocale: 'en-US'
+            },
+            [FRENCH_ID]: {
+                name: 'French',
+                locales: ['fr'],
+                speechSynthLocale: 'fr-FR'
+            },
+            [GERMAN_ID]: {
+                name: 'German',
+                locales: ['de'],
+                speechSynthLocale: 'de-DE'
+            },
+            [HINDI_ID]: {
+                name: 'Hindi',
+                locales: ['hi'],
+                speechSynthLocale: 'hi-IN',
+                singleGender: true
+            },
+            [ICELANDIC_ID]: {
+                name: 'Icelandic',
+                locales: ['is'],
+                speechSynthLocale: 'is-IS'
+            },
+            [ITALIAN_ID]: {
+                name: 'Italian',
+                locales: ['it'],
+                speechSynthLocale: 'it-IT'
+            },
+            [JAPANESE_ID]: {
+                name: 'Japanese',
+                locales: ['ja', 'ja-hira'],
+                speechSynthLocale: 'ja-JP'
+            },
+            [KOREAN_ID]: {
+                name: 'Korean',
+                locales: ['ko'],
+                speechSynthLocale: 'ko-KR',
+                singleGender: true
+            },
+            [NORWEGIAN_ID]: {
+                name: 'Norwegian',
+                locales: ['nb', 'nn'],
+                speechSynthLocale: 'nb-NO',
+                singleGender: true
+            },
+            [POLISH_ID]: {
+                name: 'Polish',
+                locales: ['pl'],
+                speechSynthLocale: 'pl-PL'
+            },
+            [PORTUGUESE_BR_ID]: {
+                name: 'Portuguese (Brazilian)',
+                locales: ['pt-br'],
+                speechSynthLocale: 'pt-BR'
+            },
+            [PORTUGUESE_ID]: {
+                name: 'Portuguese (European)',
+                locales: ['pt'],
+                speechSynthLocale: 'pt-PT'
+            },
+            [ROMANIAN_ID]: {
+                name: 'Romanian',
+                locales: ['ro'],
+                speechSynthLocale: 'ro-RO',
+                singleGender: true
+            },
+            [RUSSIAN_ID]: {
+                name: 'Russian',
+                locales: ['ru'],
+                speechSynthLocale: 'ru-RU'
+            },
+            [SPANISH_ID]: {
+                name: 'Spanish (European)',
+                locales: ['es'],
+                speechSynthLocale: 'es-ES'
+            },
+            [SPANISH_419_ID]: {
+                name: 'Spanish (Latin American)',
+                locales: ['es-419'],
+                speechSynthLocale: 'es-US'
+            },
+            [SWEDISH_ID]: {
+                name: 'Swedish',
+                locales: ['sv'],
+                speechSynthLocale: 'sv-SE',
+                singleGender: true
+            },
+            [TURKISH_ID]: {
+                name: 'Turkish',
+                locales: ['tr'],
+                speechSynthLocale: 'tr-TR',
+                singleGender: true
+            },
+            [WELSH_ID]: {
+                name: 'Welsh',
+                locales: ['cy'],
+                speechSynthLocale: 'cy-GB',
+                singleGender: true
+            }
+        };
+    }
+
+    /**
+     * The key to load & store a target's text2speech state.
+     * @return {string} The key.
+     */
+    static get STATE_KEY () {
+        return STATE_KEY;
+    }
+
+    /**
+     * The default state, to be used when a target has no existing state.
+     * @type {Text2SpeechState}
+     */
+    static get DEFAULT_TEXT2SPEECH_STATE () {
+        return {
+            voiceId: ALTO_ID,
+            engine: 'scratch', // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
+            browserVoice: 'auto',
+            rate: 100,
+            pitch: 100,
+            volume: 100
+        };
+    }
+
+    /**
+     * A default language to use for speech synthesis.
+     * @type {string}
+     */
+    get DEFAULT_LANGUAGE () {
+        return ENGLISH_ID;
+    }
+
+    /**
+     * @param {Target} target - collect  state for this target.
+     * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
+     * @private
+     */
+    _getState (target) {
+        let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+        if (!state) {
+            state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
+            target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
+        }
+        return state;
+    }
+
+    /**
+     * When a Target is cloned, clone the state.
+     * @param {Target} newTarget - the newly created target.
+     * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
+     * @listens Runtime#event:targetWasCreated
+     * @private
+     */
+    _onTargetCreated (newTarget, sourceTarget) {
+        if (sourceTarget) {
+            const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+            if (state) {
+                newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
+            }
+        }
+    }
+
+    /**
+     * @returns {object} metadata for this extension and its blocks.
+     */
+    getInfo () {
+        // Only localize the default input to the "speak" block if we are in a
+        // supported language.
+        let defaultTextToSpeak = 'hello';
+        if (this.isSupportedLanguage(this.getEditorLanguage())) {
+            defaultTextToSpeak = formatMessage({
+                id: 'text2speech.defaultTextToSpeak',
+                default: 'hello',
+                description: 'hello: the default text to speak'
+            });
+        }
+
+        const L = getLocale();
+        return {
+            id: 'text2speech',
+            name: IS_NEW ? msg.nameNew[L] : formatMessage({
+                id: 'text2speech.categoryName',
+                default: 'Text to Speech',
+                description: 'Name of the Text to Speech extension.'
+            }),
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            blocks: [
+                {
+                    opcode: 'speakAndWait',
+                    text: formatMessage({
+                        id: 'text2speech.speakAndWaitBlock',
+                        default: 'speak [WORDS]',
+                        description: 'Speak some words.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'speak',
+                    hideFromPalette: true, // 2026-11-30 使用者要求先隱藏（功能保留）
+                    text: msg.speak[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'stopSpeaking',
+                    text: msg.stopSpeaking[L],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'setVoice',
+                    text: formatMessage({
+                        id: 'text2speech.setVoiceBlock',
+                        default: 'set voice to [VOICE]',
+                        description: 'Set the voice for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOICE: {
+                            type: ArgumentType.STRING,
+                            menu: 'voices',
+                            defaultValue: ALTO_ID
+                        }
+                    }
+                },
+                {
+                    opcode: 'setBrowserVoice',
+                    text: msg.setBrowserVoice[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        NAME: {
+                            type: ArgumentType.STRING,
+                            menu: 'browserVoices',
+                            defaultValue: 'auto'
+                        }
+                    }
+                },
+                {
+                    opcode: 'setLanguage',
+                    text: formatMessage({
+                        id: 'text2speech.setLanguageBlock',
+                        default: 'set language to [LANGUAGE]',
+                        description: 'Set the language for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANGUAGE: {
+                            type: ArgumentType.STRING,
+                            menu: 'languages',
+                            defaultValue: this.getCurrentLanguage()
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setRate',
+                    text: msg.setRate[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        RATE: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setPitch',
+                    text: msg.setPitch[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        PITCH: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setVolume',
+                    text: msg.setVolume[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOLUME: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'isSpeaking',
+                    text: msg.isSpeaking[L],
+                    blockType: BlockType.BOOLEAN
+                },
+                {
+                    opcode: 'currentVoice',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.currentVoice[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceCount',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceCount[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceNameAt',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceNameAt[L],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {type: ArgumentType.NUMBER, defaultValue: 1}
+                    }
+                },
+                {
+                    opcode: 'errorText',
+                    text: msg.errorText[L],
+                    blockType: BlockType.REPORTER
+                }
+            ],
+            menus: {
+                voices: {
+                    acceptReporters: true,
+                    items: this.getVoiceMenu()
+                },
+                languages: {
+                    acceptReporters: true,
+                    items: this.getLanguageMenu()
+                },
+                browserVoices: {
+                    acceptReporters: true,
+                    items: 'getBrowserVoiceMenu'
+                }
+            }
+        };
+    }
+
+    /**
+     * Get the language code currently set in the editor, or fall back to the
+     * browser locale.
+     * @return {string} a Scratch locale code.
+     */
+    getEditorLanguage () {
+        const locale = formatMessage.setup().locale ||
+            navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
+        return locale.toLowerCase();
+    }
+
+    /**
+     * Get the language code currently set for the extension.
+     * @returns {string} a Scratch locale code.
+     */
+    getCurrentLanguage () {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return this.DEFAULT_LANGUAGE;
+        // If no language has been set, set it to the editor locale (or default).
+        if (!stage.textToSpeechLanguage) {
+            this.setCurrentLanguage(this.getEditorLanguage());
+        }
+        return stage.textToSpeechLanguage;
+    }
+
+    /**
+     * Set the language code for the extension.
+     * It is stored in the stage so it can be saved and loaded with the project.
+     * @param {string} locale a locale code.
+     */
+    setCurrentLanguage (locale) {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return;
+
+        if (this.isSupportedLanguage(locale)) {
+            stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
+        }
+
+        // Support language names dropped onto the menu via reporter block
+        // such as a variable containing a language name (in any language),
+        // or the translate extension's language reporter.
+        const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
+        if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
+            stage.textToSpeechLanguage =
+                this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
+        }
+
+        // If the language is null, set it to the default language.
+        // This can occur e.g. if the extension was loaded with the editor
+        // set to a language that is not in the list.
+        if (!stage.textToSpeechLanguage) {
+            stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
+        }
+    }
+
+    /**
+     * Get the extension locale for a supported locale, or null.
+     * @param {string} locale a locale code.
+     * @returns {?string} a locale supported by the extension.
+     */
+    _getExtensionLocaleForSupportedLocale (locale) {
+        for (const lang in this.LANGUAGE_INFO) {
+            if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
+                return lang;
+            }
+        }
+        log.error(`cannot find extension locale for locale ${locale}`);
+    }
+
+    /**
+     * Get the locale code used by the speech synthesis server corresponding to
+     * the current language code set for the extension.
+     * @returns {string} a speech synthesis locale.
+     */
+    _getSpeechSynthLocale () {
+        let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
+            speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
+        }
+        return speechSynthLocale;
+    }
+
+    /**
+     * Get an array of the locales supported by this extension.
+     * @returns {Array} An array of locale strings.
+     */
+    _getSupportedLocales () {
+        return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) =>
+            acc.concat(this.LANGUAGE_INFO[lang].locales), []);
+    }
+
+    /**
+     * Check if a Scratch language code is in the list of supported languages for the
+     * speech synthesis service.
+     * @param {string} languageCode the language code to check.
+     * @returns {boolean} true if the language code is supported.
+     */
+    isSupportedLanguage (languageCode) {
+        return this._supportedLocales.includes(languageCode);
+    }
+
+    /**
+     * Get the menu of voices for the "set voice" block.
+     * @return {array} the text and value for each menu item.
+     */
+    getVoiceMenu () {
+        return Object.keys(this.VOICE_INFO).map(voiceId => ({
+            text: this.VOICE_INFO[voiceId].name,
+            value: voiceId
+        }));
+    }
+
+    /**
+     * Get the localized menu of languages for the "set language" block.
+     * For each language:
+     *   if there is a custom translated spoken language name, use that;
+     *   otherwise use the translation in the languageNames menuMap;
+     *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
+     * @return {array} the text and value for each menu item.
+     */
+    getLanguageMenu () {
+        const editorLanguage = this.getEditorLanguage();
+        // Get the array of localized language names
+        const localizedNameMap = {};
+        let nameArray = languageNames.menuMap[editorLanguage];
+        if (nameArray) {
+            // Also get any localized names of spoken languages
+            let spokenNameArray = [];
+            if (languageNames.spokenLanguages) {
+                spokenNameArray = languageNames.spokenLanguages[editorLanguage];
+                nameArray = nameArray.concat(spokenNameArray);
+            }
+            // Create a map of language code to localized name
+            // The localized spoken language names have been concatenated onto
+            // the end of the name array, so the result of the forEach below is
+            // when there is both a written language name (e.g. 'Chinese
+            // (simplified)') and a spoken language name (e.g. 'Chinese
+            // (Mandarin)', we always use the spoken version.
+            nameArray.forEach(lang => {
+                localizedNameMap[lang.code] = lang.name;
+            });
+        }
+
+        return Object.keys(this.LANGUAGE_INFO).map(key => {
+            let name = this.LANGUAGE_INFO[key].name;
+            const localizedName = localizedNameMap[key];
+            if (localizedName) {
+                name = localizedName;
+            }
+            // Uppercase the first character of the name
+            name = name.charAt(0).toUpperCase() + name.slice(1);
+            return {
+                text: name,
+                value: key
+            };
+        });
+    }
+
+    /**
+     * Set the voice for speech synthesis for this sprite.
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    setVoice (args, util) {
+        const state = this._getState(util.target);
+
+        let voice = args.VOICE;
+
+        // If the arg is a dropped number, treat it as a voice index
+        let voiceNum = parseInt(voice, 10);
+        if (!isNaN(voiceNum)) {
+            voiceNum -= 1; // Treat dropped args as one-indexed
+            voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
+            voice = Object.keys(this.VOICE_INFO)[voiceNum];
+        }
+
+        // Only set the voice if the arg is a valid voice id.
+        if (Object.keys(this.VOICE_INFO).includes(voice)) {
+            state.voiceId = voice;
+            state.engine = 'scratch';
+        }
+    }
+
+    /**
+     * Set the language for speech synthesis.
+     * @param  {object} args Block arguments
+     */
+    setLanguage (args) {
+        this.setCurrentLanguage(args.LANGUAGE);
+    }
+
+    /**
+     * Stop all currently playing speech sounds.
+     */
+    _stopAllSpeech () {
+        this._stopToken++;
+        this._soundPlayers.forEach(player => {
+            player.stop();
+        });
+        if (this._synth) {
+            try {
+                this._synth.cancel();
+            } catch (e) {
+                log.warn(e);
+            }
+        }
+        Array.from(this._pending).forEach(entry => entry.resolve());
+        this._pending.clear();
+    }
+
+    // ---------- 瀏覽器內建聲音 ----------
+
+    _loadVoices () {
+        if (!this._synth) return;
+        try {
+            this._voices = this._synth.getVoices() || [];
+        } catch (e) {
+            this._voices = [];
+        }
+    }
+
+    /**
+     * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
+     * @returns {Promise} 載入好（或等不到）就 resolve
+     */
+    _waitVoices () {
+        this._loadVoices();
+        if (!this._synth || this._voices.length) return Promise.resolve();
+        return new Promise(resolve => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                this._loadVoices();
+                resolve();
+            };
+            if (this._synth.addEventListener) {
+                this._synth.addEventListener('voiceschanged', finish);
+            }
+            setTimeout(finish, 1500);
+        });
+    }
+
+    /**
+     * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
+     * @returns {Array<SpeechSynthesisVoice>} 聲音
+     */
+    _langVoices () {
+        this._loadVoices();
+        const lang = this.getCurrentLanguage();
+        const info = this.LANGUAGE_INFO[lang];
+        const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
+        return core.rankVoices(this._voices, prefs);
+    }
+
+    /**
+     * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
+     * @param {object} state 角色的狀態
+     * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
+     * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
+     */
+    _pickVoice (state, report) {
+        if (state.browserVoice && state.browserVoice !== 'auto') {
+            const v = core.findVoice(this._voices, state.browserVoice);
+            if (v) return v;
+            if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
+        }
+        return this._langVoices()[0] || null;
+    }
+
+    /**
+     * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
+     * @returns {Array} 選單項目
+     */
+    getBrowserVoiceMenu () {
+        const L = getLocale();
+        const items = [{text: msg.autoVoice[L], value: 'auto'}];
+        const voices = this._langVoices();
+        voices.forEach(v => {
+            items.push({text: `${core.shortName(v.name, msg.online[L])} (${v.lang})`, value: v.name});
+        });
+        if (!voices.length && !this._voices.length) items.push({text: msg.noVoice[L], value: 'auto'});
+        return items;
+    }
+
+    // ---------- 念 ----------
+
+    /**
+     * Convert the provided text into speech and play it.
+     * 長句會切成幾段依序念。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     * @return {Promise} A promise that resolves after playing the sound
+     */
+    speakAndWait (args, util) {
+        return this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    /**
+     * 開始念，不等念完就往下執行。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    speak (args, util) {
+        this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    stopSpeaking () {
+        this._stopAllSpeech();
+    }
+
+    _speak (text, target) {
+        const state = this._getState(target);
+        const token = this._stopToken;
+        this._error = '';
+        let useBrowser = state.engine === 'browser';
+        if (useBrowser && !this._synth) {
+            this._error = msg.errNoBrowser[getLocale()];
+            useBrowser = false;
+        }
+        const chunks = core.splitText(text, core.MAX_CHUNK);
+        if (!chunks.length) return Promise.resolve();
+
+        this._speaking++;
+        let p = Promise.resolve();
+        chunks.forEach(chunk => {
+            p = p.then(() => {
+                if (token !== this._stopToken) return;
+                return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
+            });
+        });
+        const done = () => {
+            this._speaking = Math.max(0, this._speaking - 1);
+        };
+        return p.then(done, err => {
+            log.warn(err);
+            done();
+        });
+    }
+
+    /**
+     * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
+     * @param {string} text 文字
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號（中途按了停止就不念）
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakBrowser (text, state, token) {
+        return this._waitVoices().then(() => {
+            if (token !== this._stopToken) return;
+            const voice = this._pickVoice(state, true);
+            // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
+            if (!voice) return this._speakScratch(text, state, token);
+
+            return new Promise(resolve => {
+                const u = new window.SpeechSynthesisUtterance(text);
+                u.voice = voice;
+                u.lang = voice.lang;
+                u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
+                u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
+                u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
+
+                let finished = false;
+                let started = false;
+                let timer = null;
+                let poll = null;
+                const entry = {};
+                const finish = err => {
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    clearInterval(poll);
+                    this._utterances.delete(u);
+                    this._pending.delete(entry);
+                    resolve(err || null);
+                };
+                entry.resolve = () => finish(null);
+                this._pending.add(entry);
+                this._utterances.add(u);
+                u.onstart = () => {
+                    started = true;
+                };
+                u.onend = () => finish(null);
+                u.onerror = e => finish((e && e.error) || 'error');
+
+                // Chrome 有時會卡在暫停狀態
+                if (this._synth.paused) this._synth.resume();
+                this._synth.speak(u);
+                // 保險：瀏覽器有時不叫 onend
+                timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
+                poll = setInterval(() => {
+                    if (started && !this._synth.speaking) finish(null);
+                }, 300);
+            }).then(err => {
+                if (!err || err === 'interrupted' || err === 'canceled') return;
+                if (token !== this._stopToken) return;
+                this._error = msg.errBrowser[getLocale()] + err;
+                log.warn(this._error);
+                return this._speakScratch(text, state, token);
+            });
+        });
+    }
+
+    /**
+     * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
+     * @param {string} text 文字（最多 128 字）
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakScratch (text, state, token) {
+        let words = text;
+        let locale = this._getSpeechSynthLocale();
+        const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
+        const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+
+        let gender = voiceInfo.gender;
+        let playbackRate = voiceInfo.playbackRate;
+
+        // Special case for voices where the synthesis service only provides a
+        // single gender voice. In that case, always request the female voice,
+        // and set special playback rates for the tenor and giant voices.
+        if (langInfo.singleGender) {
+            gender = 'female';
+            if (state.voiceId === TENOR_ID) {
+                playbackRate = FEMALE_TENOR_RATE;
+            }
+            if (state.voiceId === GIANT_ID) {
+                playbackRate = FEMALE_GIANT_RATE;
+            }
+        }
+
+        if (state.voiceId === KITTEN_ID) {
+            words = words.replace(/\S+/g, 'meow');
+            locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        }
+
+        // 語速：Scratch 語音只能用播放速度調，音高會一起變
+        playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
+        const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
+
+        // Build up URL
+        let path = `${SERVER_HOST}/synth`;
+        path += `?locale=${locale}`;
+        path += `&gender=${gender}`;
+        path += `&text=${encodeURIComponent(words.substring(0, 128))}`;
+
+        // Perform HTTP request to get audio file
+        return fetchWithTimeout(path, {}, SERVER_TIMEOUT)
+            .then(res => {
+                if (res.status !== 200) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                return res.arrayBuffer();
+            })
+            .then(buffer => {
+                if (token !== this._stopToken) return null;
+                // Play the sound
+                const sound = {
+                    data: {
+                        buffer
+                    }
+                };
+                return this.runtime.audioEngine.decodeSoundPlayer(sound);
+            })
+            .then(soundPlayer => {
+                if (!soundPlayer || token !== this._stopToken) return;
+                this._soundPlayers.set(soundPlayer.id, soundPlayer);
+
+                soundPlayer.setPlaybackRate(playbackRate);
+
+                // Increase the volume
+                const engine = this.runtime.audioEngine;
+                const chain = engine.createEffectChain();
+                chain.set('volume', volume);
+                soundPlayer.connect(chain);
+
+                soundPlayer.play();
+                return new Promise(resolve => {
+                    soundPlayer.on('stop', () => {
+                        this._soundPlayers.delete(soundPlayer.id);
+                        resolve();
+                    });
+                });
+            })
+            .catch(err => {
+                this._error = `${msg.errService[getLocale()]}（${(err && err.message) || err}）`;
+                log.warn(err);
+            });
+    }
+
+    // ---------- 設定與狀態 ----------
+
+    setBrowserVoice (args, util) {
+        const state = this._getState(util.target);
+        state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
+        state.engine = 'browser';
+    }
+
+    setRate (args, util) {
+        this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
+    }
+
+    setPitch (args, util) {
+        this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
+    }
+
+    setVolume (args, util) {
+        this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
+    }
+
+    isSpeaking () {
+        return this._speaking > 0;
+    }
+
+    currentVoice (args, util) {
+        const state = this._getState(util.target);
+        if (state.engine === 'browser' && this._synth) {
+            const v = this._pickVoice(state, false);
+            if (v) return v.name;
+        }
+        const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+        return msg.scratchVoice[getLocale()] + info.name;
+    }
+
+    voiceCount () {
+        return this._langVoices().length;
+    }
+
+    voiceNameAt (args) {
+        const voices = this._langVoices();
+        const n = Math.floor(Cast.toNumber(args.N));
+        if (n < 1 || n > voices.length) return '';
+        return voices[n - 1].name;
+    }
+
+    errorText () {
+        return this._error;
+    }
 }
 module.exports = Scratch3Text2SpeechBlocks;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/translation.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/translation.js ***!
-  \************************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   autoVoice: () => (/* binding */ autoVoice),
-/* harmony export */   currentVoice: () => (/* binding */ currentVoice),
-/* harmony export */   errBrowser: () => (/* binding */ errBrowser),
-/* harmony export */   errNoBrowser: () => (/* binding */ errNoBrowser),
-/* harmony export */   errService: () => (/* binding */ errService),
-/* harmony export */   errVoiceNotFound: () => (/* binding */ errVoiceNotFound),
-/* harmony export */   errorText: () => (/* binding */ errorText),
-/* harmony export */   isSpeaking: () => (/* binding */ isSpeaking),
-/* harmony export */   nameNew: () => (/* binding */ nameNew),
-/* harmony export */   noVoice: () => (/* binding */ noVoice),
-/* harmony export */   online: () => (/* binding */ online),
-/* harmony export */   scratchVoice: () => (/* binding */ scratchVoice),
-/* harmony export */   setBrowserVoice: () => (/* binding */ setBrowserVoice),
-/* harmony export */   setPitch: () => (/* binding */ setPitch),
-/* harmony export */   setRate: () => (/* binding */ setRate),
-/* harmony export */   setVolume: () => (/* binding */ setVolume),
-/* harmony export */   speak: () => (/* binding */ speak),
-/* harmony export */   stopSpeaking: () => (/* binding */ stopSpeaking),
-/* harmony export */   voiceCount: () => (/* binding */ voiceCount),
-/* harmony export */   voiceNameAt: () => (/* binding */ voiceNameAt)
-/* harmony export */ });
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 // 文字轉語音（改寫自 Scratch 官方 text2speech）新增積木的文字。
 // 原本 3 塊積木（唸出、語音設為、語言設為）的文字沿用 Scratch 官方翻譯（format-message 的 text2speech.* 訊息）。
 
 // new/ 注入版（id textToSpeech）的積木分類名稱，和官方的「文字轉語音」分開
-const nameNew = {
-  'en': 'Read Aloud',
-  'zh-tw': '語音朗讀'
+exports.nameNew = {
+    'en': 'Read Aloud',
+    'zh-tw': '語音朗讀'
 };
-const speak = {
-  'en': 'start speaking [WORDS]',
-  'zh-tw': '開始唸 [WORDS]'
+
+exports.speak = {
+    'en': 'start speaking [WORDS]',
+    'zh-tw': '開始唸 [WORDS]'
 };
-const setBrowserVoice = {
-  'en': 'set browser voice to [NAME]',
-  'zh-tw': '瀏覽器聲音設為 [NAME]'
+
+exports.setBrowserVoice = {
+    'en': 'set browser voice to [NAME]',
+    'zh-tw': '瀏覽器聲音設為 [NAME]'
 };
-const autoVoice = {
-  'en': 'auto (by language)',
-  'zh-tw': '自動（依語言）'
+
+exports.autoVoice = {
+    'en': 'auto (by language)',
+    'zh-tw': '自動（依語言）'
 };
-const noVoice = {
-  'en': '(no browser voices)',
-  'zh-tw': '（沒有瀏覽器聲音）'
+
+exports.noVoice = {
+    'en': '(no browser voices)',
+    'zh-tw': '（沒有瀏覽器聲音）'
 };
-const online = {
-  'en': ' (online)',
-  'zh-tw': '（線上）'
+
+exports.online = {
+    'en': ' (online)',
+    'zh-tw': '（線上）'
 };
-const setRate = {
-  'en': 'set speed to [RATE] %',
-  'zh-tw': '語速設為 [RATE] %'
+
+exports.setRate = {
+    'en': 'set speed to [RATE] %',
+    'zh-tw': '語速設為 [RATE] %'
 };
-const setPitch = {
-  'en': 'set pitch to [PITCH] %',
-  'zh-tw': '音高設為 [PITCH] %'
+
+exports.setPitch = {
+    'en': 'set pitch to [PITCH] %',
+    'zh-tw': '音高設為 [PITCH] %'
 };
-const setVolume = {
-  'en': 'set speech volume to [VOLUME] %',
-  'zh-tw': '朗讀音量設為 [VOLUME] %'
+
+exports.setVolume = {
+    'en': 'set speech volume to [VOLUME] %',
+    'zh-tw': '朗讀音量設為 [VOLUME] %'
 };
-const stopSpeaking = {
-  'en': 'stop speaking',
-  'zh-tw': '停止唸'
+
+exports.stopSpeaking = {
+    'en': 'stop speaking',
+    'zh-tw': '停止唸'
 };
-const isSpeaking = {
-  'en': 'speaking?',
-  'zh-tw': '正在唸？'
+
+exports.isSpeaking = {
+    'en': 'speaking?',
+    'zh-tw': '正在唸？'
 };
-const currentVoice = {
-  'en': 'current voice',
-  'zh-tw': '目前聲音'
+
+exports.currentVoice = {
+    'en': 'current voice',
+    'zh-tw': '目前聲音'
 };
-const voiceCount = {
-  'en': 'number of browser voices',
-  'zh-tw': '瀏覽器聲音數量'
+
+exports.voiceCount = {
+    'en': 'number of browser voices',
+    'zh-tw': '瀏覽器聲音數量'
 };
-const voiceNameAt = {
-  'en': 'browser voice [N]',
-  'zh-tw': '第 [N] 個瀏覽器聲音'
+
+exports.voiceNameAt = {
+    'en': 'browser voice [N]',
+    'zh-tw': '第 [N] 個瀏覽器聲音'
 };
-const errorText = {
-  'en': 'speech error',
-  'zh-tw': '朗讀錯誤訊息'
+
+exports.errorText = {
+    'en': 'speech error',
+    'zh-tw': '朗讀錯誤訊息'
 };
-const scratchVoice = {
-  'en': 'Scratch voice: ',
-  'zh-tw': 'Scratch 語音：'
+
+exports.scratchVoice = {
+    'en': 'Scratch voice: ',
+    'zh-tw': 'Scratch 語音：'
 };
-const errNoBrowser = {
-  'en': 'This browser has no built-in voices; using the Scratch voice instead.',
-  'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
+
+exports.errNoBrowser = {
+    'en': 'This browser has no built-in voices; using the Scratch voice instead.',
+    'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
 };
-const errVoiceNotFound = {
-  'en': 'Voice not found: ',
-  'zh-tw': '找不到聲音：'
+
+exports.errVoiceNotFound = {
+    'en': 'Voice not found: ',
+    'zh-tw': '找不到聲音：'
 };
-const errService = {
-  'en': 'Could not reach the Scratch speech service',
-  'zh-tw': '連不上 Scratch 語音服務'
+
+exports.errService = {
+    'en': 'Could not reach the Scratch speech service',
+    'zh-tw': '連不上 Scratch 語音服務'
 };
-const errBrowser = {
-  'en': 'The browser could not speak: ',
-  'zh-tw': '瀏覽器唸不出來：'
+
+exports.errBrowser = {
+    'en': 'The browser could not speak: ',
+    'zh-tw': '瀏覽器唸不出來：'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/tts-core.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/tts-core.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -113141,30 +113251,31 @@ const WEAK = /[，,、：:]/;
  * @param {number} [max] 每段最多幾個字
  * @returns {Array<string>} 每段文字（去掉前後空白，不含空字串）
  */
-const splitText = function splitText(text, max) {
-  max = max || MAX_CHUNK;
-  const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ').trim();
-  if (!s) return [];
-  const out = [];
-  let rest = s;
-  while (rest.length > max) {
-    let cut = -1;
-    const findLast = function findLast(re) {
-      for (let i = max - 1; i >= Math.floor(max / 3); i--) {
-        if (re.test(rest[i])) return i + 1;
-      }
-      return -1;
-    };
-    cut = findLast(STRONG);
-    if (cut < 0) cut = findLast(WEAK);
-    if (cut < 0) cut = findLast(/ /);
-    if (cut < 0) cut = max;
-    const piece = rest.slice(0, cut).trim();
-    if (piece) out.push(piece);
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) out.push(rest);
-  return out;
+const splitText = function (text, max) {
+    max = max || MAX_CHUNK;
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ')
+        .trim();
+    if (!s) return [];
+    const out = [];
+    let rest = s;
+    while (rest.length > max) {
+        let cut = -1;
+        const findLast = function (re) {
+            for (let i = max - 1; i >= Math.floor(max / 3); i--) {
+                if (re.test(rest[i])) return i + 1;
+            }
+            return -1;
+        };
+        cut = findLast(STRONG);
+        if (cut < 0) cut = findLast(WEAK);
+        if (cut < 0) cut = findLast(/ /);
+        if (cut < 0) cut = max;
+        const piece = rest.slice(0, cut).trim();
+        if (piece) out.push(piece);
+        rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
 };
 
 /**
@@ -113175,13 +113286,15 @@ const splitText = function splitText(text, max) {
  * @param {number} def 預設
  * @returns {number} 結果
  */
-const clamp = function clamp(value, min, max, def) {
-  const n = Number(value);
-  if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
-  return Math.min(max, Math.max(min, n));
+const clamp = function (value, min, max, def) {
+    const n = Number(value);
+    if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
+    return Math.min(max, Math.max(min, n));
 };
-const normLang = function normLang(lang) {
-  return String(lang || '').replace(/_/g, '-').toLowerCase();
+
+const normLang = function (lang) {
+    return String(lang || '').replace(/_/g, '-')
+        .toLowerCase();
 };
 
 /**
@@ -113192,34 +113305,35 @@ const normLang = function normLang(lang) {
  * @param {string} editorLocale 介面語言（例如 zh-tw）
  * @returns {Array<string>} BCP 47 語言代碼，小寫
  */
-const langPrefs = function langPrefs(extLang, synthLocale, editorLocale) {
-  const ext = normLang(extLang);
-  const editor = normLang(editorLocale);
-  if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
-    if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
-    return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
-  }
-  const prefs = [];
-  const add = function add(l) {
-    l = normLang(l);
-    if (l && prefs.indexOf(l) < 0) prefs.push(l);
-  };
-  if (ext === 'es-419') {
-    add('es-mx');
-    add('es-us');
-  }
-  if (ext === 'nb' || ext === 'nn') {
-    add('nb-no');
-    add('no');
-  }
-  if (ext === 'ar') add('ar-sa');
-  add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
-  add(ext);
-  add(ext.split('-')[0]);
-  return prefs;
+const langPrefs = function (extLang, synthLocale, editorLocale) {
+    const ext = normLang(extLang);
+    const editor = normLang(editorLocale);
+    if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
+        if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
+        return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
+    }
+    const prefs = [];
+    const add = function (l) {
+        l = normLang(l);
+        if (l && prefs.indexOf(l) < 0) prefs.push(l);
+    };
+    if (ext === 'es-419') {
+        add('es-mx');
+        add('es-us');
+    }
+    if (ext === 'nb' || ext === 'nn') {
+        add('nb-no');
+        add('no');
+    }
+    if (ext === 'ar') add('ar-sa');
+    add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
+    add(ext);
+    add(ext.split('-')[0]);
+    return prefs;
 };
-const isNatural = function isNatural(voice) {
-  return /natural|neural|online|google/i.test(voice.name || '');
+
+const isNatural = function (voice) {
+    return /natural|neural|online|google/i.test(voice.name || '');
 };
 
 /**
@@ -113229,26 +113343,22 @@ const isNatural = function isNatural(voice) {
  * @param {Array<string>} prefs langPrefs() 的結果
  * @returns {Array<object>} 符合的聲音
  */
-const rankVoices = function rankVoices(voices, prefs) {
-  const scored = [];
-  (voices || []).forEach((v, i) => {
-    const lang = normLang(v.lang);
-    let best = -1;
-    for (let p = 0; p < prefs.length; p++) {
-      const want = prefs[p];
-      if (lang === want || want.indexOf('-') < 0 && lang.split('-')[0] === want) {
-        best = p;
-        break;
-      }
-    }
-    if (best >= 0) scored.push({
-      v,
-      score: best * 2 + (isNatural(v) ? 0 : 1),
-      i
+const rankVoices = function (voices, prefs) {
+    const scored = [];
+    (voices || []).forEach((v, i) => {
+        const lang = normLang(v.lang);
+        let best = -1;
+        for (let p = 0; p < prefs.length; p++) {
+            const want = prefs[p];
+            if (lang === want || (want.indexOf('-') < 0 && lang.split('-')[0] === want)) {
+                best = p;
+                break;
+            }
+        }
+        if (best >= 0) scored.push({v, score: (best * 2) + (isNatural(v) ? 0 : 1), i});
     });
-  });
-  scored.sort((a, b) => a.score - b.score || a.i - b.i);
-  return scored.map(s => s.v);
+    scored.sort((a, b) => (a.score - b.score) || (a.i - b.i));
+    return scored.map(s => s.v);
 };
 
 /**
@@ -113259,17 +113369,17 @@ const rankVoices = function rankVoices(voices, prefs) {
  * @param {string} [onlineLabel] 線上聲音的標記
  * @returns {string} 短名稱
  */
-const shortName = function shortName(name, onlineLabel) {
-  let s = String(name || '');
-  let online = false;
-  s = s.replace(/\s+-\s+.*$/, '');
-  s = s.replace(/^Microsoft\s+/i, '');
-  if (/\s+Online\s*\(Natural\)/i.test(s)) {
-    online = true;
-    s = s.replace(/\s+Online\s*\(Natural\)/i, '');
-  }
-  s = s.trim() || String(name || '');
-  return online && onlineLabel ? s + onlineLabel : s;
+const shortName = function (name, onlineLabel) {
+    let s = String(name || '');
+    let online = false;
+    s = s.replace(/\s+-\s+.*$/, '');
+    s = s.replace(/^Microsoft\s+/i, '');
+    if (/\s+Online\s*\(Natural\)/i.test(s)) {
+        online = true;
+        s = s.replace(/\s+Online\s*\(Natural\)/i, '');
+    }
+    s = s.trim() || String(name || '');
+    return online && onlineLabel ? s + onlineLabel : s;
 };
 
 /**
@@ -113278,35 +113388,36 @@ const shortName = function shortName(name, onlineLabel) {
  * @param {string} wanted 名稱
  * @returns {?object} 找到的聲音
  */
-const findVoice = function findVoice(voices, wanted) {
-  const w = String(wanted || '').trim();
-  if (!w) return null;
-  const lw = w.toLowerCase();
-  let found = null;
-  (voices || []).some(v => {
-    if (v.name === w) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  if (found) return found;
-  (voices || []).some(v => {
-    if (shortName(v.name).toLowerCase() === lw) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  if (found) return found;
-  (voices || []).some(v => {
-    if (String(v.name).toLowerCase().indexOf(lw) >= 0) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  return found;
+const findVoice = function (voices, wanted) {
+    const w = String(wanted || '').trim();
+    if (!w) return null;
+    const lw = w.toLowerCase();
+    let found = null;
+    (voices || []).some(v => {
+        if (v.name === w) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (shortName(v.name).toLowerCase() === lw) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (String(v.name).toLowerCase()
+            .indexOf(lw) >= 0) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    return found;
 };
 
 /**
@@ -113315,21 +113426,23 @@ const findVoice = function findVoice(voices, wanted) {
  * @param {number} rate 語速倍數（1 是正常）
  * @returns {number} 毫秒
  */
-const estimateMs = function estimateMs(text, rate) {
-  const n = String(text || '').length;
-  const r = rate > 0 ? rate : 1;
-  return Math.round(n * 450 / r + 8000);
+const estimateMs = function (text, rate) {
+    const n = String(text || '').length;
+    const r = rate > 0 ? rate : 1;
+    return Math.round(((n * 450) / r) + 8000);
 };
+
 module.exports = {
-  MAX_CHUNK,
-  splitText,
-  clamp,
-  langPrefs,
-  rankVoices,
-  shortName,
-  findVoice,
-  estimateMs
+    MAX_CHUNK,
+    splitText,
+    clamp,
+    langPrefs,
+    rankVoices,
+    shortName,
+    findVoice,
+    estimateMs
 };
+
 
 /***/ },
 
@@ -113918,10 +114031,8 @@ exports.statusError = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/index.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/index.js ***!
-  \*****************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // ThingSpeak 擴充功能
 // 原作者：gasolin（https://github.com/gasolin/scratch3-internet），estea8968 修改。
@@ -113934,303 +114045,320 @@ const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ 
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const core = __webpack_require__(/*! ./ts-core */ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js");
+
 const menuIconURI = null;
 const blockIconURI = null;
+
 let theLocale = null;
+
 class gasoThingSpeak {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.writeKey = '';
-    // 要寫入的欄位：[[名稱, 值], …]，同一個欄位只留最後一次的值
-    this.writeFields = [];
-    // 最近一次寫入的結果：新資料的編號，失敗是 0；還沒寫過是空字串
-    this.writeResult = '';
-    // 最近一次讀到的 feeds（陣列）與頻道資訊（欄位名稱）
-    this.feeds = null;
-    this.channel = null;
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.writeKey = '';
+        // 要寫入的欄位：[[名稱, 值], …]，同一個欄位只留最後一次的值
+        this.writeFields = [];
+        // 最近一次寫入的結果：新資料的編號，失敗是 0；還沒寫過是空字串
+        this.writeResult = '';
+        // 最近一次讀到的 feeds（陣列）與頻道資訊（欄位名稱）
+        this.feeds = null;
+        this.channel = null;
     }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'gasoThingSpeak',
-      name: msg.name[theLocale],
-      color1: '#4a90e2',
-      color2: '#4a90e2',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'TS_Writekey',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          KEY: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_Writekey[theLocale]
-      }, {
-        opcode: 'TS_col',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.field[theLocale][0],
-            menu: 'field'
-          },
-          VALUE: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_col[theLocale]
-      }, {
-        opcode: 'Write_TS',
-        blockType: BlockType.COMMAND,
-        text: msg.Write_TS[theLocale]
-      }, {
-        opcode: 'TS_writeResult',
-        blockType: BlockType.REPORTER,
-        text: msg.TS_writeResult[theLocale]
-      }, '---', {
-        opcode: 'TS_Read',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          KEY: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          },
-          CHANNEL: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_Read[theLocale]
-      }, {
-        opcode: 'TS_lastValue',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: 'field1',
-            menu: 'readField'
-          }
-        },
-        text: msg.TS_lastValue[theLocale]
-      }, {
-        opcode: 'TS_valueAt',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          N: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          },
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: 'field1',
-            menu: 'readField'
-          }
-        },
-        text: msg.TS_valueAt[theLocale]
-      }, {
-        opcode: 'TS_count',
-        blockType: BlockType.REPORTER,
-        text: msg.TS_count[theLocale]
-      }, {
-        opcode: 'TS_JSON',
-        blockType: BlockType.REPORTER,
-        text: msg.readJSON[theLocale]
-      }],
-      menus: {
-        field: {
-          acceptReporters: true,
-          items: msg.field[theLocale]
-        },
-        readField: {
-          acceptReporters: true,
-          items: msg.field[theLocale].map((text, i) => ({
-            text,
-            value: 'field' + (i + 1)
-          })).concat([{
-            text: msg.timeField[theLocale],
-            value: 'created_at'
-          }])
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
         }
-      }
-    };
-  }
-
-  // 設定寫入 key，並清掉之前填的欄位
-  TS_Writekey(args) {
-    this.writeKey = String(args.KEY).trim();
-    this.writeFields = [];
-  }
-  TS_col(args) {
-    const name = core.fieldName(args.COLUMN);
-    if (!name || name === 'entry_id') {
-      console.warn('ThingSpeak: 不認得的欄位', args.COLUMN);
-      return;
+        return nowLocale;
     }
-    this.writeFields = this.writeFields.filter(f => f[0] !== name);
-    this.writeFields.push([name, args.VALUE]);
-  }
 
-  // 送出；等 ThingSpeak 回應才結束（免費帳號同一頻道約 15 秒才能寫一次，太快會回 0）
-  Write_TS() {
-    if (!this.writeKey || this.writeFields.length === 0) {
-      console.warn('ThingSpeak: 沒有寫入 key 或沒有欄位');
-      this.writeResult = 0;
-      return;
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'gasoThingSpeak',
+            name: msg.name[theLocale],
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'TS_Writekey',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Writekey[theLocale]
+                },
+                {
+                    opcode: 'TS_col',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.field[theLocale][0],
+                            menu: 'field'
+                        },
+                        VALUE: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_col[theLocale]
+                },
+                {
+                    opcode: 'Write_TS',
+                    blockType: BlockType.COMMAND,
+                    text: msg.Write_TS[theLocale]
+                },
+                {
+                    opcode: 'TS_writeResult',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_writeResult[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'TS_Read',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        },
+                        CHANNEL: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Read[theLocale]
+                },
+                {
+                    opcode: 'TS_lastValue',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_lastValue[theLocale]
+                },
+                {
+                    opcode: 'TS_valueAt',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        },
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_valueAt[theLocale]
+                },
+                {
+                    opcode: 'TS_count',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_count[theLocale]
+                },
+                {
+                    opcode: 'TS_JSON',
+                    blockType: BlockType.REPORTER,
+                    text: msg.readJSON[theLocale]
+                }
+            ],
+            menus: {
+                field: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale]
+                },
+                readField: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale].map((text, i) => ({text, value: 'field' + (i + 1)}))
+                        .concat([{text: msg.timeField[theLocale], value: 'created_at'}])
+                }
+            }
+        };
     }
-    const url = core.updateUrl(this.writeKey, this.writeFields);
-    return fetch(url).then(res => res.text()).then(text => {
-      this.writeResult = core.parseUpdate(text);
-    }).catch(error => {
-      console.error('ThingSpeak:', error);
-      this.writeResult = 0;
-    });
-  }
-  TS_writeResult() {
-    return this.writeResult;
-  }
 
-  // 讀取頻道資料（最多 100 筆）；等資料下載完才結束
-  TS_Read(args) {
-    const url = core.feedsUrl(args.CHANNEL, args.KEY);
-    if (!url) {
-      console.warn('ThingSpeak: 頻道 ID 要是數字', args.CHANNEL);
-      this.feeds = null;
-      this.channel = null;
-      return;
+    // 設定寫入 key，並清掉之前填的欄位
+    TS_Writekey (args) {
+        this.writeKey = String(args.KEY).trim();
+        this.writeFields = [];
     }
-    return fetch(url).then(res => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(json => {
-      this.feeds = core.parseFeeds(json);
-      this.channel = this.feeds && json.channel ? json.channel : null;
-      if (!this.feeds) console.warn('ThingSpeak: 讀不到資料（私人頻道要填讀取 key）', json);
-    }).catch(error => {
-      console.error('ThingSpeak:', error);
-      this.feeds = null;
-      this.channel = null;
-    });
-  }
-  TS_lastValue(args) {
-    return this.feeds ? core.valueAt(this.feeds, this.feeds.length, args.COLUMN) : '';
-  }
-  TS_valueAt(args) {
-    return core.valueAt(this.feeds, args.N, args.COLUMN);
-  }
-  TS_count() {
-    return this.feeds ? this.feeds.length : 0;
-  }
 
-  // 圖表擴充功能可以用的 JSON 文字：[{"時間":"11-28 10:32","Light":"240"}, …]
-  TS_JSON() {
-    if (this.feeds) return JSON.stringify(core.chartRows(this.feeds, this.channel, theLocale));
-    return msg.readJSONErr[theLocale];
-  }
+    TS_col (args) {
+        const name = core.fieldName(args.COLUMN);
+        if (!name || name === 'entry_id') {
+            console.warn('ThingSpeak: 不認得的欄位', args.COLUMN);
+            return;
+        }
+        this.writeFields = this.writeFields.filter(f => f[0] !== name);
+        this.writeFields.push([name, args.VALUE]);
+    }
+
+    // 送出；等 ThingSpeak 回應才結束（免費帳號同一頻道約 15 秒才能寫一次，太快會回 0）
+    Write_TS () {
+        if (!this.writeKey || this.writeFields.length === 0) {
+            console.warn('ThingSpeak: 沒有寫入 key 或沒有欄位');
+            this.writeResult = 0;
+            return;
+        }
+        const url = core.updateUrl(this.writeKey, this.writeFields);
+        return fetch(url)
+            .then(res => res.text())
+            .then(text => {
+                this.writeResult = core.parseUpdate(text);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.writeResult = 0;
+            });
+    }
+
+    TS_writeResult () {
+        return this.writeResult;
+    }
+
+    // 讀取頻道資料（最多 100 筆）；等資料下載完才結束
+    TS_Read (args) {
+        const url = core.feedsUrl(args.CHANNEL, args.KEY);
+        if (!url) {
+            console.warn('ThingSpeak: 頻道 ID 要是數字', args.CHANNEL);
+            this.feeds = null;
+            this.channel = null;
+            return;
+        }
+        return fetch(url)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(json => {
+                this.feeds = core.parseFeeds(json);
+                this.channel = this.feeds && json.channel ? json.channel : null;
+                if (!this.feeds) console.warn('ThingSpeak: 讀不到資料（私人頻道要填讀取 key）', json);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.feeds = null;
+                this.channel = null;
+            });
+    }
+
+    TS_lastValue (args) {
+        return this.feeds ? core.valueAt(this.feeds, this.feeds.length, args.COLUMN) : '';
+    }
+
+    TS_valueAt (args) {
+        return core.valueAt(this.feeds, args.N, args.COLUMN);
+    }
+
+    TS_count () {
+        return this.feeds ? this.feeds.length : 0;
+    }
+
+    // 圖表擴充功能可以用的 JSON 文字：[{"時間":"11-28 10:32","Light":"240"}, …]
+    TS_JSON () {
+        if (this.feeds) return JSON.stringify(core.chartRows(this.feeds, this.channel, theLocale));
+        return msg.readJSONErr[theLocale];
+    }
 }
+
 module.exports = gasoThingSpeak;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js"
-/*!***********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js ***!
-  \***********************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   TS_Read: () => (/* binding */ TS_Read),
-/* harmony export */   TS_Writekey: () => (/* binding */ TS_Writekey),
-/* harmony export */   TS_col: () => (/* binding */ TS_col),
-/* harmony export */   TS_count: () => (/* binding */ TS_count),
-/* harmony export */   TS_lastValue: () => (/* binding */ TS_lastValue),
-/* harmony export */   TS_valueAt: () => (/* binding */ TS_valueAt),
-/* harmony export */   TS_writeResult: () => (/* binding */ TS_writeResult),
-/* harmony export */   Write_TS: () => (/* binding */ Write_TS),
-/* harmony export */   field: () => (/* binding */ field),
-/* harmony export */   name: () => (/* binding */ name),
-/* harmony export */   readJSON: () => (/* binding */ readJSON),
-/* harmony export */   readJSONErr: () => (/* binding */ readJSONErr),
-/* harmony export */   timeField: () => (/* binding */ timeField)
-/* harmony export */ });
-const name = {
-  'en': 'ThingSpeak',
-  'zh-tw': 'ThingSpeak'
+exports.name = {
+    'en': 'ThingSpeak',
+    'zh-tw': 'ThingSpeak'
 };
-const TS_Writekey = {
-  'en': 'obtain ThingSpeak write api key [KEY]',
-  'zh-tw': '取得 ThingSpeak 寫入 api key [KEY]'
+
+exports.TS_Writekey = {
+    'en': 'obtain ThingSpeak write api key [KEY]',
+    'zh-tw': '取得 ThingSpeak 寫入 api key [KEY]'
 };
-const TS_col = {
-  'en': 'column name[COLUMN] value [VALUE]',
-  'zh-tw': '欄位名稱[COLUMN] 值[VALUE]'
+
+exports.TS_col = {
+    'en': 'column name[COLUMN] value [VALUE]',
+    'zh-tw': '欄位名稱[COLUMN] 值[VALUE]'
 };
-const TS_Read = {
-  'en': 'obtain ThingSpeak read data api key [KEY] channel ID [CHANNEL]',
-  'zh-tw': '取得 ThingSpeak 讀取 api key [KEY] 頻道 ID [CHANNEL]'
+
+exports.TS_Read = {
+    'en': 'obtain ThingSpeak read data api key [KEY] channel ID [CHANNEL]',
+    'zh-tw': '取得 ThingSpeak 讀取 api key [KEY] 頻道 ID [CHANNEL]'
 };
-const Write_TS = {
-  'en': 'send ThingSpeak data',
-  'zh-tw': '送出 ThingSpeak 的資料'
+
+exports.Write_TS = {
+    'en': 'send ThingSpeak data',
+    'zh-tw': '送出 ThingSpeak 的資料'
 };
-const TS_writeResult = {
-  'en': 'ThingSpeak entries written',
-  'zh-tw': 'ThingSpeak 寫入筆數'
+
+exports.TS_writeResult = {
+    'en': 'ThingSpeak entries written',
+    'zh-tw': 'ThingSpeak 寫入筆數'
 };
-const TS_lastValue = {
-  'en': 'latest [COLUMN] value',
-  'zh-tw': '最新一筆的 [COLUMN]'
+
+exports.TS_lastValue = {
+    'en': 'latest [COLUMN] value',
+    'zh-tw': '最新一筆的 [COLUMN]'
 };
-const TS_valueAt = {
-  'en': '[COLUMN] of entry [N]',
-  'zh-tw': '第 [N] 筆的 [COLUMN]'
+
+exports.TS_valueAt = {
+    'en': '[COLUMN] of entry [N]',
+    'zh-tw': '第 [N] 筆的 [COLUMN]'
 };
-const TS_count = {
-  'en': 'number of ThingSpeak entries',
-  'zh-tw': 'ThingSpeak 資料筆數'
+
+exports.TS_count = {
+    'en': 'number of ThingSpeak entries',
+    'zh-tw': 'ThingSpeak 資料筆數'
 };
-const field = {
-  'en': ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'],
-  'zh-tw': ['欄位1', '欄位2', '欄位3', '欄位4', '欄位5', '欄位6', '欄位7', '欄位8']
+
+exports.field = {
+    'en': ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'],
+    'zh-tw': ['欄位1', '欄位2', '欄位3', '欄位4', '欄位5', '欄位6', '欄位7', '欄位8']
 };
-const timeField = {
-  'en': 'time',
-  'zh-tw': '時間'
+
+exports.timeField = {
+    'en': 'time',
+    'zh-tw': '時間'
 };
-const readJSON = {
-  'en': 'ThingSpeak data',
-  'zh-tw': '讀取的 ThingSpeak 資料'
+
+exports.readJSON = {
+    'en': 'ThingSpeak data',
+    'zh-tw': '讀取的 ThingSpeak 資料'
 };
-const readJSONErr = {
-  'en': 'Error: ThingSpeak data does not exist',
-  'zh-tw': '錯誤：ThingSpeak 資料不存在'
+
+exports.readJSONErr = {
+    'en': 'Error: ThingSpeak data does not exist',
+    'zh-tw': '錯誤：ThingSpeak 資料不存在'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js"
-/*!*******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js ***!
-  \*******************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -114248,16 +114376,16 @@ const EXTRA_PARAMS = ['lat', 'long', 'elevation', 'status', 'created_at'];
  * @param {*} column 欄位
  * @returns {string|null} 名稱；不認得時回傳 null
  */
-const fieldName = function fieldName(column) {
-  const s = String(column === undefined || column === null ? '' : column).trim();
-  if (!s) return null;
-  let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
-  if (m) return 'field' + m[1];
-  if (s === '時間' || /^time$/i.test(s)) return 'created_at';
-  if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
-  const lower = s.toLowerCase();
-  if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
-  return null;
+const fieldName = function (column) {
+    const s = String(column === undefined || column === null ? '' : column).trim();
+    if (!s) return null;
+    let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
+    if (m) return 'field' + m[1];
+    if (s === '時間' || /^time$/i.test(s)) return 'created_at';
+    if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
+    const lower = s.toLowerCase();
+    if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
+    return null;
 };
 
 /**
@@ -114266,12 +114394,12 @@ const fieldName = function fieldName(column) {
  * @param {Array<Array<string>>} fields [[名稱, 值], …]
  * @returns {string} 網址
  */
-const updateUrl = function updateUrl(key, fields) {
-  let url = API + '/update?api_key=' + encodeURIComponent(String(key).trim());
-  fields.forEach(f => {
-    url += '&' + f[0] + '=' + encodeURIComponent(String(f[1]).trim());
-  });
-  return url;
+const updateUrl = function (key, fields) {
+    let url = API + '/update?api_key=' + encodeURIComponent(String(key).trim());
+    fields.forEach(f => {
+        url += '&' + f[0] + '=' + encodeURIComponent(String(f[1]).trim());
+    });
+    return url;
 };
 
 /**
@@ -114281,11 +114409,11 @@ const updateUrl = function updateUrl(key, fields) {
  * @param {string} key 讀取 API Key
  * @returns {string|null} 網址；頻道 ID 不是數字時回傳 null
  */
-const feedsUrl = function feedsUrl(channel, key) {
-  const ch = String(channel === undefined || channel === null ? '' : channel).trim();
-  if (!/^\d+$/.test(ch)) return null;
-  const k = String(key === undefined || key === null ? '' : key).trim();
-  return API + '/channels/' + ch + '/feeds.json' + (k ? '?api_key=' + encodeURIComponent(k) : '');
+const feedsUrl = function (channel, key) {
+    const ch = String(channel === undefined || channel === null ? '' : channel).trim();
+    if (!/^\d+$/.test(ch)) return null;
+    const k = String(key === undefined || key === null ? '' : key).trim();
+    return API + '/channels/' + ch + '/feeds.json' + (k ? '?api_key=' + encodeURIComponent(k) : '');
 };
 
 /**
@@ -114293,9 +114421,9 @@ const feedsUrl = function feedsUrl(channel, key) {
  * @param {string} text 回應文字
  * @returns {number} 編號或 0
  */
-const parseUpdate = function parseUpdate(text) {
-  const n = parseInt(String(text).trim(), 10);
-  return isNaN(n) || n < 0 ? 0 : n;
+const parseUpdate = function (text) {
+    const n = parseInt(String(text).trim(), 10);
+    return isNaN(n) || n < 0 ? 0 : n;
 };
 
 /**
@@ -114304,12 +114432,13 @@ const parseUpdate = function parseUpdate(text) {
  * @param {*} json 回應
  * @returns {Array|null} feeds；格式不對時回傳 null
  */
-const parseFeeds = function parseFeeds(json) {
-  if (!json || typeof json !== 'object' || !Array.isArray(json.feeds)) return null;
-  return json.feeds;
+const parseFeeds = function (json) {
+    if (!json || typeof json !== 'object' || !Array.isArray(json.feeds)) return null;
+    return json.feeds;
 };
-const pad = function pad(n) {
-  return (n < 10 ? '0' : '') + n;
+
+const pad = function (n) {
+    return (n < 10 ? '0' : '') + n;
 };
 
 /**
@@ -114317,10 +114446,11 @@ const pad = function pad(n) {
  * @param {string} s 時間
  * @returns {string} 本地時間；看不懂時原樣回傳
  */
-const localTime = function localTime(s) {
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return s;
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const localTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 };
 
 /**
@@ -114330,16 +114460,17 @@ const localTime = function localTime(s) {
  * @param {*} column 欄位
  * @returns {string} 值；沒有資料、超出範圍或欄位是空的時回傳空字串
  */
-const valueAt = function valueAt(feeds, n, column) {
-  if (!Array.isArray(feeds)) return '';
-  const i = Math.round(Number(n)) - 1;
-  if (!(i >= 0 && i < feeds.length)) return '';
-  const name = fieldName(column);
-  if (!name) return '';
-  const v = feeds[i][name];
-  if (v === undefined || v === null) return '';
-  return name === 'created_at' ? localTime(v) : String(v);
+const valueAt = function (feeds, n, column) {
+    if (!Array.isArray(feeds)) return '';
+    const i = Math.round(Number(n)) - 1;
+    if (!(i >= 0 && i < feeds.length)) return '';
+    const name = fieldName(column);
+    if (!name) return '';
+    const v = feeds[i][name];
+    if (v === undefined || v === null) return '';
+    return name === 'created_at' ? localTime(v) : String(v);
 };
+
 const FIELDS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'];
 
 /**
@@ -114347,15 +114478,16 @@ const FIELDS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'fie
  * @param {string} s ThingSpeak 的時間（UTC）
  * @returns {string} 時間；看不懂時原樣回傳
  */
-const shortTime = function shortTime(s) {
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return String(s);
-  return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+const shortTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return String(s);
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 };
 
 // 圖表擴充功能把名稱直接寫進 JavaScript 字串，引號、反斜線、換行會讓圖表壞掉
-const cleanLabel = function cleanLabel(s) {
-  return String(s).replace(/['"`\\\r\n]/g, '').trim();
+const cleanLabel = function (s) {
+    return String(s).replace(/['"`\\\r\n]/g, '')
+        .trim();
 };
 
 /**
@@ -114368,46 +114500,48 @@ const cleanLabel = function cleanLabel(s) {
  * @param {string} lang 'zh-tw' 或 'en'
  * @returns {Array} 每筆一個物件
  */
-const chartRows = function chartRows(feeds, channel, lang) {
-  if (!Array.isArray(feeds)) return [];
-  const zh = lang === 'zh-tw';
-  const timeKey = zh ? '時間' : 'time';
-  let fields = FIELDS.filter(f => channel && channel[f]);
-  if (fields.length === 0) {
-    fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
-  }
-  const used = [timeKey];
-  const labels = fields.map((f, i) => {
-    const fallback = (zh ? '欄位' : 'field') + f.slice(5);
-    let label = cleanLabel(channel && channel[f] || '') || fallback;
-    // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
-    if (/^\d+$/.test(label)) label = fallback + ' ' + label;
-    if (used.indexOf(label) >= 0) label = label + ' (' + fallback + ')';
-    used.push(label);
-    return label;
-  });
-  return feeds.map(row => {
-    const out = {};
-    out[timeKey] = shortTime(row.created_at);
-    fields.forEach((f, i) => {
-      const v = row[f];
-      out[labels[i]] = v === undefined || v === null ? '' : String(v).trim();
+const chartRows = function (feeds, channel, lang) {
+    if (!Array.isArray(feeds)) return [];
+    const zh = lang === 'zh-tw';
+    const timeKey = zh ? '時間' : 'time';
+    let fields = FIELDS.filter(f => channel && channel[f]);
+    if (fields.length === 0) {
+        fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
+    }
+    const used = [timeKey];
+    const labels = fields.map((f, i) => {
+        const fallback = (zh ? '欄位' : 'field') + f.slice(5);
+        let label = cleanLabel((channel && channel[f]) || '') || fallback;
+        // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
+        if (/^\d+$/.test(label)) label = fallback + ' ' + label;
+        if (used.indexOf(label) >= 0) label = label + ' (' + fallback + ')';
+        used.push(label);
+        return label;
     });
-    return out;
-  });
+    return feeds.map(row => {
+        const out = {};
+        out[timeKey] = shortTime(row.created_at);
+        fields.forEach((f, i) => {
+            const v = row[f];
+            out[labels[i]] = v === undefined || v === null ? '' : String(v).trim();
+        });
+        return out;
+    });
 };
+
 module.exports = {
-  API,
-  fieldName,
-  updateUrl,
-  feedsUrl,
-  parseUpdate,
-  parseFeeds,
-  localTime,
-  valueAt,
-  shortTime,
-  chartRows
+    API,
+    fieldName,
+    updateUrl,
+    feedsUrl,
+    parseUpdate,
+    parseFeeds,
+    localTime,
+    valueAt,
+    shortTime,
+    chartRows
 };
+
 
 /***/ },
 
@@ -117705,10 +117839,8 @@ module.exports = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/index.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/index.js ***!
-  \******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 原始程式：estea chen（estea8968/osep_web_serial 的 voicetoTEXT）
 // Copyright (c) 2026 Andrew Yang（改寫）
@@ -117717,8 +117849,11 @@ const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-ty
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const menuIconURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
-const blockIconURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+
+const menuIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+const blockIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
 
 // 2026-11-29 Andrew Yang 改寫（原作者 estea chen 的 voicetoTEXT）：
 // - 辨識器等到第一次開始才建立，瀏覽器不支援時給錯誤訊息（原本模組一載入就 new webkitSpeechRecognition，Firefox 整個出錯）
@@ -117735,354 +117870,395 @@ const EXT_ID = 'voicetoTEXT';
 const MAX_ALL = 200; // 全部語音文字最多留幾句
 const RESTART_DELAY = 250;
 const QUICK_END_MS = 1000;
+
 let theLocale = null;
-const getRecognitionClass = function getRecognitionClass() {
-  if (typeof window === 'undefined') return null;
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+const getRecognitionClass = function () {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 };
+
 class voicetoTEXT {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this._rec = null; // SpeechRecognition，第一次開始才建立
-    this._lang = core.DEFAULT_LANG;
-    this._active = false; // 已呼叫 start()，還沒收到 end
-    this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
-    this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
-    this._relang = false; // 改了語系，結束後用新語系重新開始
-    this._startedAt = 0;
-    this._quickEnds = 0;
-    this._lastError = '';
-    this._restartTimer = null;
-    this._text = ''; // 最後一句
-    this._all = []; // 這次開始以來的每一句
-    this._interim = ''; // 還沒確定的文字
-    this._heard = ''; // 給帽子積木比對的句子
-    this._error = ''; // 錯誤代碼
-    this._waiters = [];
-    this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'voicetoTEXT',
-      name: msg.name[theLocale],
-      color1: '#595a5c',
-      color2: '#595a5c',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'setLang',
-        blockType: BlockType.COMMAND,
-        text: msg.setLang[theLocale],
-        arguments: {
-          LANG: {
-            type: ArgumentType.STRING,
-            defaultValue: core.LANGS[0].value,
-            menu: 'lang'
-          }
-        }
-      }, {
-        opcode: 'beginVoice',
-        blockType: BlockType.COMMAND,
-        text: msg.beginVoice[theLocale]
-      }, {
-        opcode: 'pauseVoice',
-        blockType: BlockType.COMMAND,
-        text: msg.pauseVoice[theLocale]
-      }, {
-        opcode: 'listenAndWait',
-        blockType: BlockType.COMMAND,
-        text: msg.listenAndWait[theLocale]
-      }, '---', {
-        opcode: 'whenSentence',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        text: msg.whenSentence[theLocale]
-      }, {
-        opcode: 'whenHeard',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        text: msg.whenHeard[theLocale],
-        arguments: {
-          TEXT: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.whenHeardDefault[theLocale]
-          }
-        }
-      }, '---', {
-        opcode: 'voicetoTEXT',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          id: {
-            type: ArgumentType.STRING,
-            defaultValue: 'id'
-          }
-        },
-        text: msg.voicetoTEXT[theLocale]
-      }, {
-        opcode: 'interimText',
-        blockType: BlockType.REPORTER,
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.interimText[theLocale]
-      }, {
-        opcode: 'allText',
-        blockType: BlockType.REPORTER,
-        text: msg.allText[theLocale]
-      }, {
-        opcode: 'nullTEXT',
-        blockType: BlockType.COMMAND,
-        text: msg.nullTEXT[theLocale]
-      }, '---', {
-        opcode: 'isListening',
-        blockType: BlockType.BOOLEAN,
-        text: msg.isListening[theLocale]
-      }, {
-        opcode: 'errorText',
-        blockType: BlockType.REPORTER,
-        text: msg.errorText[theLocale]
-      }],
-      menus: {
-        lang: {
-          acceptReporters: true,
-          items: core.LANGS.map((l, i) => ({
-            text: msg.lang_List[theLocale][i],
-            value: l.value
-          }))
-        }
-      }
-    };
-  }
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
 
-  // ---- 辨識器 ----
-
-  _create() {
-    if (this._rec) return this._rec;
-    const Recognition = getRecognitionClass();
-    if (!Recognition) {
-      this._error = 'unsupported';
-      return null;
-    }
-    const rec = new Recognition();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    rec.onstart = () => {
-      this._startedAt = Date.now();
-    };
-    rec.onresult = event => this._onResult(event);
-    rec.onerror = event => this._onError(event);
-    rec.onend = () => this._onEnd();
-    this._rec = rec;
-    return rec;
-  }
-  _startNow() {
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    if (this._active) return true;
-    const rec = this._create();
-    if (!rec) return false;
-    rec.lang = this._lang;
-    this._lastError = '';
-    this._startedAt = Date.now();
-    try {
-      rec.start();
-      this._active = true;
-      return true;
-    } catch (e) {
-      // 已經在聽（InvalidStateError）就當作成功
-      if (e && e.name === 'InvalidStateError') {
-        this._active = true;
-        return true;
-      }
-      console.warn('[voicetoTEXT] start failed', e);
-      this._error = 'stopped';
-      return false;
-    }
-  }
-  _onResult(event) {
-    const r = core.readResults(event.results, event.resultIndex);
-    this._interim = r.interim;
-    if (!r.finals.length) return;
-    this._quickEnds = 0;
-    this._error = '';
-    for (const t of r.finals) {
-      this._text = t;
-      this._all.push(t);
-      if (this._all.length > MAX_ALL) this._all.shift();
-      this._heard = t;
-      this.runtime.startHats(EXT_ID + '_whenSentence');
-      this.runtime.startHats(EXT_ID + '_whenHeard');
-    }
-    this._resolveWaiters();
-    if (this._once) {
-      this._once = false;
-      this._wanted = false;
-      if (this._rec && this._active) this._rec.stop();
-    }
-  }
-  _onError(event) {
-    const err = event && event.error || '';
-    this._lastError = err;
-    // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
-    if (err === 'no-speech' || err === 'aborted') return;
-    console.warn('[voicetoTEXT] error', err, event && event.message);
-    this._error = err;
-    if (core.isFatal(err)) {
-      this._wanted = false;
-      this._once = false;
-    }
-  }
-  _onEnd() {
-    this._active = false;
-    this._interim = '';
-    if (this._relang) {
-      this._relang = false;
-      if (this._wanted) {
-        this._startNow();
-        return;
-      }
-    }
-    const quick = Date.now() - this._startedAt < QUICK_END_MS;
-    this._quickEnds = quick ? this._quickEnds + 1 : 0;
-    if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
-      clearTimeout(this._restartTimer);
-      this._restartTimer = setTimeout(() => {
+        this._rec = null; // SpeechRecognition，第一次開始才建立
+        this._lang = core.DEFAULT_LANG;
+        this._active = false; // 已呼叫 start()，還沒收到 end
+        this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
+        this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
+        this._relang = false; // 改了語系，結束後用新語系重新開始
+        this._startedAt = 0;
+        this._quickEnds = 0;
+        this._lastError = '';
         this._restartTimer = null;
-        if (this._wanted) this._startNow();
-      }, RESTART_DELAY);
-      return;
-    }
-    if (this._wanted) {
-      // 一直很快就結束（多半是網路斷了）
-      this._wanted = false;
-      this._once = false;
-      if (!this._error) this._error = 'stopped';
-    }
-    this._resolveWaiters();
-  }
-  _resolveWaiters() {
-    const list = this._waiters;
-    this._waiters = [];
-    list.forEach(resolve => resolve());
-  }
-  _stopAll() {
-    this._wanted = false;
-    this._once = false;
-    this._relang = false;
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    if (this._rec && this._active) this._rec.abort();
-    this._interim = '';
-    this._resolveWaiters();
-  }
 
-  // ---- 積木 ----
+        this._text = ''; // 最後一句
+        this._all = []; // 這次開始以來的每一句
+        this._interim = ''; // 還沒確定的文字
+        this._heard = ''; // 給帽子積木比對的句子
+        this._error = ''; // 錯誤代碼
+        this._waiters = [];
 
-  setLang(args) {
-    const code = core.matchLang(args.LANG);
-    if (!code) {
-      this._error = 'bad-lang';
-      return;
+        this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
     }
-    if (code === this._lang) return;
-    this._lang = code;
-    // 正在聽就用新語系重新開始
-    if (this._active && this._wanted && this._rec) {
-      this._relang = true;
-      this._rec.stop();
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
     }
-  }
-  beginVoice() {
-    this._text = '';
-    this._interim = '';
-    this._error = '';
-    this._wanted = true;
-    this._once = false;
-    this._quickEnds = 0;
-    if (!this._active) this._startNow();
-  }
-  pauseVoice() {
-    this._wanted = false;
-    this._once = false;
-    this._relang = false;
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    // stop() 會先送出說到一半的那句再結束
-    if (this._rec && this._active) this._rec.stop();
-  }
-  listenAndWait() {
-    if (!getRecognitionClass()) {
-      this._error = 'unsupported';
-      return;
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'voicetoTEXT',
+            name: msg.name[theLocale],
+            color1: '#595a5c',
+            color2: '#595a5c',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'setLang',
+                    blockType: BlockType.COMMAND,
+                    text: msg.setLang[theLocale],
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            defaultValue: core.LANGS[0].value,
+                            menu: 'lang'
+                        }
+                    }
+                },
+                {
+                    opcode: 'beginVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.beginVoice[theLocale]
+                },
+                {
+                    opcode: 'pauseVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.pauseVoice[theLocale]
+                },
+                {
+                    opcode: 'listenAndWait',
+                    blockType: BlockType.COMMAND,
+                    text: msg.listenAndWait[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'whenSentence',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenSentence[theLocale]
+                },
+                {
+                    opcode: 'whenHeard',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenHeard[theLocale],
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.whenHeardDefault[theLocale]
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'voicetoTEXT',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'id'
+                        }
+                    },
+                    text: msg.voicetoTEXT[theLocale]
+                },
+                {
+                    opcode: 'interimText',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.interimText[theLocale]
+                },
+                {
+                    opcode: 'allText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.allText[theLocale]
+                },
+                {
+                    opcode: 'nullTEXT',
+                    blockType: BlockType.COMMAND,
+                    text: msg.nullTEXT[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'isListening',
+                    blockType: BlockType.BOOLEAN,
+                    text: msg.isListening[theLocale]
+                },
+                {
+                    opcode: 'errorText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.errorText[theLocale]
+                }
+            ],
+            menus: {
+                lang: {
+                    acceptReporters: true,
+                    items: core.LANGS.map((l, i) => ({
+                        text: msg.lang_List[theLocale][i],
+                        value: l.value
+                    }))
+                }
+            }
+        };
     }
-    return new Promise(resolve => {
-      this._waiters.push(resolve);
-      if (!this._wanted) {
+
+    // ---- 辨識器 ----
+
+    _create () {
+        if (this._rec) return this._rec;
+        const Recognition = getRecognitionClass();
+        if (!Recognition) {
+            this._error = 'unsupported';
+            return null;
+        }
+        const rec = new Recognition();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+            this._startedAt = Date.now();
+        };
+        rec.onresult = event => this._onResult(event);
+        rec.onerror = event => this._onError(event);
+        rec.onend = () => this._onEnd();
+        this._rec = rec;
+        return rec;
+    }
+
+    _startNow () {
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._active) return true;
+        const rec = this._create();
+        if (!rec) return false;
+        rec.lang = this._lang;
+        this._lastError = '';
+        this._startedAt = Date.now();
+        try {
+            rec.start();
+            this._active = true;
+            return true;
+        } catch (e) {
+            // 已經在聽（InvalidStateError）就當作成功
+            if (e && e.name === 'InvalidStateError') {
+                this._active = true;
+                return true;
+            }
+            console.warn('[voicetoTEXT] start failed', e);
+            this._error = 'stopped';
+            return false;
+        }
+    }
+
+    _onResult (event) {
+        const r = core.readResults(event.results, event.resultIndex);
+        this._interim = r.interim;
+        if (!r.finals.length) return;
+        this._quickEnds = 0;
+        this._error = '';
+        for (const t of r.finals) {
+            this._text = t;
+            this._all.push(t);
+            if (this._all.length > MAX_ALL) this._all.shift();
+            this._heard = t;
+            this.runtime.startHats(EXT_ID + '_whenSentence');
+            this.runtime.startHats(EXT_ID + '_whenHeard');
+        }
+        this._resolveWaiters();
+        if (this._once) {
+            this._once = false;
+            this._wanted = false;
+            if (this._rec && this._active) this._rec.stop();
+        }
+    }
+
+    _onError (event) {
+        const err = (event && event.error) || '';
+        this._lastError = err;
+        // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
+        if (err === 'no-speech' || err === 'aborted') return;
+        console.warn('[voicetoTEXT] error', err, event && event.message);
+        this._error = err;
+        if (core.isFatal(err)) {
+            this._wanted = false;
+            this._once = false;
+        }
+    }
+
+    _onEnd () {
+        this._active = false;
+        this._interim = '';
+        if (this._relang) {
+            this._relang = false;
+            if (this._wanted) {
+                this._startNow();
+                return;
+            }
+        }
+        const quick = Date.now() - this._startedAt < QUICK_END_MS;
+        this._quickEnds = quick ? this._quickEnds + 1 : 0;
+        if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
+            clearTimeout(this._restartTimer);
+            this._restartTimer = setTimeout(() => {
+                this._restartTimer = null;
+                if (this._wanted) this._startNow();
+            }, RESTART_DELAY);
+            return;
+        }
+        if (this._wanted) {
+            // 一直很快就結束（多半是網路斷了）
+            this._wanted = false;
+            this._once = false;
+            if (!this._error) this._error = 'stopped';
+        }
+        this._resolveWaiters();
+    }
+
+    _resolveWaiters () {
+        const list = this._waiters;
+        this._waiters = [];
+        list.forEach(resolve => resolve());
+    }
+
+    _stopAll () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._rec && this._active) this._rec.abort();
+        this._interim = '';
+        this._resolveWaiters();
+    }
+
+    // ---- 積木 ----
+
+    setLang (args) {
+        const code = core.matchLang(args.LANG);
+        if (!code) {
+            this._error = 'bad-lang';
+            return;
+        }
+        if (code === this._lang) return;
+        this._lang = code;
+        // 正在聽就用新語系重新開始
+        if (this._active && this._wanted && this._rec) {
+            this._relang = true;
+            this._rec.stop();
+        }
+    }
+
+    beginVoice () {
+        this._text = '';
+        this._interim = '';
         this._error = '';
         this._wanted = true;
-        this._once = true;
+        this._once = false;
         this._quickEnds = 0;
-        if (!this._active && !this._startNow()) {
-          this._wanted = false;
-          this._once = false;
-          this._resolveWaiters();
+        if (!this._active) this._startNow();
+    }
+
+    pauseVoice () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        // stop() 會先送出說到一半的那句再結束
+        if (this._rec && this._active) this._rec.stop();
+    }
+
+    listenAndWait () {
+        if (!getRecognitionClass()) {
+            this._error = 'unsupported';
+            return;
         }
-      }
-    });
-  }
-  whenSentence() {
-    return true;
-  }
-  whenHeard(args) {
-    return core.contains(this._heard, args.TEXT);
-  }
-  nullTEXT() {
-    this._text = '';
-    this._all = [];
-    this._interim = '';
-    return '';
-  }
-  voicetoTEXT() {
-    return this._text;
-  }
-  interimText() {
-    return this._interim;
-  }
-  allText() {
-    return core.joinText(this._all, this._lang);
-  }
-  isListening() {
-    return this._wanted;
-  }
-  errorText() {
-    if (!this._error) return '';
-    const m = msg.errors[this._error];
-    return m ? m[theLocale] : this._error;
-  }
+        return new Promise(resolve => {
+            this._waiters.push(resolve);
+            if (!this._wanted) {
+                this._error = '';
+                this._wanted = true;
+                this._once = true;
+                this._quickEnds = 0;
+                if (!this._active && !this._startNow()) {
+                    this._wanted = false;
+                    this._once = false;
+                    this._resolveWaiters();
+                }
+            }
+        });
+    }
+
+    whenSentence () {
+        return true;
+    }
+
+    whenHeard (args) {
+        return core.contains(this._heard, args.TEXT);
+    }
+
+    nullTEXT () {
+        this._text = '';
+        this._all = [];
+        this._interim = '';
+        return '';
+    }
+
+    voicetoTEXT () {
+        return this._text;
+    }
+
+    interimText () {
+        return this._interim;
+    }
+
+    allText () {
+        return core.joinText(this._all, this._lang);
+    }
+
+    isListening () {
+        return this._wanted;
+    }
+
+    errorText () {
+        if (!this._error) return '';
+        const m = msg.errors[this._error];
+        return m ? m[theLocale] : this._error;
+    }
 }
+
 module.exports = voicetoTEXT;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/stt-core.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/stt-core.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -118090,90 +118266,76 @@ module.exports = voicetoTEXT;
 // 改寫自 estea chen 的 voicetoTEXT（scratch3_voicetotext）。
 
 // 語系：value 是選單存進專案的值（沿用原作者中文介面的文字，舊專案才對得上），code 是 Web Speech API 的語言代碼
-const LANGS = [{
-  value: '繁中文',
-  code: 'cmn-Hant-TW',
-  alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']
-}, {
-  value: 'English',
-  code: 'en-US',
-  alias: ['en', 'en-us', 'english', '英文', '英語']
-}, {
-  value: '日文',
-  code: 'ja-JP',
-  alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']
-}, {
-  value: '한국어',
-  code: 'ko-KR',
-  alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']
-}, {
-  value: '简中文',
-  code: 'cmn-Hans-CN',
-  alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']
-}, {
-  value: '粵語',
-  code: 'yue-Hant-HK',
-  alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']
-}];
+const LANGS = [
+    {value: '繁中文', code: 'cmn-Hant-TW', alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']},
+    {value: 'English', code: 'en-US', alias: ['en', 'en-us', 'english', '英文', '英語']},
+    {value: '日文', code: 'ja-JP', alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']},
+    {value: '한국어', code: 'ko-KR', alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']},
+    {value: '简中文', code: 'cmn-Hans-CN', alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']},
+    {value: '粵語', code: 'yue-Hant-HK', alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']}
+];
 const DEFAULT_LANG = 'cmn-Hant-TW';
 
 /**
  * 選單值、語言代碼或常見名稱 → 語言代碼。
  * 看起來像語言代碼（例如 fr-FR）的值照原樣使用，其他對不到的回傳 null。
  */
-const matchLang = function matchLang(value) {
-  const s = String(value === undefined || value === null ? '' : value).trim();
-  if (!s) return null;
-  const low = s.toLowerCase();
-  for (const l of LANGS) {
-    if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
-  }
-  if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
-  return null;
+const matchLang = function (value) {
+    const s = String(value === undefined || value === null ? '' : value).trim();
+    if (!s) return null;
+    const low = s.toLowerCase();
+    for (const l of LANGS) {
+        if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
+    }
+    if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
+    return null;
 };
 
 // 中文、日文、粵語句子之間不加空白，其他語言（含韓文）用空白分開
-const isCJK = function isCJK(code) {
-  return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
+const isCJK = function (code) {
+    return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
 };
-const joinText = function joinText(list, code) {
-  return list.filter(t => t).join(isCJK(code) ? '' : ' ');
+
+const joinText = function (list, code) {
+    return list.filter(t => t).join(isCJK(code) ? '' : ' ');
 };
 
 // 比對用：去掉空白、標點，英文不分大小寫
-const normalize = function normalize(text) {
-  return String(text === undefined || text === null ? '' : text).toLowerCase().replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
+const normalize = function (text) {
+    return String(text === undefined || text === null ? '' : text)
+        .toLowerCase()
+        .replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
 };
-const contains = function contains(text, phrase) {
-  const p = normalize(phrase);
-  if (!p) return false;
-  return normalize(text).indexOf(p) >= 0;
+
+const contains = function (text, phrase) {
+    const p = normalize(phrase);
+    if (!p) return false;
+    return normalize(text).indexOf(p) >= 0;
 };
 
 /**
  * 從 SpeechRecognition 的 result 事件取出確定的句子和還沒確定的文字。
  * results 是 SpeechRecognitionResultList（或同樣形狀的陣列），只看 resultIndex 之後的部分。
  */
-const readResults = function readResults(results, resultIndex) {
-  const finals = [];
-  let interim = '';
-  for (let i = resultIndex || 0; i < results.length; i++) {
-    const r = results[i];
-    if (!r || !r.length || !r[0]) continue;
-    const t = String(r[0].transcript || '').trim();
-    if (!t) continue;
-    if (r.isFinal) finals.push(t);else interim += t;
-  }
-  return {
-    finals,
-    interim
-  };
+const readResults = function (results, resultIndex) {
+    const finals = [];
+    let interim = '';
+    for (let i = resultIndex || 0; i < results.length; i++) {
+        const r = results[i];
+        if (!r || !r.length || !r[0]) continue;
+        const t = String(r[0].transcript || '').trim();
+        if (!t) continue;
+        if (r.isFinal) finals.push(t);
+        else interim += t;
+    }
+    return {finals, interim};
 };
 
 // 這些錯誤重新開始也沒用，要停下來讓使用者處理
-const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported', 'unsupported'];
-const isFatal = function isFatal(error) {
-  return FATAL_ERRORS.indexOf(error) >= 0;
+const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported',
+    'unsupported'];
+const isFatal = function (error) {
+    return FATAL_ERRORS.indexOf(error) >= 0;
 };
 
 /**
@@ -118182,158 +118344,151 @@ const isFatal = function isFatal(error) {
  * quickEnds：連續「開始不到 minRunMs 就結束」的次數（包含這一次）。
  */
 const MAX_QUICK_ENDS = 5;
-const shouldRestart = function shouldRestart(wanted, lastError, quickEnds) {
-  if (!wanted) return false;
-  if (isFatal(lastError)) return false;
-  return quickEnds < MAX_QUICK_ENDS;
+const shouldRestart = function (wanted, lastError, quickEnds) {
+    if (!wanted) return false;
+    if (isFatal(lastError)) return false;
+    return quickEnds < MAX_QUICK_ENDS;
 };
+
 module.exports = {
-  LANGS,
-  DEFAULT_LANG,
-  matchLang,
-  isCJK,
-  joinText,
-  normalize,
-  contains,
-  readResults,
-  isFatal,
-  shouldRestart,
-  MAX_QUICK_ENDS
+    LANGS,
+    DEFAULT_LANG,
+    matchLang,
+    isCJK,
+    joinText,
+    normalize,
+    contains,
+    readResults,
+    isFatal,
+    shouldRestart,
+    MAX_QUICK_ENDS
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js ***!
-  \************************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   allText: () => (/* binding */ allText),
-/* harmony export */   beginVoice: () => (/* binding */ beginVoice),
-/* harmony export */   errorText: () => (/* binding */ errorText),
-/* harmony export */   errors: () => (/* binding */ errors),
-/* harmony export */   interimText: () => (/* binding */ interimText),
-/* harmony export */   isListening: () => (/* binding */ isListening),
-/* harmony export */   lang_List: () => (/* binding */ lang_List),
-/* harmony export */   listenAndWait: () => (/* binding */ listenAndWait),
-/* harmony export */   name: () => (/* binding */ name),
-/* harmony export */   nameNew: () => (/* binding */ nameNew),
-/* harmony export */   nullTEXT: () => (/* binding */ nullTEXT),
-/* harmony export */   pauseVoice: () => (/* binding */ pauseVoice),
-/* harmony export */   setLang: () => (/* binding */ setLang),
-/* harmony export */   voicetoTEXT: () => (/* binding */ voicetoTEXT),
-/* harmony export */   whenHeard: () => (/* binding */ whenHeard),
-/* harmony export */   whenHeardDefault: () => (/* binding */ whenHeardDefault),
-/* harmony export */   whenSentence: () => (/* binding */ whenSentence)
-/* harmony export */ });
-const name = {
-  'en': "Speech to Text",
-  'zh-tw': "語音轉文字"
+exports.name = {
+    'en': "Speech to Text",
+    'zh-tw': "語音轉文字"
 };
 
 // new/ 注入版（id speechToText）的積木分類名稱，和原作者的「語音轉文字」分開
-const nameNew = {
-  'en': "Speech Recognition",
-  'zh-tw': "語音辨識"
+exports.nameNew = {
+    'en': "Speech Recognition",
+    'zh-tw': "語音辨識"
 };
-const voicetoTEXT = {
-  'en': "transcribed text",
-  'zh-tw': "語音文字"
+
+exports.voicetoTEXT = {
+    'en': "transcribed text",
+    'zh-tw': "語音文字"
 };
-const pauseVoice = {
-  'en': "pause speech to text",
-  'zh-tw': "暫停語音辨識"
+
+exports.pauseVoice = {
+    'en': "pause speech to text",
+    'zh-tw': "暫停語音辨識"
 };
-const nullTEXT = {
-  'en': "clear transcribed text",
-  'zh-tw': "清除語音文字"
+
+exports.nullTEXT = {
+    'en': "clear transcribed text",
+    'zh-tw': "清除語音文字"
 };
-const beginVoice = {
-  'en': "launch speech to text",
-  'zh-tw': "語音辨識開始"
+
+exports.beginVoice = {
+    'en': "launch speech to text",
+    'zh-tw': "語音辨識開始"
 };
 
 // 選單顯示的文字；存進專案的值固定用 stt-core.js 的 LANGS[].value（原作者中文介面的文字）
-const lang_List = {
-  'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
-  'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語']
+exports.lang_List = {
+    'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
+    'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語'],
 };
-const setLang = {
-  'en': "Lang set [LANG]",
-  'zh-tw': "語音設為[LANG]"
+
+exports.setLang ={
+    'en': "Lang set [LANG]",
+    'zh-tw': "語音設為[LANG]"
 };
-const listenAndWait = {
-  'en': "listen and wait for a sentence",
-  'zh-tw': "語音辨識一句話並等待"
+
+exports.listenAndWait = {
+    'en': "listen and wait for a sentence",
+    'zh-tw': "語音辨識一句話並等待"
 };
-const whenSentence = {
-  'en': "when a sentence is recognized",
-  'zh-tw': "當辨識到一句話"
+
+exports.whenSentence = {
+    'en': "when a sentence is recognized",
+    'zh-tw': "當辨識到一句話"
 };
-const whenHeard = {
-  'en': "when I hear [TEXT]",
-  'zh-tw': "當聽到 [TEXT]"
+
+exports.whenHeard = {
+    'en': "when I hear [TEXT]",
+    'zh-tw': "當聽到 [TEXT]"
 };
-const whenHeardDefault = {
-  'en': "hello",
-  'zh-tw': "你好"
+
+exports.whenHeardDefault = {
+    'en': "hello",
+    'zh-tw': "你好"
 };
-const interimText = {
-  'en': "text being spoken",
-  'zh-tw': "還沒說完的文字"
+
+exports.interimText = {
+    'en': "text being spoken",
+    'zh-tw': "還沒說完的文字"
 };
-const allText = {
-  'en': "all transcribed text",
-  'zh-tw': "全部語音文字"
+
+exports.allText = {
+    'en': "all transcribed text",
+    'zh-tw': "全部語音文字"
 };
-const isListening = {
-  'en': "listening?",
-  'zh-tw': "正在語音辨識？"
+
+exports.isListening = {
+    'en': "listening?",
+    'zh-tw': "正在語音辨識？"
 };
-const errorText = {
-  'en': "speech recognition error",
-  'zh-tw': "語音辨識錯誤訊息"
+
+exports.errorText = {
+    'en': "speech recognition error",
+    'zh-tw': "語音辨識錯誤訊息"
 };
 
 // 錯誤代碼（SpeechRecognitionErrorEvent.error 與自訂的）→ 給學生看的訊息
-const errors = {
-  'unsupported': {
-    'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
-    'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
-  },
-  'not-allowed': {
-    'en': "Microphone permission was denied.",
-    'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
-  },
-  'service-not-allowed': {
-    'en': "The speech recognition service is not allowed in this browser.",
-    'zh-tw': "瀏覽器不允許使用語音辨識服務"
-  },
-  'audio-capture': {
-    'en': "No microphone was found.",
-    'zh-tw': "找不到麥克風"
-  },
-  'network': {
-    'en': "Network error. Speech recognition needs an internet connection.",
-    'zh-tw': "網路錯誤，語音辨識需要連上網路"
-  },
-  'language-not-supported': {
-    'en': "This language is not supported.",
-    'zh-tw': "不支援這個語言"
-  },
-  'bad-lang': {
-    'en': "Unknown language.",
-    'zh-tw': "看不懂這個語言設定"
-  },
-  'stopped': {
-    'en': "Speech recognition stopped. Please start it again.",
-    'zh-tw': "語音辨識停止了，請重新開始"
-  }
+exports.errors = {
+    'unsupported': {
+        'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
+        'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
+    },
+    'not-allowed': {
+        'en': "Microphone permission was denied.",
+        'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
+    },
+    'service-not-allowed': {
+        'en': "The speech recognition service is not allowed in this browser.",
+        'zh-tw': "瀏覽器不允許使用語音辨識服務"
+    },
+    'audio-capture': {
+        'en': "No microphone was found.",
+        'zh-tw': "找不到麥克風"
+    },
+    'network': {
+        'en': "Network error. Speech recognition needs an internet connection.",
+        'zh-tw': "網路錯誤，語音辨識需要連上網路"
+    },
+    'language-not-supported': {
+        'en': "This language is not supported.",
+        'zh-tw': "不支援這個語言"
+    },
+    'bad-lang': {
+        'en': "Unknown language.",
+        'zh-tw': "看不懂這個語言設定"
+    },
+    'stopped': {
+        'en': "Speech recognition stopped. Please start it again.",
+        'zh-tw': "語音辨識停止了，請重新開始"
+    }
 };
+
 
 /***/ },
 
@@ -168545,94 +168700,7 @@ const translationMap = {
   useAutoScan: false
 }
 //osep add (claude/textSentiment/faceExpressionMediapipe)
-, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "LASS AirBox (live data)",
-    id: "gui.extension.lassAirbox.title"
-  }),
-  extensionId: "lassAirbox",
-  collaborator: "gasolin",
-  iconURL: "static/osep/lassAirbox.png",
-  insetIconURL: "static/osep/lassAirbox-small.png",
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Air quality from AirBox (Edimax live data), EPA stations and CWA forecasts.",
-    id: "gui.extension.lassAirbox.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  useAutoScan: false,
-  helpLink: "https://github.com/gasolin/scratch3-internet"
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "ThingSpeak IoT",
-    id: "gui.extension.thingSpeakIoT.title"
-  }),
-  extensionId: "thingSpeakIoT",
-  collaborator: "gasolin",
-  iconURL: "static/osep/thingSpeakIoT.png",
-  insetIconURL: "static/osep/thingSpeakIoT-small.png",
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Write data to and read data from ThingSpeak channels.",
-    id: "gui.extension.thingSpeakIoT.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  useAutoScan: false,
-  helpLink: "https://thingspeak.mathworks.com/"
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "QR Code Scanner",
-    id: "gui.extension.qrScanner.title"
-  }),
-  extensionId: "qrScanner",
-  collaborator: "Sugiura Lab",
-  iconURL: "static/osep/qrScanner.png",
-  insetIconURL: "static/osep/qrScanner-small.svg",
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Scan QR Codes with the camera or on the stage.",
-    id: "gui.extension.qrScanner.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: false,
-  useAutoScan: false
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Speech Recognition",
-    id: "gui.extension.speechToText.title"
-  }),
-  extensionId: "speechToText",
-  collaborator: "estea chen",
-  iconURL: "static/osep/speechToText.png",
-  insetIconURL: "static/osep/speechToText-small.svg",
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Turn what you say into text (Chrome / Edge).",
-    id: "gui.extension.speechToText.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  useAutoScan: false
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Read Aloud",
-    id: "gui.extension.textToSpeech.title"
-  }),
-  extensionId: "textToSpeech",
-  collaborator: "Amazon Web Services",
-  iconURL: "static/osep/textToSpeech.png",
-  insetIconURL: "static/osep/textToSpeech-small.svg",
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Make your projects talk, with many browser voices.",
-    id: "gui.extension.textToSpeech.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  useAutoScan: false
-}]);
+]);
 
 /***/ },
 
@@ -465707,16 +465775,6 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.openai.description":"使用 OpenAI 的人工智慧模型進行自然語言處理任務",
     "gui.extension.gemini.description":"使用 Google Gemini 的人工智慧模型進行自然語言處理任務",
     //osep add (claude/textSentiment/faceExpressionMediapipe)
-    "gui.extension.lassAirbox.title":"LASS 空氣盒子（即時資料）",
-    "gui.extension.lassAirbox.description":"空氣盒子（Edimax 即時資料）、環境部空品與氣象署預報",
-    "gui.extension.thingSpeakIoT.title":"ThingSpeak 物聯網",
-    "gui.extension.thingSpeakIoT.description":"寫入、讀取 ThingSpeak 頻道的資料（修正版）",
-    "gui.extension.qrScanner.title":"QR Code 掃描",
-    "gui.extension.qrScanner.description":"用攝影機或舞台畫面掃描 QR Code（修正版）",
-    "gui.extension.speechToText.title":"語音辨識",
-    "gui.extension.speechToText.description":"把說的話轉成文字（修正版，限 Chrome／Edge）",
-    "gui.extension.textToSpeech.title":"語音朗讀",
-    "gui.extension.textToSpeech.description":"唸出文字，可選瀏覽器的多種聲音（改寫自文字轉語音）",
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",
     "gui.extension.llmstudio.title":"LLM Studio AI",
     "gui.extension.urltxt.description": "訪問網站和取得文字檔內容",
