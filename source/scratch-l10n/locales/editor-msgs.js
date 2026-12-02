@@ -60589,6 +60589,15 @@ export default {
     "gui.extension.textSentiment.title":"文本情緒辨識",
     "gui.extension.textSentiment.description": "使用文本情緒模型，辨識文本是否為正面或負面情緒",
     "gui.extension.faceExpressionRecogintion.description":"使用攝影機捕捉臉部表情，辨識情緒如開心、平靜、生氣等",
-    "gui.extension.faceExpressionRecogintion.title":"臉部表情辨識",    
+    "gui.extension.faceExpressionRecogintion.title":"臉部表情辨識",
+    "gui.extension.faceExpressionMediapipe.title":"臉部表情辨識 (MediaPipe)",
+    "gui.extension.faceExpressionMediapipe.description":"使用 MediaPipe 辨識臉部表情、臉部動作與頭部角度",
+    "gui.extension.decisionTree.title":"決策樹",
+    "gui.extension.decisionTree.description":"用 Google 試算表的資料訓練決策樹，畫出樹狀圖並進行預測",
+    "gui.extension.yoloDetection.title":"YOLO 物件辨識",
+    "gui.extension.yoloDetection.description":"用 YOLO 辨識圖片、舞台或攝影機畫面中的人、動物和物品",
+    "gui.extension.keywordRisk.title":"關鍵字風險偵測",
+    "gui.extension.keywordRisk.description":"用關鍵字特徵和已標記的訊息算出風險分數，判斷訊息是否疑似詐騙",
+    "gui.extension.claude.description":"使用 Claude 的人工智慧模型進行自然語言處理任務",
   }
 };

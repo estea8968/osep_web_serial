@@ -74199,7 +74199,14 @@ const builtinExtensions = {
   faceExpressionMediapipe: () => __webpack_require__(/*! ../extensions/scratch3_faceExpressionMediapipe */ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/index.js"),
   decisionTree: () => __webpack_require__(/*! ../extensions/scratch3_decisionTree */ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/index.js"),
   yoloDetection: () => __webpack_require__(/*! ../extensions/scratch3_yoloDetection */ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/index.js"),
-  keywordRisk: () => __webpack_require__(/*! ../extensions/scratch3_keywordRisk */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js")
+  keywordRisk: () => __webpack_require__(/*! ../extensions/scratch3_keywordRisk */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js"),
+  //osep add (claude/textSentiment/faceExpressionMediapipe)
+  textSentimentTF: () => __webpack_require__(/*! ../extensions/scratch3_textSentimentTF */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/index.js"),
+  lassAirbox: () => __webpack_require__(/*! ../extensions/scratch3_lassAirbox */ "./node_modules/scratch-vm/src/extensions/scratch3_lassAirbox/index.js"),
+  thingSpeakIoT: () => __webpack_require__(/*! ../extensions/scratch3_thingSpeakIoT */ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/index.js"),
+  qrScanner: () => __webpack_require__(/*! ../extensions/scratch3_qrScanner */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/index.js"),
+  speechToText: () => __webpack_require__(/*! ../extensions/scratch3_speechToText */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js"),
+  textToSpeech: () => __webpack_require__(/*! ../extensions/scratch3_textToSpeech */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js")
 };
 builtinExtensions['qrcode'] = () => __webpack_require__(/*! ../extensions/scratch3_qrcode */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js");
 builtinExtensions['tmpose2scratch'] = () => __webpack_require__(/*! ../extensions/scratch3_tmpose2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_tmpose2scratch/index.js");
@@ -77066,10 +77073,8 @@ const showGanttChart = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-config.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-config.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -77086,17 +77091,16 @@ const showGanttChart = {
  * 網站是公開的，金鑰會被打包進 lib.min.js，任何人都看得到。
  */
 module.exports = {
-  // 2026-11-21 起不提供預設中繼：使用者要用「Claude金鑰」積木輸入自己的 API 金鑰
-  PROXY_URL: ''
+    // 2026-11-21 起不提供預設中繼：使用者要用「Claude金鑰」積木輸入自己的 API 金鑰
+    PROXY_URL: ''
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-core.js"
-/*!*******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-core.js ***!
-  \*******************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -77110,8 +77114,10 @@ module.exports = {
 
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const API_VERSION = '2023-06-01';
+
 const MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5'];
 const DEFAULT_MODEL = MODELS[0];
+
 const DEFAULT_MAX_TOKENS = 1024;
 const MAX_TOKENS_LIMIT = 16000;
 const MAX_HISTORY_MESSAGES = 20; // 記憶模式最多保留 10 輪
@@ -77119,18 +77125,20 @@ const TIMEOUT_MS = 90000;
 
 /** 建立帶 code 的錯誤，讓介面層翻譯成學生看得懂的訊息 */
 const makeError = (code, detail) => {
-  const e = new Error(detail || code);
-  e.code = code;
-  e.detail = detail || '';
-  return e;
+    const e = new Error(detail || code);
+    e.code = code;
+    e.detail = detail || '';
+    return e;
 };
+
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
 const parseJson = raw => {
-  try {
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;
-  }
+    try {
+        return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        return null;
+    }
 };
 
 // 積木預設值，使用者沒改就點下去時當作沒輸入
@@ -77138,289 +77146,292 @@ const KEY_PLACEHOLDER = 'sk-ant-...';
 
 /** 'data:image/png;base64,xxxx' → {mediaType, data} */
 const parseDataUrl = url => {
-  const m = /^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/.exec(String(url || ''));
-  return m ? {
-    mediaType: m[1],
-    data: m[2]
-  } : null;
+    const m = /^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/.exec(String(url || ''));
+    return m ? {mediaType: m[1], data: m[2]} : null;
 };
 
 /** 把 API 錯誤狀態碼轉成 code */
 const httpCode = status => {
-  if (status === 400) return 'BAD_REQUEST';
-  if (status === 401) return 'BAD_KEY';
-  if (status === 403) return 'FORBIDDEN';
-  if (status === 404) return 'BAD_MODEL';
-  if (status === 413) return 'TOO_LARGE';
-  if (status === 429) return 'RATE_LIMIT';
-  if (status === 529 || status === 503) return 'OVERLOADED';
-  if (status >= 500) return 'SERVER';
-  return 'HTTP';
+    if (status === 400) return 'BAD_REQUEST';
+    if (status === 401) return 'BAD_KEY';
+    if (status === 403) return 'FORBIDDEN';
+    if (status === 404) return 'BAD_MODEL';
+    if (status === 413) return 'TOO_LARGE';
+    if (status === 429) return 'RATE_LIMIT';
+    if (status === 529 || status === 503) return 'OVERLOADED';
+    if (status >= 500) return 'SERVER';
+    return 'HTTP';
 };
+
 class ClaudeClient {
-  constructor(options) {
-    options = options || {};
-    // 不能直接存 fetch 參考再以 this._fetch() 呼叫，瀏覽器會丟 Illegal invocation
-    this._fetch = options.fetch || function (url, init) {
-      return fetch(url, init); // eslint-disable-line no-undef
-    };
-    this._timeoutMs = options.timeoutMs || TIMEOUT_MS;
-    this.apiKey = '';
-    this.proxyUrl = '';
-    this.accessCode = '';
-    this.model = DEFAULT_MODEL;
-    this.system = '';
-    this.maxTokens = DEFAULT_MAX_TOKENS;
-    this.temperature = null; // null = 不送出，使用模型預設值
-    this.memory = false;
-    this.history = [];
-    this.lastAnswer = '';
-    this.lastError = null; // Error（含 code）或 null
-    this.lastStopReason = '';
-    this.pending = 0;
-    this.usage = {
-      input: 0,
-      output: 0
-    };
-  }
+    constructor (options) {
+        options = options || {};
+        // 不能直接存 fetch 參考再以 this._fetch() 呼叫，瀏覽器會丟 Illegal invocation
+        this._fetch = options.fetch || function (url, init) {
+            return fetch(url, init); // eslint-disable-line no-undef
+        };
+        this._timeoutMs = options.timeoutMs || TIMEOUT_MS;
 
-  /** 自己的金鑰（直接呼叫 API）。留空就改回使用中繼。 */
-  setApiKey(key) {
-    const k = String(key || '').trim();
-    this.apiKey = k === KEY_PLACEHOLDER ? '' : k;
-  }
+        this.apiKey = '';
+        this.proxyUrl = '';
+        this.accessCode = '';
+        this.model = DEFAULT_MODEL;
+        this.system = '';
+        this.maxTokens = DEFAULT_MAX_TOKENS;
+        this.temperature = null; // null = 不送出，使用模型預設值
+        this.memory = false;
+        this.history = [];
 
-  /** GAS 中繼網址（https://script.google.com/macros/s/.../exec） */
-  setProxyUrl(url) {
-    this.proxyUrl = String(url || '').trim();
-  }
-
-  /** 中繼的使用密碼（GAS 有設 ACCESS_CODE 時才需要） */
-  setAccessCode(code) {
-    this.accessCode = String(code === null || typeof code === 'undefined' ? '' : code).trim();
-  }
-
-  /** 'direct' | 'proxy' | 'none' */
-  get mode() {
-    if (this.apiKey) return 'direct';
-    if (this.proxyUrl) return 'proxy';
-    return 'none';
-  }
-  setModel(model) {
-    const m = String(model || '').trim();
-    this.model = m || DEFAULT_MODEL;
-  }
-  setSystem(text) {
-    this.system = String(text || '').trim();
-  }
-  setMaxTokens(n) {
-    const v = parseInt(n, 10);
-    this.maxTokens = isNaN(v) ? DEFAULT_MAX_TOKENS : clamp(v, 1, MAX_TOKENS_LIMIT);
-  }
-  setTemperature(t) {
-    const s = String(t === null || typeof t === 'undefined' ? '' : t).trim();
-    if (s === '') {
-      this.temperature = null;
-      return;
+        this.lastAnswer = '';
+        this.lastError = null; // Error（含 code）或 null
+        this.lastStopReason = '';
+        this.pending = 0;
+        this.usage = {input: 0, output: 0};
     }
-    const v = parseFloat(s);
-    this.temperature = isNaN(v) ? null : clamp(v, 0, 1);
-  }
-  setMemory(on) {
-    this.memory = !!on;
-    if (!this.memory) this.history = [];
-  }
-  clearHistory() {
-    this.history = [];
-  }
 
-  /** 組出要送給 API 的 body（獨立出來方便測試） */
-  buildRequest(question, imageDataUrl) {
-    const text = String(question || '').trim();
-    const image = parseDataUrl(imageDataUrl);
-    let content;
-    if (image) {
-      content = [{
-        type: 'image',
-        source: {
-          type: 'base64',
-          media_type: image.mediaType,
-          data: image.data
+    /** 自己的金鑰（直接呼叫 API）。留空就改回使用中繼。 */
+    setApiKey (key) {
+        const k = String(key || '').trim();
+        this.apiKey = k === KEY_PLACEHOLDER ? '' : k;
+    }
+
+    /** GAS 中繼網址（https://script.google.com/macros/s/.../exec） */
+    setProxyUrl (url) {
+        this.proxyUrl = String(url || '').trim();
+    }
+
+    /** 中繼的使用密碼（GAS 有設 ACCESS_CODE 時才需要） */
+    setAccessCode (code) {
+        this.accessCode = String(code === null || typeof code === 'undefined' ? '' : code).trim();
+    }
+
+    /** 'direct' | 'proxy' | 'none' */
+    get mode () {
+        if (this.apiKey) return 'direct';
+        if (this.proxyUrl) return 'proxy';
+        return 'none';
+    }
+
+    setModel (model) {
+        const m = String(model || '').trim();
+        this.model = m || DEFAULT_MODEL;
+    }
+
+    setSystem (text) {
+        this.system = String(text || '').trim();
+    }
+
+    setMaxTokens (n) {
+        const v = parseInt(n, 10);
+        this.maxTokens = isNaN(v) ? DEFAULT_MAX_TOKENS : clamp(v, 1, MAX_TOKENS_LIMIT);
+    }
+
+    setTemperature (t) {
+        const s = String(t === null || typeof t === 'undefined' ? '' : t).trim();
+        if (s === '') {
+            this.temperature = null;
+            return;
         }
-      }, {
-        type: 'text',
-        text: text
-      }];
-    } else {
-      content = text;
+        const v = parseFloat(s);
+        this.temperature = isNaN(v) ? null : clamp(v, 0, 1);
     }
-    const messages = (this.memory ? this.history.slice() : []).concat([{
-      role: 'user',
-      content: content
-    }]);
-    const body = {
-      model: this.model,
-      max_tokens: this.maxTokens,
-      messages: messages
-    };
-    if (this.system) body.system = this.system;
-    if (this.temperature !== null) body.temperature = this.temperature;
-    return body;
-  }
 
-  /**
-   * 發問。回傳 Promise<string>（Claude 的回答）。失敗時 reject 帶 code 的 Error，
-   * 同時會設定 lastError / lastAnswer。
-   */
-  ask(question, imageDataUrl) {
-    const text = String(question === null || typeof question === 'undefined' ? '' : question).trim();
-    if (this.mode === 'none') return this._fail(makeError('NO_KEY'));
-    if (this.mode === 'proxy' && !/^https:\/\//.test(this.proxyUrl)) return this._fail(makeError('PROXY_SETUP', 'proxy url must start with https://'));
-    if (!text) return this._fail(makeError('EMPTY_QUESTION'));
-    if (typeof imageDataUrl !== 'undefined' && imageDataUrl !== null && !parseDataUrl(imageDataUrl)) {
-      return this._fail(makeError('NO_IMAGE'));
+    setMemory (on) {
+        this.memory = !!on;
+        if (!this.memory) this.history = [];
     }
-    const body = this.buildRequest(text, imageDataUrl);
-    const historyNote = imageDataUrl ? "[\u9644\u4E0A\u821E\u53F0\u756B\u9762] ".concat(text) : text;
-    let controller = null;
-    let timer = null;
-    if (typeof AbortController !== 'undefined') {
-      controller = new AbortController(); // eslint-disable-line no-undef
-      timer = setTimeout(() => controller.abort(), this._timeoutMs);
+
+    clearHistory () {
+        this.history = [];
     }
-    this.pending++;
-    this.lastError = null;
-    const signal = controller ? controller.signal : undefined;
-    const send = this.apiKey ? this._sendDirect(body, signal) : this._sendProxy(body, signal);
-    return send.then(data => {
-      const answer = data.content.filter(b => b && b.type === 'text').map(b => b.text).join('').trim();
-      this.lastStopReason = data.stop_reason || '';
-      if (data.usage) {
-        this.usage.input += data.usage.input_tokens || 0;
-        this.usage.output += data.usage.output_tokens || 0;
-      }
-      if (!answer && data.stop_reason === 'refusal') throw makeError('REFUSAL');
-      if (this.memory) {
-        this.history.push({
-          role: 'user',
-          content: historyNote
-        });
-        this.history.push({
-          role: 'assistant',
-          content: answer || '(沒有回應)'
-        });
-        while (this.history.length > MAX_HISTORY_MESSAGES) this.history.splice(0, 2);
-      }
-      this.lastAnswer = answer;
-      return answer;
-    }).then(answer => {
-      this._done(timer);
-      return answer;
-    }, err => {
-      this._done(timer);
-      return this._fail(err);
-    });
-  }
 
-  /** 直接呼叫 Anthropic API（使用者自己輸入金鑰時） */
-  _sendDirect(body, signal) {
-    return Promise.resolve().then(() => this._fetch(API_URL, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-api-key': this.apiKey,
-        'anthropic-version': API_VERSION,
-        // 允許瀏覽器直接呼叫（CORS）。金鑰是使用者自己輸入的，只存在記憶體中。
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify(body),
-      signal: signal
-    })).catch(err => {
-      if (err && err.name === 'AbortError') throw makeError('TIMEOUT');
-      throw makeError('NETWORK', err && err.message);
-    }).then(res => res.text().then(raw => {
-      const data = parseJson(raw);
-      if (!res.ok) {
-        const detail = data && data.error && data.error.message ? data.error.message : "HTTP ".concat(res.status);
-        const e = makeError(httpCode(res.status), detail);
-        e.status = res.status;
-        throw e;
-      }
-      if (!data || !Array.isArray(data.content)) throw makeError('BAD_RESPONSE', String(raw).slice(0, 200));
-      return data;
-    }));
-  }
+    /** 組出要送給 API 的 body（獨立出來方便測試） */
+    buildRequest (question, imageDataUrl) {
+        const text = String(question || '').trim();
+        const image = parseDataUrl(imageDataUrl);
+        let content;
+        if (image) {
+            content = [
+                {type: 'image', source: {type: 'base64', media_type: image.mediaType, data: image.data}},
+                {type: 'text', text: text}
+            ];
+        } else {
+            content = text;
+        }
+        const messages = (this.memory ? this.history.slice() : []).concat([{role: 'user', content: content}]);
+        const body = {
+            model: this.model,
+            max_tokens: this.maxTokens,
+            messages: messages
+        };
+        if (this.system) body.system = this.system;
+        if (this.temperature !== null) body.temperature = this.temperature;
+        return body;
+    }
 
-  /**
-   * 透過 Google Apps Script 中繼呼叫（金鑰存在 GAS，網頁裡沒有金鑰）。
-   * 用 text/plain 送出是為了避開 CORS 預檢（GAS 不處理 OPTIONS）。
-   * GAS 一律回 HTTP 200，真正的狀態放在 JSON 的 ok / status / error。
-   */
-  _sendProxy(body, signal) {
-    return Promise.resolve().then(() => this._fetch(this.proxyUrl, {
-      method: 'POST',
-      headers: {
-        'content-type': 'text/plain;charset=utf-8'
-      },
-      body: JSON.stringify({
-        accessCode: this.accessCode,
-        request: body
-      }),
-      redirect: 'follow',
-      signal: signal
-    })).catch(err => {
-      if (err && err.name === 'AbortError') throw makeError('TIMEOUT');
-      // 部署權限不是「任何人」時會被導到 Google 登入頁，瀏覽器會擋成網路錯誤
-      throw makeError('PROXY_NETWORK', err && err.message);
-    }).then(res => res.text().then(raw => {
-      const reply = parseJson(raw);
-      if (!reply || typeof reply.ok !== 'boolean') {
-        throw makeError('PROXY_SETUP', "HTTP ".concat(res.status, " ").concat(String(raw).slice(0, 120)));
-      }
-      if (!reply.ok) {
-        const err = reply.error || {};
-        const type = err.type || '';
-        let code = httpCode(reply.status || 500);
-        if (type === 'daily_limit') code = 'DAILY_LIMIT';else if (type === 'access_denied') code = 'ACCESS_DENIED';else if (type === 'model_not_allowed') code = 'MODEL_NOT_ALLOWED';else if (type === 'proxy_not_configured') code = 'PROXY_SETUP';
-        const e = makeError(code, err.message || "HTTP ".concat(reply.status));
-        e.status = reply.status;
-        throw e;
-      }
-      const data = reply.data;
-      if (!data || !Array.isArray(data.content)) throw makeError('BAD_RESPONSE', String(raw).slice(0, 200));
-      return data;
-    }));
-  }
-  _done(timer) {
-    if (timer) clearTimeout(timer);
-    this.pending = Math.max(0, this.pending - 1);
-  }
-  _fail(err) {
-    this.lastError = err;
-    this.lastAnswer = '';
-    return Promise.reject(err);
-  }
+    /**
+     * 發問。回傳 Promise<string>（Claude 的回答）。失敗時 reject 帶 code 的 Error，
+     * 同時會設定 lastError / lastAnswer。
+     */
+    ask (question, imageDataUrl) {
+        const text = String(question === null || typeof question === 'undefined' ? '' : question).trim();
+        if (this.mode === 'none') return this._fail(makeError('NO_KEY'));
+        if (this.mode === 'proxy' && !/^https:\/\//.test(this.proxyUrl)) return this._fail(makeError('PROXY_SETUP', 'proxy url must start with https://'));
+        if (!text) return this._fail(makeError('EMPTY_QUESTION'));
+        if (typeof imageDataUrl !== 'undefined' && imageDataUrl !== null && !parseDataUrl(imageDataUrl)) {
+            return this._fail(makeError('NO_IMAGE'));
+        }
+
+        const body = this.buildRequest(text, imageDataUrl);
+        const historyNote = imageDataUrl ? `[附上舞台畫面] ${text}` : text;
+
+        let controller = null;
+        let timer = null;
+        if (typeof AbortController !== 'undefined') {
+            controller = new AbortController(); // eslint-disable-line no-undef
+            timer = setTimeout(() => controller.abort(), this._timeoutMs);
+        }
+
+        this.pending++;
+        this.lastError = null;
+        const signal = controller ? controller.signal : undefined;
+        const send = this.apiKey ? this._sendDirect(body, signal) : this._sendProxy(body, signal);
+
+        return send
+            .then(data => {
+                const answer = data.content
+                    .filter(b => b && b.type === 'text')
+                    .map(b => b.text)
+                    .join('')
+                    .trim();
+                this.lastStopReason = data.stop_reason || '';
+                if (data.usage) {
+                    this.usage.input += data.usage.input_tokens || 0;
+                    this.usage.output += data.usage.output_tokens || 0;
+                }
+                if (!answer && data.stop_reason === 'refusal') throw makeError('REFUSAL');
+                if (this.memory) {
+                    this.history.push({role: 'user', content: historyNote});
+                    this.history.push({role: 'assistant', content: answer || '(沒有回應)'});
+                    while (this.history.length > MAX_HISTORY_MESSAGES) this.history.splice(0, 2);
+                }
+                this.lastAnswer = answer;
+                return answer;
+            })
+            .then(answer => {
+                this._done(timer);
+                return answer;
+            }, err => {
+                this._done(timer);
+                return this._fail(err);
+            });
+    }
+
+    /** 直接呼叫 Anthropic API（使用者自己輸入金鑰時） */
+    _sendDirect (body, signal) {
+        return Promise.resolve()
+            .then(() => this._fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    'x-api-key': this.apiKey,
+                    'anthropic-version': API_VERSION,
+                    // 允許瀏覽器直接呼叫（CORS）。金鑰是使用者自己輸入的，只存在記憶體中。
+                    'anthropic-dangerous-direct-browser-access': 'true'
+                },
+                body: JSON.stringify(body),
+                signal: signal
+            }))
+            .catch(err => {
+                if (err && err.name === 'AbortError') throw makeError('TIMEOUT');
+                throw makeError('NETWORK', err && err.message);
+            })
+            .then(res => res.text().then(raw => {
+                const data = parseJson(raw);
+                if (!res.ok) {
+                    const detail = data && data.error && data.error.message ? data.error.message : `HTTP ${res.status}`;
+                    const e = makeError(httpCode(res.status), detail);
+                    e.status = res.status;
+                    throw e;
+                }
+                if (!data || !Array.isArray(data.content)) throw makeError('BAD_RESPONSE', String(raw).slice(0, 200));
+                return data;
+            }));
+    }
+
+    /**
+     * 透過 Google Apps Script 中繼呼叫（金鑰存在 GAS，網頁裡沒有金鑰）。
+     * 用 text/plain 送出是為了避開 CORS 預檢（GAS 不處理 OPTIONS）。
+     * GAS 一律回 HTTP 200，真正的狀態放在 JSON 的 ok / status / error。
+     */
+    _sendProxy (body, signal) {
+        return Promise.resolve()
+            .then(() => this._fetch(this.proxyUrl, {
+                method: 'POST',
+                headers: {'content-type': 'text/plain;charset=utf-8'},
+                body: JSON.stringify({accessCode: this.accessCode, request: body}),
+                redirect: 'follow',
+                signal: signal
+            }))
+            .catch(err => {
+                if (err && err.name === 'AbortError') throw makeError('TIMEOUT');
+                // 部署權限不是「任何人」時會被導到 Google 登入頁，瀏覽器會擋成網路錯誤
+                throw makeError('PROXY_NETWORK', err && err.message);
+            })
+            .then(res => res.text().then(raw => {
+                const reply = parseJson(raw);
+                if (!reply || typeof reply.ok !== 'boolean') {
+                    throw makeError('PROXY_SETUP', `HTTP ${res.status} ${String(raw).slice(0, 120)}`);
+                }
+                if (!reply.ok) {
+                    const err = reply.error || {};
+                    const type = err.type || '';
+                    let code = httpCode(reply.status || 500);
+                    if (type === 'daily_limit') code = 'DAILY_LIMIT';
+                    else if (type === 'access_denied') code = 'ACCESS_DENIED';
+                    else if (type === 'model_not_allowed') code = 'MODEL_NOT_ALLOWED';
+                    else if (type === 'proxy_not_configured') code = 'PROXY_SETUP';
+                    const e = makeError(code, err.message || `HTTP ${reply.status}`);
+                    e.status = reply.status;
+                    throw e;
+                }
+                const data = reply.data;
+                if (!data || !Array.isArray(data.content)) throw makeError('BAD_RESPONSE', String(raw).slice(0, 200));
+                return data;
+            }));
+    }
+
+    _done (timer) {
+        if (timer) clearTimeout(timer);
+        this.pending = Math.max(0, this.pending - 1);
+    }
+
+    _fail (err) {
+        this.lastError = err;
+        this.lastAnswer = '';
+        return Promise.reject(err);
+    }
 }
+
 module.exports = {
-  ClaudeClient,
-  MODELS,
-  DEFAULT_MODEL,
-  DEFAULT_MAX_TOKENS,
-  MAX_TOKENS_LIMIT,
-  MAX_HISTORY_MESSAGES,
-  API_URL,
-  API_VERSION,
-  KEY_PLACEHOLDER,
-  parseDataUrl
+    ClaudeClient,
+    MODELS,
+    DEFAULT_MODEL,
+    DEFAULT_MAX_TOKENS,
+    MAX_TOKENS_LIMIT,
+    MAX_HISTORY_MESSAGES,
+    API_URL,
+    API_VERSION,
+    KEY_PLACEHOLDER,
+    parseDataUrl
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_claude/index.js"
-/*!*************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_claude/index.js ***!
-  \*************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -77435,567 +77446,538 @@ const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-ty
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_claude/translation.js");
-const _require = __webpack_require__(/*! ./claude-core */ "./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-core.js"),
-  ClaudeClient = _require.ClaudeClient,
-  MODELS = _require.MODELS,
-  DEFAULT_MODEL = _require.DEFAULT_MODEL,
-  DEFAULT_MAX_TOKENS = _require.DEFAULT_MAX_TOKENS,
-  KEY_PLACEHOLDER = _require.KEY_PLACEHOLDER;
+const {ClaudeClient, MODELS, DEFAULT_MODEL, DEFAULT_MAX_TOKENS, KEY_PLACEHOLDER} = __webpack_require__(/*! ./claude-core */ "./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-core.js");
 const config = __webpack_require__(/*! ./claude-config */ "./node_modules/scratch-vm/src/extensions/scratch3_claude/claude-config.js");
 
 // 簡單的對話泡泡 + 星芒圖示（原創，非官方商標）
-const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + '<rect x="2" y="4" width="36" height="26" rx="8" fill="#D97757"/>' + '<path d="M12 30 L10 37 L19 30 Z" fill="#D97757"/>' + '<path d="M20 9 L22.2 14.8 L28 17 L22.2 19.2 L20 25 L17.8 19.2 L12 17 L17.8 14.8 Z" fill="#FFFFFF"/>' + '</svg>';
-const menuIconURI = "data:image/svg+xml;charset=utf-8,".concat(encodeURIComponent(iconSvg));
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<rect x="2" y="4" width="36" height="26" rx="8" fill="#D97757"/>' +
+    '<path d="M12 30 L10 37 L19 30 Z" fill="#D97757"/>' +
+    '<path d="M20 9 L22.2 14.8 L28 17 L22.2 19.2 L20 25 L17.8 19.2 L12 17 L17.8 14.8 Z" fill="#FFFFFF"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
 const blockIconURI = menuIconURI;
+
 const SNAPSHOT_TIMEOUT_MS = 3000;
+
 class Scratch3Claude {
-  constructor(runtime) {
-    this.runtime = runtime;
-    this.client = new ClaudeClient();
-    this.client.setProxyUrl(config.PROXY_URL);
-    this.answerText = '';
-    this.statusText = '';
-    this.locale = this._setLocale();
-    this.statusText = msg.status_idle[this.locale];
-  }
-  _setLocale() {
-    let locale = 'en';
-    try {
-      const l = String(formatMessage.setup().locale || '').toLowerCase();
-      if (l === 'zh-tw' || l === 'zh-hant' || l === 'zh-hk') locale = 'zh-tw';
-    } catch (e) {
-      locale = 'en';
+    constructor (runtime) {
+        this.runtime = runtime;
+        this.client = new ClaudeClient();
+        this.client.setProxyUrl(config.PROXY_URL);
+        this.answerText = '';
+        this.statusText = '';
+        this.locale = this._setLocale();
+        this.statusText = msg.status_idle[this.locale];
     }
-    return locale;
-  }
-  getInfo() {
-    this.locale = this._setLocale();
-    const L = this.locale;
-    return {
-      id: 'claude',
-      name: msg.name[L],
-      color1: '#D97757',
-      color2: '#C2603F',
-      color3: '#A84E31',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'setAccessCode',
-        blockType: BlockType.COMMAND,
-        hideFromPalette: true,
-        // 中繼暫停使用（2026-11-21）；舊專案裡的積木仍可執行
-        text: msg.set_access_code[L],
-        arguments: {
-          CODE: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        }
-      }, {
-        opcode: 'setApiKey',
-        blockType: BlockType.COMMAND,
-        text: msg.set_api_key[L],
-        arguments: {
-          KEY: {
-            type: ArgumentType.STRING,
-            defaultValue: KEY_PLACEHOLDER
-          }
-        }
-      }, {
-        opcode: 'setProxyUrl',
-        blockType: BlockType.COMMAND,
-        hideFromPalette: true,
-        // 中繼暫停使用（2026-11-21）；舊專案裡的積木仍可執行
-        text: msg.set_proxy_url[L],
-        arguments: {
-          URL: {
-            type: ArgumentType.STRING,
-            defaultValue: 'https://script.google.com/macros/s/.../exec'
-          }
-        }
-      }, '---', {
-        opcode: 'setSystem',
-        blockType: BlockType.COMMAND,
-        text: msg.set_system[L],
-        arguments: {
-          SYSTEM: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.default_system[L]
-          }
-        }
-      }, {
-        opcode: 'setModel',
-        blockType: BlockType.COMMAND,
-        text: msg.set_model[L],
-        arguments: {
-          MODEL: {
-            type: ArgumentType.STRING,
-            menu: 'modelMenu',
-            defaultValue: DEFAULT_MODEL
-          }
-        }
-      }, {
-        opcode: 'setMemory',
-        blockType: BlockType.COMMAND,
-        text: msg.set_memory[L],
-        arguments: {
-          ONOFF: {
-            type: ArgumentType.STRING,
-            menu: 'onoffMenu',
-            defaultValue: 'on'
-          }
-        }
-      }, '---', {
-        opcode: 'setTemperature',
-        blockType: BlockType.COMMAND,
-        text: msg.set_temperature[L],
-        arguments: {
-          TEMP: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 0.7
-          }
-        }
-      }, {
-        opcode: 'setMaxTokens',
-        blockType: BlockType.COMMAND,
-        text: msg.set_max_tokens[L],
-        arguments: {
-          TOKENS: {
-            type: ArgumentType.NUMBER,
-            defaultValue: DEFAULT_MAX_TOKENS
-          }
-        }
-      }, '---', {
-        opcode: 'ask',
-        blockType: BlockType.COMMAND,
-        text: msg.ask[L],
-        arguments: {
-          QUESTION: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.default_question[L]
-          }
-        }
-      }, {
-        opcode: 'askReporter',
-        blockType: BlockType.REPORTER,
-        text: msg.ask_reporter[L],
-        disableMonitor: true,
-        arguments: {
-          QUESTION: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.default_question[L]
-          }
-        }
-      }, {
-        opcode: 'askStage',
-        blockType: BlockType.COMMAND,
-        text: msg.ask_stage[L],
-        arguments: {
-          QUESTION: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.default_stage_question[L]
-          }
-        }
-      }, '---', {
-        opcode: 'getAnswer',
-        blockType: BlockType.REPORTER,
-        text: msg.answer[L]
-      }, {
-        opcode: 'isBusy',
-        blockType: BlockType.BOOLEAN,
-        text: msg.is_busy[L]
-      }, {
-        opcode: 'getStatus',
-        blockType: BlockType.REPORTER,
-        text: msg.status[L]
-      }, {
-        opcode: 'copyText',
-        blockType: BlockType.COMMAND,
-        text: msg.copy_text[L],
-        arguments: {
-          TEXT: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        }
-      }, {
-        opcode: 'clearHistory',
-        blockType: BlockType.COMMAND,
-        text: msg.clear_history[L]
-      }],
-      menus: {
-        modelMenu: {
-          acceptReporters: true,
-          items: MODELS.slice()
-        },
-        onoffMenu: {
-          acceptReporters: true,
-          items: [{
-            text: msg.onoff[L][0],
-            value: 'on'
-          }, {
-            text: msg.onoff[L][1],
-            value: 'off'
-          }]
-        }
-      }
-    };
-  }
 
-  /* ---------- 設定 ---------- */
-
-  setApiKey(args) {
-    this.client.setApiKey(args.KEY);
-    // 不要把金鑰印到 console
-  }
-  setAccessCode(args) {
-    this.client.setAccessCode(args.CODE);
-  }
-  setProxyUrl(args) {
-    const url = String(args.URL || '').trim();
-    // 沒改預設文字就點下去 → 不要蓋掉 claude-config.js 的網址
-    if (url.indexOf('/s/.../') >= 0) return;
-    this.client.setProxyUrl(url || config.PROXY_URL);
-  }
-  setModel(args) {
-    this.client.setModel(args.MODEL);
-  }
-  setSystem(args) {
-    this.client.setSystem(args.SYSTEM);
-  }
-  setMaxTokens(args) {
-    this.client.setMaxTokens(args.TOKENS);
-  }
-  setTemperature(args) {
-    this.client.setTemperature(args.TEMP);
-  }
-  setMemory(args) {
-    const v = String(args.ONOFF).trim().toLowerCase();
-    const on = v === 'on' || v === 'true' || v === '1' || v === msg.onoff['zh-tw'][0];
-    this.client.setMemory(on);
-  }
-  clearHistory() {
-    this.client.clearHistory();
-  }
-
-  /* ---------- 發問 ---------- */
-
-  /** 共用：發問並更新回應/狀態。永遠 resolve（錯誤轉成文字），讓積木不會卡住 */
-  _ask(question, imageDataUrl) {
-    const L = this.locale;
-    this.statusText = msg.status_busy[L];
-    return this.client.ask(question, imageDataUrl).then(answer => {
-      this.answerText = answer;
-      this.statusText = this.client.lastStopReason === 'max_tokens' ? msg.status_truncated[L] : msg.status_done[L];
-      return answer;
-    }, err => {
-      const text = this._errorText(err);
-      this.answerText = text;
-      this.statusText = text;
-      if (typeof console !== 'undefined') console.warn('[claude]', err && err.code, err && err.detail); // eslint-disable-line no-console
-      return text;
-    });
-  }
-  _errorText(err) {
-    const L = this.locale;
-    const code = err && err.code;
-    const entry = msg.errors[code] || msg.errors.HTTP;
-    let text = msg.error_prefix[L] + entry[L];
-    // 400 與未知錯誤附上 API 的原始訊息，方便老師除錯
-    if ((code === 'BAD_REQUEST' || code === 'HTTP' || code === 'BAD_MODEL' || code === 'PROXY_SETUP') && err.detail) {
-      text += " (".concat(err.detail, ")");
+    _setLocale () {
+        let locale = 'en';
+        try {
+            const l = String(formatMessage.setup().locale || '').toLowerCase();
+            if (l === 'zh-tw' || l === 'zh-hant' || l === 'zh-hk') locale = 'zh-tw';
+        } catch (e) {
+            locale = 'en';
+        }
+        return locale;
     }
-    return text;
-  }
-  ask(args) {
-    return this._ask(args.QUESTION).then(() => {});
-  }
-  askReporter(args) {
-    return this._ask(args.QUESTION);
-  }
-  askStage(args) {
-    return this._snapshot().then(url => this._ask(args.QUESTION, url || '')).then(() => {});
-  }
 
-  /** 取得舞台截圖（data URL）；失敗回傳 '' */
-  _snapshot() {
-    const renderer = this.runtime && this.runtime.renderer;
-    if (!renderer || typeof renderer.requestSnapshot !== 'function') return Promise.resolve('');
-    return new Promise(resolve => {
-      let finished = false;
-      const timer = setTimeout(() => {
-        if (!finished) {
-          finished = true;
-          resolve('');
+    getInfo () {
+        this.locale = this._setLocale();
+        const L = this.locale;
+        return {
+            id: 'claude',
+            name: msg.name[L],
+            color1: '#D97757',
+            color2: '#C2603F',
+            color3: '#A84E31',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'setAccessCode',
+                    blockType: BlockType.COMMAND,
+                    hideFromPalette: true, // 中繼暫停使用（2026-11-21）；舊專案裡的積木仍可執行
+                    text: msg.set_access_code[L],
+                    arguments: {
+                        CODE: {type: ArgumentType.STRING, defaultValue: ' '}
+                    }
+                },
+                {
+                    opcode: 'setApiKey',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_api_key[L],
+                    arguments: {
+                        KEY: {type: ArgumentType.STRING, defaultValue: KEY_PLACEHOLDER}
+                    }
+                },
+                {
+                    opcode: 'setProxyUrl',
+                    blockType: BlockType.COMMAND,
+                    hideFromPalette: true, // 中繼暫停使用（2026-11-21）；舊專案裡的積木仍可執行
+                    text: msg.set_proxy_url[L],
+                    arguments: {
+                        URL: {type: ArgumentType.STRING, defaultValue: 'https://script.google.com/macros/s/.../exec'}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setSystem',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_system[L],
+                    arguments: {
+                        SYSTEM: {type: ArgumentType.STRING, defaultValue: msg.default_system[L]}
+                    }
+                },
+                {
+                    opcode: 'setModel',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_model[L],
+                    arguments: {
+                        MODEL: {type: ArgumentType.STRING, menu: 'modelMenu', defaultValue: DEFAULT_MODEL}
+                    }
+                },
+                {
+                    opcode: 'setMemory',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_memory[L],
+                    arguments: {
+                        ONOFF: {type: ArgumentType.STRING, menu: 'onoffMenu', defaultValue: 'on'}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setTemperature',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_temperature[L],
+                    arguments: {
+                        TEMP: {type: ArgumentType.NUMBER, defaultValue: 0.7}
+                    }
+                },
+                {
+                    opcode: 'setMaxTokens',
+                    blockType: BlockType.COMMAND,
+                    text: msg.set_max_tokens[L],
+                    arguments: {
+                        TOKENS: {type: ArgumentType.NUMBER, defaultValue: DEFAULT_MAX_TOKENS}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'ask',
+                    blockType: BlockType.COMMAND,
+                    text: msg.ask[L],
+                    arguments: {
+                        QUESTION: {type: ArgumentType.STRING, defaultValue: msg.default_question[L]}
+                    }
+                },
+                {
+                    opcode: 'askReporter',
+                    blockType: BlockType.REPORTER,
+                    text: msg.ask_reporter[L],
+                    disableMonitor: true,
+                    arguments: {
+                        QUESTION: {type: ArgumentType.STRING, defaultValue: msg.default_question[L]}
+                    }
+                },
+                {
+                    opcode: 'askStage',
+                    blockType: BlockType.COMMAND,
+                    text: msg.ask_stage[L],
+                    arguments: {
+                        QUESTION: {type: ArgumentType.STRING, defaultValue: msg.default_stage_question[L]}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'getAnswer',
+                    blockType: BlockType.REPORTER,
+                    text: msg.answer[L]
+                },
+                {
+                    opcode: 'isBusy',
+                    blockType: BlockType.BOOLEAN,
+                    text: msg.is_busy[L]
+                },
+                {
+                    opcode: 'getStatus',
+                    blockType: BlockType.REPORTER,
+                    text: msg.status[L]
+                },
+                {
+                    opcode: 'copyText',
+                    blockType: BlockType.COMMAND,
+                    text: msg.copy_text[L],
+                    arguments: {
+                        TEXT: {type: ArgumentType.STRING, defaultValue: ' '}
+                    }
+                },
+                {
+                    opcode: 'clearHistory',
+                    blockType: BlockType.COMMAND,
+                    text: msg.clear_history[L]
+                }
+            ],
+            menus: {
+                modelMenu: {
+                    acceptReporters: true,
+                    items: MODELS.slice()
+                },
+                onoffMenu: {
+                    acceptReporters: true,
+                    items: [
+                        {text: msg.onoff[L][0], value: 'on'},
+                        {text: msg.onoff[L][1], value: 'off'}
+                    ]
+                }
+            }
+        };
+    }
+
+    /* ---------- 設定 ---------- */
+
+    setApiKey (args) {
+        this.client.setApiKey(args.KEY);
+        // 不要把金鑰印到 console
+    }
+
+    setAccessCode (args) {
+        this.client.setAccessCode(args.CODE);
+    }
+
+    setProxyUrl (args) {
+        const url = String(args.URL || '').trim();
+        // 沒改預設文字就點下去 → 不要蓋掉 claude-config.js 的網址
+        if (url.indexOf('/s/.../') >= 0) return;
+        this.client.setProxyUrl(url || config.PROXY_URL);
+    }
+
+    setModel (args) {
+        this.client.setModel(args.MODEL);
+    }
+
+    setSystem (args) {
+        this.client.setSystem(args.SYSTEM);
+    }
+
+    setMaxTokens (args) {
+        this.client.setMaxTokens(args.TOKENS);
+    }
+
+    setTemperature (args) {
+        this.client.setTemperature(args.TEMP);
+    }
+
+    setMemory (args) {
+        const v = String(args.ONOFF).trim().toLowerCase();
+        const on = v === 'on' || v === 'true' || v === '1' || v === msg.onoff['zh-tw'][0];
+        this.client.setMemory(on);
+    }
+
+    clearHistory () {
+        this.client.clearHistory();
+    }
+
+    /* ---------- 發問 ---------- */
+
+    /** 共用：發問並更新回應/狀態。永遠 resolve（錯誤轉成文字），讓積木不會卡住 */
+    _ask (question, imageDataUrl) {
+        const L = this.locale;
+        this.statusText = msg.status_busy[L];
+        return this.client.ask(question, imageDataUrl).then(answer => {
+            this.answerText = answer;
+            this.statusText = this.client.lastStopReason === 'max_tokens' ?
+                msg.status_truncated[L] : msg.status_done[L];
+            return answer;
+        }, err => {
+            const text = this._errorText(err);
+            this.answerText = text;
+            this.statusText = text;
+            if (typeof console !== 'undefined') console.warn('[claude]', err && err.code, err && err.detail); // eslint-disable-line no-console
+            return text;
+        });
+    }
+
+    _errorText (err) {
+        const L = this.locale;
+        const code = err && err.code;
+        const entry = msg.errors[code] || msg.errors.HTTP;
+        let text = msg.error_prefix[L] + entry[L];
+        // 400 與未知錯誤附上 API 的原始訊息，方便老師除錯
+        if ((code === 'BAD_REQUEST' || code === 'HTTP' || code === 'BAD_MODEL' || code === 'PROXY_SETUP') && err.detail) {
+            text += ` (${err.detail})`;
         }
-      }, SNAPSHOT_TIMEOUT_MS);
-      renderer.requestSnapshot(url => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timer);
-        resolve(url || '');
-      });
-      // 專案停止時也確保會畫一次
-      if (typeof renderer.draw === 'function') renderer.draw();
-    });
-  }
+        return text;
+    }
 
-  /* ---------- 讀取 ---------- */
+    ask (args) {
+        return this._ask(args.QUESTION).then(() => {});
+    }
 
-  getAnswer() {
-    return this.answerText;
-  }
-  getStatus() {
-    return this.statusText;
-  }
-  isBusy() {
-    return this.client.pending > 0;
-  }
-  copyText(args) {
-    const text = String(args.TEXT);
-    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
-    return navigator.clipboard.writeText(text).catch(err => {
-      console.warn('[claude] copy failed', err); // eslint-disable-line no-console
-    });
-  }
+    askReporter (args) {
+        return this._ask(args.QUESTION);
+    }
+
+    askStage (args) {
+        return this._snapshot().then(url => this._ask(args.QUESTION, url || ''))
+            .then(() => {});
+    }
+
+    /** 取得舞台截圖（data URL）；失敗回傳 '' */
+    _snapshot () {
+        const renderer = this.runtime && this.runtime.renderer;
+        if (!renderer || typeof renderer.requestSnapshot !== 'function') return Promise.resolve('');
+        return new Promise(resolve => {
+            let finished = false;
+            const timer = setTimeout(() => {
+                if (!finished) {
+                    finished = true;
+                    resolve('');
+                }
+            }, SNAPSHOT_TIMEOUT_MS);
+            renderer.requestSnapshot(url => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                resolve(url || '');
+            });
+            // 專案停止時也確保會畫一次
+            if (typeof renderer.draw === 'function') renderer.draw();
+        });
+    }
+
+    /* ---------- 讀取 ---------- */
+
+    getAnswer () {
+        return this.answerText;
+    }
+
+    getStatus () {
+        return this.statusText;
+    }
+
+    isBusy () {
+        return this.client.pending > 0;
+    }
+
+    copyText (args) {
+        const text = String(args.TEXT);
+        if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+        return navigator.clipboard.writeText(text).catch(err => {
+            console.warn('[claude] copy failed', err); // eslint-disable-line no-console
+        });
+    }
 }
+
 module.exports = Scratch3Claude;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_claude/translation.js"
-/*!*******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_claude/translation.js ***!
-  \*******************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   answer: () => (/* binding */ answer),
-/* harmony export */   ask: () => (/* binding */ ask),
-/* harmony export */   ask_reporter: () => (/* binding */ ask_reporter),
-/* harmony export */   ask_stage: () => (/* binding */ ask_stage),
-/* harmony export */   clear_history: () => (/* binding */ clear_history),
-/* harmony export */   copy_text: () => (/* binding */ copy_text),
-/* harmony export */   default_question: () => (/* binding */ default_question),
-/* harmony export */   default_stage_question: () => (/* binding */ default_stage_question),
-/* harmony export */   default_system: () => (/* binding */ default_system),
-/* harmony export */   error_prefix: () => (/* binding */ error_prefix),
-/* harmony export */   errors: () => (/* binding */ errors),
-/* harmony export */   is_busy: () => (/* binding */ is_busy),
-/* harmony export */   name: () => (/* binding */ name),
-/* harmony export */   onoff: () => (/* binding */ onoff),
-/* harmony export */   set_access_code: () => (/* binding */ set_access_code),
-/* harmony export */   set_api_key: () => (/* binding */ set_api_key),
-/* harmony export */   set_max_tokens: () => (/* binding */ set_max_tokens),
-/* harmony export */   set_memory: () => (/* binding */ set_memory),
-/* harmony export */   set_model: () => (/* binding */ set_model),
-/* harmony export */   set_proxy_url: () => (/* binding */ set_proxy_url),
-/* harmony export */   set_system: () => (/* binding */ set_system),
-/* harmony export */   set_temperature: () => (/* binding */ set_temperature),
-/* harmony export */   status: () => (/* binding */ status),
-/* harmony export */   status_busy: () => (/* binding */ status_busy),
-/* harmony export */   status_done: () => (/* binding */ status_done),
-/* harmony export */   status_idle: () => (/* binding */ status_idle),
-/* harmony export */   status_truncated: () => (/* binding */ status_truncated)
-/* harmony export */ });
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
-const name = {
-  'en': 'Claude',
-  'zh-tw': 'Claude AI'
+exports.name = {
+    'en': 'Claude',
+    'zh-tw': 'Claude AI'
 };
-const set_api_key = {
-  'en': 'Claude API key [KEY]',
-  'zh-tw': 'Claude金鑰 [KEY]'
+
+exports.set_api_key = {
+    'en': 'Claude API key [KEY]',
+    'zh-tw': 'Claude金鑰 [KEY]'
 };
-const set_access_code = {
-  'en': 'set class access code [CODE]',
-  'zh-tw': '設定使用密碼 [CODE]'
+exports.set_access_code = {
+    'en': 'set class access code [CODE]',
+    'zh-tw': '設定使用密碼 [CODE]'
 };
-const set_proxy_url = {
-  'en': 'set relay (GAS) URL [URL]',
-  'zh-tw': '設定中繼(GAS)網址 [URL]'
+exports.set_proxy_url = {
+    'en': 'set relay (GAS) URL [URL]',
+    'zh-tw': '設定中繼(GAS)網址 [URL]'
 };
-const set_model = {
-  'en': 'configure modle of[MODEL]',
-  'zh-tw': '設定AI模型為[MODEL]'
+exports.set_model = {
+    'en': 'configure modle of[MODEL]',
+    'zh-tw': '設定AI模型為[MODEL]'
 };
-const set_system = {
-  'en': 'configure system of[SYSTEM]',
-  'zh-tw': '設定AI身份為[SYSTEM]'
+exports.set_system = {
+    'en': 'configure system of[SYSTEM]',
+    'zh-tw': '設定AI身份為[SYSTEM]'
 };
-const set_max_tokens = {
-  'en': 'configure max token of[TOKENS]',
-  'zh-tw': '設定最大代幣[TOKENS]'
+exports.set_max_tokens = {
+    'en': 'configure max token of[TOKENS]',
+    'zh-tw': '設定最大代幣[TOKENS]'
 };
-const set_temperature = {
-  'en': 'configure temperature of[TEMP]',
-  'zh-tw': '輸出溫度(0真實與1創意)[TEMP]'
+exports.set_temperature = {
+    'en': 'configure temperature of[TEMP]',
+    'zh-tw': '輸出溫度(0真實與1創意)[TEMP]'
 };
-const set_memory = {
-  'en': 'turn conversation memory [ONOFF]',
-  'zh-tw': '對話記憶 [ONOFF]'
+exports.set_memory = {
+    'en': 'turn conversation memory [ONOFF]',
+    'zh-tw': '對話記憶 [ONOFF]'
 };
-const clear_history = {
-  'en': 'clear conversation history',
-  'zh-tw': '清除對話紀錄'
+exports.clear_history = {
+    'en': 'clear conversation history',
+    'zh-tw': '清除對話紀錄'
 };
-const ask = {
-  'en': 'talk text of [QUESTION]',
-  'zh-tw': '聊天內容[QUESTION]'
+exports.ask = {
+    'en': 'talk text of [QUESTION]',
+    'zh-tw': '聊天內容[QUESTION]'
 };
-const ask_stage = {
-  'en': 'show stage to Claude and ask [QUESTION] and wait',
-  'zh-tw': '讓 Claude 看舞台並問 [QUESTION] 並等待'
+exports.ask_stage = {
+    'en': 'show stage to Claude and ask [QUESTION] and wait',
+    'zh-tw': '讓 Claude 看舞台並問 [QUESTION] 並等待'
 };
-const ask_reporter = {
-  'en': 'answer from Claude to [QUESTION]',
-  'zh-tw': 'Claude 對 [QUESTION] 的回答'
+exports.ask_reporter = {
+    'en': 'answer from Claude to [QUESTION]',
+    'zh-tw': 'Claude 對 [QUESTION] 的回答'
 };
-const answer = {
-  'en': 'Claude answer',
-  'zh-tw': 'Claude 回應訊息'
+exports.answer = {
+    'en': 'Claude answer',
+    'zh-tw': 'Claude 回應訊息'
 };
-const status = {
-  'en': 'Claude status',
-  'zh-tw': 'Claude 狀態'
+exports.status = {
+    'en': 'Claude status',
+    'zh-tw': 'Claude 狀態'
 };
-const is_busy = {
-  'en': 'Claude is thinking?',
-  'zh-tw': 'Claude 思考中?'
+exports.is_busy = {
+    'en': 'Claude is thinking?',
+    'zh-tw': 'Claude 思考中?'
 };
-const copy_text = {
-  'en': 'copy [TEXT] to clipboard',
-  'zh-tw': '複製 [TEXT] 到剪貼簿'
+exports.copy_text = {
+    'en': 'copy [TEXT] to clipboard',
+    'zh-tw': '複製 [TEXT] 到剪貼簿'
 };
-const onoff = {
-  'en': ['on', 'off'],
-  'zh-tw': ['開啟', '關閉']
+
+exports.onoff = {
+    'en': ['on', 'off'],
+    'zh-tw': ['開啟', '關閉']
 };
-const default_question = {
-  'en': 'Hello! Introduce yourself in one sentence.',
-  'zh-tw': '你好！用一句話介紹你自己。'
+
+exports.default_question = {
+    'en': 'Hello! Introduce yourself in one sentence.',
+    'zh-tw': '你好！用一句話介紹你自己。'
 };
-const default_stage_question = {
-  'en': 'What do you see on the stage?',
-  'zh-tw': '舞台上有什麼？'
+exports.default_stage_question = {
+    'en': 'What do you see on the stage?',
+    'zh-tw': '舞台上有什麼？'
 };
-const default_system = {
-  'en': 'You are a friendly assistant. Answer briefly.',
-  'zh-tw': '你是親切的助教，請用繁體中文簡短回答。'
+exports.default_system = {
+    'en': 'You are a friendly assistant. Answer briefly.',
+    'zh-tw': '你是親切的助教，請用繁體中文簡短回答。'
 };
 
 // 狀態
-const status_idle = {
-  'en': 'ready',
-  'zh-tw': '待命'
+exports.status_idle = {
+    'en': 'ready',
+    'zh-tw': '待命'
 };
-const status_busy = {
-  'en': 'thinking…',
-  'zh-tw': '思考中…'
+exports.status_busy = {
+    'en': 'thinking…',
+    'zh-tw': '思考中…'
 };
-const status_done = {
-  'en': 'done',
-  'zh-tw': '完成'
+exports.status_done = {
+    'en': 'done',
+    'zh-tw': '完成'
 };
-const status_truncated = {
-  'en': 'done (reply cut off: increase max length)',
-  'zh-tw': '完成（回應被截斷，可調高最大長度）'
+exports.status_truncated = {
+    'en': 'done (reply cut off: increase max length)',
+    'zh-tw': '完成（回應被截斷，可調高最大長度）'
 };
 
 // 錯誤（key = ClaudeClient 的錯誤 code）
-const errors = {
-  NO_KEY: {
-    'en': 'Please set your Claude API key first (Claude API key block)',
-    'zh-tw': '請先用「Claude金鑰」積木設定你的 Claude API 金鑰'
-  },
-  DAILY_LIMIT: {
-    'en': 'Daily usage limit reached, try again tomorrow',
-    'zh-tw': '今天的使用次數已達上限，明天再試'
-  },
-  ACCESS_DENIED: {
-    'en': 'Wrong access code',
-    'zh-tw': '使用密碼錯誤'
-  },
-  MODEL_NOT_ALLOWED: {
-    'en': 'This model is not allowed by the relay',
-    'zh-tw': '中繼不允許使用這個模型'
-  },
-  PROXY_SETUP: {
-    'en': 'Relay is not set up correctly',
-    'zh-tw': '中繼設定有誤'
-  },
-  PROXY_NETWORK: {
-    'en': 'Cannot reach the relay (check URL and that access is "Anyone")',
-    'zh-tw': '連不到中繼（檢查網址，以及部署的存取權是否為「任何人」）'
-  },
-  EMPTY_QUESTION: {
-    'en': 'The question is empty',
-    'zh-tw': '問題不能是空的'
-  },
-  NO_IMAGE: {
-    'en': 'Could not capture the stage',
-    'zh-tw': '無法擷取舞台畫面'
-  },
-  BAD_KEY: {
-    'en': 'Invalid API key',
-    'zh-tw': 'API 金鑰錯誤或已失效'
-  },
-  FORBIDDEN: {
-    'en': 'This key has no permission for this request',
-    'zh-tw': '此金鑰沒有權限'
-  },
-  BAD_MODEL: {
-    'en': 'Model not found, check the model name',
-    'zh-tw': '找不到這個模型，請檢查模型名稱'
-  },
-  BAD_REQUEST: {
-    'en': 'Request rejected',
-    'zh-tw': '請求內容有誤'
-  },
-  TOO_LARGE: {
-    'en': 'Request too large',
-    'zh-tw': '送出的內容太大'
-  },
-  RATE_LIMIT: {
-    'en': 'Too many requests or out of credit, wait and try again',
-    'zh-tw': '請求太頻繁或額度不足，請稍後再試'
-  },
-  OVERLOADED: {
-    'en': 'Claude is busy right now, try again later',
-    'zh-tw': 'Claude 伺服器忙碌中，請稍後再試'
-  },
-  SERVER: {
-    'en': 'Server error, try again later',
-    'zh-tw': '伺服器錯誤，請稍後再試'
-  },
-  TIMEOUT: {
-    'en': 'Timed out',
-    'zh-tw': '等待逾時'
-  },
-  NETWORK: {
-    'en': 'Network error',
-    'zh-tw': '網路連線錯誤'
-  },
-  REFUSAL: {
-    'en': 'Claude declined to answer this',
-    'zh-tw': 'Claude 無法回答這個問題'
-  },
-  BAD_RESPONSE: {
-    'en': 'Unexpected response',
-    'zh-tw': '回應格式異常'
-  },
-  HTTP: {
-    'en': 'Request failed',
-    'zh-tw': '請求失敗'
-  }
+exports.errors = {
+    NO_KEY: {
+        'en': 'Please set your Claude API key first (Claude API key block)',
+        'zh-tw': '請先用「Claude金鑰」積木設定你的 Claude API 金鑰'
+    },
+    DAILY_LIMIT: {
+        'en': 'Daily usage limit reached, try again tomorrow',
+        'zh-tw': '今天的使用次數已達上限，明天再試'
+    },
+    ACCESS_DENIED: {
+        'en': 'Wrong access code',
+        'zh-tw': '使用密碼錯誤'
+    },
+    MODEL_NOT_ALLOWED: {
+        'en': 'This model is not allowed by the relay',
+        'zh-tw': '中繼不允許使用這個模型'
+    },
+    PROXY_SETUP: {
+        'en': 'Relay is not set up correctly',
+        'zh-tw': '中繼設定有誤'
+    },
+    PROXY_NETWORK: {
+        'en': 'Cannot reach the relay (check URL and that access is "Anyone")',
+        'zh-tw': '連不到中繼（檢查網址，以及部署的存取權是否為「任何人」）'
+    },
+    EMPTY_QUESTION: {
+        'en': 'The question is empty',
+        'zh-tw': '問題不能是空的'
+    },
+    NO_IMAGE: {
+        'en': 'Could not capture the stage',
+        'zh-tw': '無法擷取舞台畫面'
+    },
+    BAD_KEY: {
+        'en': 'Invalid API key',
+        'zh-tw': 'API 金鑰錯誤或已失效'
+    },
+    FORBIDDEN: {
+        'en': 'This key has no permission for this request',
+        'zh-tw': '此金鑰沒有權限'
+    },
+    BAD_MODEL: {
+        'en': 'Model not found, check the model name',
+        'zh-tw': '找不到這個模型，請檢查模型名稱'
+    },
+    BAD_REQUEST: {
+        'en': 'Request rejected',
+        'zh-tw': '請求內容有誤'
+    },
+    TOO_LARGE: {
+        'en': 'Request too large',
+        'zh-tw': '送出的內容太大'
+    },
+    RATE_LIMIT: {
+        'en': 'Too many requests or out of credit, wait and try again',
+        'zh-tw': '請求太頻繁或額度不足，請稍後再試'
+    },
+    OVERLOADED: {
+        'en': 'Claude is busy right now, try again later',
+        'zh-tw': 'Claude 伺服器忙碌中，請稍後再試'
+    },
+    SERVER: {
+        'en': 'Server error, try again later',
+        'zh-tw': '伺服器錯誤，請稍後再試'
+    },
+    TIMEOUT: {
+        'en': 'Timed out',
+        'zh-tw': '等待逾時'
+    },
+    NETWORK: {
+        'en': 'Network error',
+        'zh-tw': '網路連線錯誤'
+    },
+    REFUSAL: {
+        'en': 'Claude declined to answer this',
+        'zh-tw': 'Claude 無法回答這個問題'
+    },
+    BAD_RESPONSE: {
+        'en': 'Unexpected response',
+        'zh-tw': '回應格式異常'
+    },
+    HTTP: {
+        'en': 'Request failed',
+        'zh-tw': '請求失敗'
+    }
 };
-const error_prefix = {
-  'en': 'Error: ',
-  'zh-tw': '錯誤：'
+exports.error_prefix = {
+    'en': 'Error: ',
+    'zh-tw': '錯誤：'
 };
+
 
 /***/ },
 
@@ -78896,12 +78878,9 @@ const halfwidthToFullwidth = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/dt-core.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/dt-core.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
@@ -78919,62 +78898,63 @@ const halfwidthToFullwidth = {
  *
  * 注意：不可使用 async/await（見專案的 regeneratorRuntime 調查）。
  */
-
+'use strict';
 
 const EPS = 1e-12;
 
 /* ---------- 資料 ---------- */
 
 const isNumeric = s => s !== '' && isFinite(Number(s));
-function cleanCell(v) {
-  if (v === null || typeof v === 'undefined') return '';
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v).trim();
+
+function cleanCell (v) {
+    if (v === null || typeof v === 'undefined') return '';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v).trim();
 }
 
 /** 簡單 CSV 解析（支援雙引號），資料不是 JSON 時的備用 */
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') {
-        cell += '"';
-        i++;
-      } else if (c === '"') {
-        quoted = false;
-      } else {
-        cell += c;
-      }
-    } else if (c === '"') {
-      quoted = true;
-    } else if (c === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (c === '\n' || c === '\r') {
-      if (c === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += c;
+function parseCsv (text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+            if (c === '"' && text[i + 1] === '"') {
+                cell += '"';
+                i++;
+            } else if (c === '"') {
+                quoted = false;
+            } else {
+                cell += c;
+            }
+        } else if (c === '"') {
+            quoted = true;
+        } else if (c === ',') {
+            row.push(cell);
+            cell = '';
+        } else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+        } else {
+            cell += c;
+        }
     }
-  }
-  row.push(cell);
-  rows.push(row);
-  if (rows.length < 2) return null;
-  const headers = rows[0];
-  return rows.slice(1).map(r => {
-    const o = {};
-    headers.forEach((h, j) => {
-      o[h] = typeof r[j] === 'undefined' ? '' : r[j];
+    row.push(cell);
+    rows.push(row);
+    if (rows.length < 2) return null;
+    const headers = rows[0];
+    return rows.slice(1).map(r => {
+        const o = {};
+        headers.forEach((h, j) => {
+            o[h] = typeof r[j] === 'undefined' ? '' : r[j];
+        });
+        return o;
     });
-    return o;
-  });
 }
 
 /**
@@ -78983,77 +78963,70 @@ function parseCsv(text) {
  * @returns {{rows: object[], columns: string[]} | {error: string}}
  *   error：'empty' | 'format' | 'noRows'
  */
-function parseData(input) {
-  let list = input;
-  if (typeof input === 'number') input = String(input);
-  if (typeof input === 'string') {
-    const text = input.trim();
-    if (!text) return {
-      error: 'empty'
-    };
-    try {
-      list = JSON.parse(text);
-    } catch (e) {
-      list = text.indexOf(',') >= 0 && /[\r\n]/.test(text) ? parseCsv(text) : null;
+function parseData (input) {
+    let list = input;
+    if (typeof input === 'number') input = String(input);
+    if (typeof input === 'string') {
+        const text = input.trim();
+        if (!text) return {error: 'empty'};
+        try {
+            list = JSON.parse(text);
+        } catch (e) {
+            list = (text.indexOf(',') >= 0 && /[\r\n]/.test(text)) ? parseCsv(text) : null;
+        }
     }
-  }
-  if (list && !Array.isArray(list) && typeof list === 'object') {
-    // 也接受 {data: [...]} 或 {data: "[...]"}
-    if (Array.isArray(list.data)) list = list.data;else if (typeof list.data === 'string') return parseData(list.data);
-  }
-  if (!Array.isArray(list)) return {
-    error: 'format'
-  };
-  const columns = [];
-  const seen = {};
-  const rows = [];
-  const lines = []; // 每筆資料在試算表的第幾列（第 1 列是欄位名稱）
-  list.forEach((item, idx) => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return;
-    const row = {};
-    let hasValue = false;
-    Object.keys(item).forEach(k => {
-      const key = String(k).trim();
-      if (!key) return; // CSV 結尾多出的逗號
-      const v = cleanCell(item[k]);
-      row[key] = v;
-      if (v !== '') hasValue = true;
-      if (!seen[key]) {
-        seen[key] = true;
-        columns.push(key);
-      }
+    if (list && !Array.isArray(list) && typeof list === 'object') {
+        // 也接受 {data: [...]} 或 {data: "[...]"}
+        if (Array.isArray(list.data)) list = list.data;
+        else if (typeof list.data === 'string') return parseData(list.data);
+    }
+    if (!Array.isArray(list)) return {error: 'format'};
+
+    const columns = [];
+    const seen = {};
+    const rows = [];
+    const lines = []; // 每筆資料在試算表的第幾列（第 1 列是欄位名稱）
+    list.forEach((item, idx) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+        const row = {};
+        let hasValue = false;
+        Object.keys(item).forEach(k => {
+            const key = String(k).trim();
+            if (!key) return; // CSV 結尾多出的逗號
+            const v = cleanCell(item[k]);
+            row[key] = v;
+            if (v !== '') hasValue = true;
+            if (!seen[key]) {
+                seen[key] = true;
+                columns.push(key);
+            }
+        });
+        if (hasValue) { // 跳過整列空白（CSV 最後一列）
+            rows.push(row);
+            lines.push(idx + 2);
+        }
     });
-    if (hasValue) {
-      // 跳過整列空白（CSV 最後一列）
-      rows.push(row);
-      lines.push(idx + 2);
-    }
-  });
-  if (!rows.length) return {
-    error: 'noRows'
-  };
-  rows.forEach(r => columns.forEach(c => {
-    if (typeof r[c] === 'undefined') r[c] = '';
-  }));
-  return {
-    rows,
-    columns,
-    lines
-  };
+    if (!rows.length) return {error: 'noRows'};
+    rows.forEach(r => columns.forEach(c => {
+        if (typeof r[c] === 'undefined') r[c] = '';
+    }));
+    return {rows, columns, lines};
 }
 
 /* ---------- 是非資料 ---------- */
 
 // 比對前先轉小寫、去掉空白；不接受數字（1/0）
 const YES_WORDS = ['是', '有', '會', '对', '對', '要', '真', 'yes', 'y', 'true'];
-const NO_WORDS = ['否', '不是', '沒有', '没有', '沒', '没', '無', '无', '不會', '不会', '不對', '不对', '錯', '错', '不要', '假', 'no', 'n', 'false'];
+const NO_WORDS = ['否', '不是', '沒有', '没有', '沒', '没', '無', '无', '不會', '不会', '不對', '不对', '錯', '错',
+    '不要', '假', 'no', 'n', 'false'];
 
 /** 是非答案 → true / false；看不懂（含數字、空白）→ null */
-function yesNoValue(v) {
-  const s = cleanCell(v).toLowerCase().replace(/\s+/g, '');
-  if (YES_WORDS.indexOf(s) >= 0) return true;
-  if (NO_WORDS.indexOf(s) >= 0) return false;
-  return null;
+function yesNoValue (v) {
+    const s = cleanCell(v).toLowerCase()
+        .replace(/\s+/g, '');
+    if (YES_WORDS.indexOf(s) >= 0) return true;
+    if (NO_WORDS.indexOf(s) >= 0) return false;
+    return null;
 }
 
 /**
@@ -79063,237 +79036,216 @@ function yesNoValue(v) {
  * @returns {{rows, columns, lines}|{error: 'blank'|'notYesNo', col, line, value}}
  *   line 是試算表的列號（第 1 列是欄位名稱）
  */
-function checkYesNo(data, words) {
-  const rows = [];
-  for (let i = 0; i < data.rows.length; i++) {
-    const r = data.rows[i];
-    const out = {};
-    for (let j = 0; j < data.columns.length; j++) {
-      const c = data.columns[j];
-      const b = yesNoValue(r[c]);
-      const line = data.lines ? data.lines[i] : i + 2;
-      if (b === null) return {
-        error: r[c] === '' ? 'blank' : 'notYesNo',
-        col: c,
-        line,
-        value: r[c]
-      };
-      out[c] = b ? words.yes : words.no;
+function checkYesNo (data, words) {
+    const rows = [];
+    for (let i = 0; i < data.rows.length; i++) {
+        const r = data.rows[i];
+        const out = {};
+        for (let j = 0; j < data.columns.length; j++) {
+            const c = data.columns[j];
+            const b = yesNoValue(r[c]);
+            const line = data.lines ? data.lines[i] : i + 2;
+            if (b === null) return {error: r[c] === '' ? 'blank' : 'notYesNo', col: c, line, value: r[c]};
+            out[c] = b ? words.yes : words.no;
+        }
+        rows.push(out);
     }
-    rows.push(out);
-  }
-  return {
-    rows,
-    columns: data.columns.slice(),
-    lines: data.lines
-  };
+    return {rows, columns: data.columns.slice(), lines: data.lines};
 }
 
 /** 欄位是否為數字欄：所有非空白值都是數字 */
-function columnIsNumeric(rows, col) {
-  let any = false;
-  for (const r of rows) {
-    const v = r[col];
-    if (v === '') continue;
-    if (!isNumeric(v)) return false;
-    any = true;
-  }
-  return any;
+function columnIsNumeric (rows, col) {
+    let any = false;
+    for (const r of rows) {
+        const v = r[col];
+        if (v === '') continue;
+        if (!isNumeric(v)) return false;
+        any = true;
+    }
+    return any;
 }
 
 /** 把「天氣, 溫度」之類的文字拆成欄位清單（支援 , ， 、 ; 換行） */
-function splitList(text) {
-  return String(text === null || typeof text === 'undefined' ? '' : text).split(/[,，、;；\n]/).map(s => s.trim()).filter(Boolean);
+function splitList (text) {
+    return String(text === null || typeof text === 'undefined' ? '' : text)
+        .split(/[,，、;；\n]/)
+        .map(s => s.trim())
+        .filter(Boolean);
 }
 
 /** 「全部」「all」「*」或空白 → 使用全部欄位 */
-function isAllKeyword(text) {
-  const s = String(text === null || typeof text === 'undefined' ? '' : text).trim().toLowerCase();
-  return s === '' || s === '*' || s === 'all' || s === '全部' || s === '全部欄位' || s === '所有欄位';
+function isAllKeyword (text) {
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).trim().toLowerCase();
+    return s === '' || s === '*' || s === 'all' || s === '全部' || s === '全部欄位' || s === '所有欄位';
 }
 
 /**
  * 把預測資料文字轉成物件。
  * 支援 JSON（{"天氣":"晴"}）或「天氣=晴, 溫度=70」（= : ： 皆可）
  */
-function parseInputText(text) {
-  if (text && typeof text === 'object') return Object.assign({}, text);
-  const s = String(text === null || typeof text === 'undefined' ? '' : text).trim();
-  if (!s) return {};
-  if (s[0] === '{') {
-    try {
-      const o = JSON.parse(s);
-      const out = {};
-      Object.keys(o).forEach(k => {
-        out[String(k).trim()] = cleanCell(o[k]);
-      });
-      return out;
-    } catch (e) {/* 當成一般文字處理 */}
-  }
-  const out = {};
-  splitList(s).forEach(part => {
-    const m = part.match(/^([^=:：]+)[=:：](.*)$/);
-    if (m) out[m[1].trim()] = m[2].trim();
-  });
-  return out;
+function parseInputText (text) {
+    if (text && typeof text === 'object') return Object.assign({}, text);
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).trim();
+    if (!s) return {};
+    if (s[0] === '{') {
+        try {
+            const o = JSON.parse(s);
+            const out = {};
+            Object.keys(o).forEach(k => {
+                out[String(k).trim()] = cleanCell(o[k]);
+            });
+            return out;
+        } catch (e) { /* 當成一般文字處理 */ }
+    }
+    const out = {};
+    splitList(s).forEach(part => {
+        const m = part.match(/^([^=:：]+)[=:：](.*)$/);
+        if (m) out[m[1].trim()] = m[2].trim();
+    });
+    return out;
 }
 
 /* ---------- 亂數（固定種子，同樣的資料每次切法一樣） ---------- */
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = a + 0x6D2B79F5 >>> 0;
-    let t = a;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
+function mulberry32 (seed) {
+    let a = seed >>> 0;
+    return function () {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
 }
-function shuffled(list, seed) {
-  const rand = mulberry32(seed);
-  const a = list.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    const t = a[i];
-    a[i] = a[j];
-    a[j] = t;
-  }
-  return a;
+
+function shuffled (list, seed) {
+    const rand = mulberry32(seed);
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        const t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+    }
+    return a;
 }
 
 /* ---------- 計算 ---------- */
 
-function countBy(rows, target) {
-  const counts = {};
-  rows.forEach(r => {
-    counts[r[target]] = (counts[r[target]] || 0) + 1;
-  });
-  return counts;
+function countBy (rows, target) {
+    const counts = {};
+    rows.forEach(r => {
+        counts[r[target]] = (counts[r[target]] || 0) + 1;
+    });
+    return counts;
 }
-function entropyOfCounts(counts, total) {
-  if (!total) return 0;
-  let h = 0;
-  Object.keys(counts).forEach(k => {
-    const p = counts[k] / total;
-    if (p > 0) h -= p * Math.log2(p);
-  });
-  return h;
+
+function entropyOfCounts (counts, total) {
+    if (!total) return 0;
+    let h = 0;
+    Object.keys(counts).forEach(k => {
+        const p = counts[k] / total;
+        if (p > 0) h -= p * Math.log2(p);
+    });
+    return h;
 }
 
 /** 多數類別；同票時依 classOrder（資料中先出現的）決定，結果固定 */
-function majority(counts, classOrder) {
-  let best = null;
-  let bestN = -1;
-  classOrder.forEach(c => {
-    if ((counts[c] || 0) > bestN) {
-      best = c;
-      bestN = counts[c] || 0;
-    }
-  });
-  return best;
+function majority (counts, classOrder) {
+    let best = null;
+    let bestN = -1;
+    classOrder.forEach(c => {
+        if ((counts[c] || 0) > bestN) {
+            best = c;
+            bestN = counts[c] || 0;
+        }
+    });
+    return best;
 }
 
 /** 好讀的門檻值：兩數中點，最多 4 位小數 */
-function niceThreshold(a, b) {
-  const mid = (a + b) / 2;
-  return Number(mid.toFixed(4));
+function niceThreshold (a, b) {
+    const mid = (a + b) / 2;
+    return Number(mid.toFixed(4));
 }
-function formatNumber(x) {
-  return String(Number(Number(x).toFixed(4)));
+
+function formatNumber (x) {
+    return String(Number(Number(x).toFixed(4)));
 }
 
 /** 文字欄位的分數 */
-function scoreCategorical(rows, feature, target, baseH) {
-  const groups = {};
-  const order = [];
-  rows.forEach(r => {
-    const v = r[feature];
-    if (!groups[v]) {
-      groups[v] = [];
-      order.push(v);
-    }
-    groups[v].push(r);
-  });
-  if (order.length < 2) return null;
-  const n = rows.length;
-  let rem = 0;
-  let split = 0;
-  order.forEach(v => {
-    const g = groups[v];
-    const w = g.length / n;
-    rem += w * entropyOfCounts(countBy(g, target), g.length);
-    split -= w * Math.log2(w);
-  });
-  const gain = baseH - rem;
-  return {
-    feature,
-    kind: 'cat',
-    gain,
-    ratio: split > EPS ? gain / split : 0,
-    values: order,
-    groups
-  };
+function scoreCategorical (rows, feature, target, baseH) {
+    const groups = {};
+    const order = [];
+    rows.forEach(r => {
+        const v = r[feature];
+        if (!groups[v]) {
+            groups[v] = [];
+            order.push(v);
+        }
+        groups[v].push(r);
+    });
+    if (order.length < 2) return null;
+    const n = rows.length;
+    let rem = 0;
+    let split = 0;
+    order.forEach(v => {
+        const g = groups[v];
+        const w = g.length / n;
+        rem += w * entropyOfCounts(countBy(g, target), g.length);
+        split -= w * Math.log2(w);
+    });
+    const gain = baseH - rem;
+    return {feature, kind: 'cat', gain, ratio: split > EPS ? gain / split : 0, values: order, groups};
 }
 
 /** 數字欄位：找最佳門檻。空白或非數字的列先不算，之後歸到筆數多的一邊 */
-function scoreNumeric(rows, feature, target) {
-  const known = [];
-  const unknown = [];
-  rows.forEach(r => {
-    if (isNumeric(r[feature])) known.push({
-      x: Number(r[feature]),
-      y: r[target],
-      r
-    });else unknown.push(r);
-  });
-  if (known.length < 2) return null;
-  known.sort((a, b) => a.x - b.x);
-  const total = countBy(known.map(k => k.r), target);
-  const nk = known.length;
-  const h = entropyOfCounts(total, nk);
-  const left = {};
-  let best = null;
-  for (let i = 0; i < nk - 1; i++) {
-    left[known[i].y] = (left[known[i].y] || 0) + 1;
-    if (known[i].x === known[i + 1].x) continue;
-    const nl = i + 1;
-    const nr = nk - nl;
-    const right = {};
-    Object.keys(total).forEach(c => {
-      right[c] = total[c] - (left[c] || 0);
+function scoreNumeric (rows, feature, target) {
+    const known = [];
+    const unknown = [];
+    rows.forEach(r => {
+        if (isNumeric(r[feature])) known.push({x: Number(r[feature]), y: r[target], r});
+        else unknown.push(r);
     });
-    const rem = nl / nk * entropyOfCounts(left, nl) + nr / nk * entropyOfCounts(right, nr);
-    const g = h - rem;
-    if (!best || g > best.g + EPS) best = {
-      g,
-      i
+    if (known.length < 2) return null;
+    known.sort((a, b) => a.x - b.x);
+    const total = countBy(known.map(k => k.r), target);
+    const nk = known.length;
+    const h = entropyOfCounts(total, nk);
+    const left = {};
+    let best = null;
+    for (let i = 0; i < nk - 1; i++) {
+        left[known[i].y] = (left[known[i].y] || 0) + 1;
+        if (known[i].x === known[i + 1].x) continue;
+        const nl = i + 1;
+        const nr = nk - nl;
+        const right = {};
+        Object.keys(total).forEach(c => {
+            right[c] = total[c] - (left[c] || 0);
+        });
+        const rem = (nl / nk) * entropyOfCounts(left, nl) + (nr / nk) * entropyOfCounts(right, nr);
+        const g = h - rem;
+        if (!best || g > best.g + EPS) best = {g, i};
+    }
+    if (!best) return null;
+    const threshold = niceThreshold(known[best.i].x, known[best.i + 1].x);
+    const leftRows = [];
+    const rightRows = [];
+    known.forEach(k => (k.x <= threshold ? leftRows : rightRows).push(k.r));
+    if (!leftRows.length || !rightRows.length) return null;
+    // C4.5：有缺值時增益依已知比例打折
+    const frac = nk / rows.length;
+    const gain = frac * best.g;
+    const missingGoes = leftRows.length >= rightRows.length ? 0 : 1;
+    unknown.forEach(r => (missingGoes === 0 ? leftRows : rightRows).push(r));
+    const n = rows.length;
+    const wl = leftRows.length / n;
+    const wr = rightRows.length / n;
+    const split = -(wl * Math.log2(wl)) - (wr * Math.log2(wr));
+    return {
+        feature, kind: 'num', gain, ratio: split > EPS ? gain / split : 0,
+        threshold, missingGoes, groups: [leftRows, rightRows]
     };
-  }
-  if (!best) return null;
-  const threshold = niceThreshold(known[best.i].x, known[best.i + 1].x);
-  const leftRows = [];
-  const rightRows = [];
-  known.forEach(k => (k.x <= threshold ? leftRows : rightRows).push(k.r));
-  if (!leftRows.length || !rightRows.length) return null;
-  // C4.5：有缺值時增益依已知比例打折
-  const frac = nk / rows.length;
-  const gain = frac * best.g;
-  const missingGoes = leftRows.length >= rightRows.length ? 0 : 1;
-  unknown.forEach(r => (missingGoes === 0 ? leftRows : rightRows).push(r));
-  const n = rows.length;
-  const wl = leftRows.length / n;
-  const wr = rightRows.length / n;
-  const split = -(wl * Math.log2(wl)) - wr * Math.log2(wr);
-  return {
-    feature,
-    kind: 'num',
-    gain,
-    ratio: split > EPS ? gain / split : 0,
-    threshold,
-    missingGoes,
-    groups: [leftRows, rightRows]
-  };
 }
 
 /* ---------- 訓練 ---------- */
@@ -79311,16 +79263,15 @@ function scoreNumeric(rows, feature, target) {
  * @returns {object} model 或 {error, detail}
  */
 /** 分支順序：valueOrder 裡的值排前面（依 valueOrder 順序），其他照資料出現的先後 */
-function sortValues(values, valueOrder) {
-  if (!valueOrder || !valueOrder.length) return values;
-  const rank = v => {
-    const i = valueOrder.indexOf(v);
-    return i < 0 ? valueOrder.length : i;
-  };
-  return values.map((v, i) => ({
-    v,
-    i
-  })).sort((a, b) => rank(a.v) - rank(b.v) || a.i - b.i).map(x => x.v);
+function sortValues (values, valueOrder) {
+    if (!valueOrder || !valueOrder.length) return values;
+    const rank = v => {
+        const i = valueOrder.indexOf(v);
+        return i < 0 ? valueOrder.length : i;
+    };
+    return values.map((v, i) => ({v, i}))
+        .sort((a, b) => (rank(a.v) - rank(b.v)) || (a.i - b.i))
+        .map(x => x.v);
 }
 
 /**
@@ -79328,237 +79279,193 @@ function sortValues(values, valueOrder) {
  * opts.order：自訂分層順序（欄位陣列）。第 k 層（根是第 1 層）一律用 order[k-1]；
  *   答案已經全部一樣就不再往下分；不略過任何欄位、不合併子節點、不受 maxDepth 限制
  */
-function train(rows, opts) {
-  const target = opts.target;
-  const valueOrder = opts.valueOrder || null;
-  const order = opts.order && opts.order.length ? opts.order.slice() : null;
-  const maxDepth = order ? order.length : Math.max(1, Math.min(20, Math.round(Number(opts.maxDepth) || 5)));
-  const minSamples = Math.max(2, Math.round(Number(opts.minSamples) || 2));
-  let trainPercent = Number(opts.trainPercent);
-  if (!isFinite(trainPercent)) trainPercent = 70;
-  trainPercent = Math.max(1, Math.min(100, trainPercent));
-  const seed = typeof opts.seed === 'number' ? opts.seed : 1;
-  const usable = rows.filter(r => r[target] !== '');
-  const dropped = rows.length - usable.length;
-  if (usable.length < 2) return {
-    error: 'tooFewRows',
-    detail: String(usable.length)
-  };
+function train (rows, opts) {
+    const target = opts.target;
+    const valueOrder = opts.valueOrder || null;
+    const order = opts.order && opts.order.length ? opts.order.slice() : null;
+    const maxDepth = order ? order.length :
+        Math.max(1, Math.min(20, Math.round(Number(opts.maxDepth) || 5)));
+    const minSamples = Math.max(2, Math.round(Number(opts.minSamples) || 2));
+    let trainPercent = Number(opts.trainPercent);
+    if (!isFinite(trainPercent)) trainPercent = 70;
+    trainPercent = Math.max(1, Math.min(100, trainPercent));
+    const seed = typeof opts.seed === 'number' ? opts.seed : 1;
 
-  // 欄位型別、略過「每列都不一樣」的文字欄（例如姓名、編號）
-  const featureInfo = [];
-  const skipped = [];
-  (order || opts.features).forEach(f => {
-    if (f === target) return;
-    const numeric = columnIsNumeric(usable, f);
-    if (!numeric) {
-      const distinct = {};
-      usable.forEach(r => {
-        distinct[r[f]] = true;
-      });
-      const nd = Object.keys(distinct).length;
-      // 自訂順序：照使用者排的用，不略過
-      if (!order && nd === usable.length && usable.length >= 6) {
-        skipped.push({
-          feature: f,
-          reason: 'unique'
-        });
-        return;
-      }
-      if (!order && nd < 2) {
-        skipped.push({
-          feature: f,
-          reason: 'constant'
-        });
-        return;
-      }
-    }
-    featureInfo.push({
-      name: f,
-      type: numeric ? 'number' : 'text'
+    const usable = rows.filter(r => r[target] !== '');
+    const dropped = rows.length - usable.length;
+    if (usable.length < 2) return {error: 'tooFewRows', detail: String(usable.length)};
+
+    // 欄位型別、略過「每列都不一樣」的文字欄（例如姓名、編號）
+    const featureInfo = [];
+    const skipped = [];
+    (order || opts.features).forEach(f => {
+        if (f === target) return;
+        const numeric = columnIsNumeric(usable, f);
+        if (!numeric) {
+            const distinct = {};
+            usable.forEach(r => {
+                distinct[r[f]] = true;
+            });
+            const nd = Object.keys(distinct).length;
+            // 自訂順序：照使用者排的用，不略過
+            if (!order && nd === usable.length && usable.length >= 6) {
+                skipped.push({feature: f, reason: 'unique'});
+                return;
+            }
+            if (!order && nd < 2) {
+                skipped.push({feature: f, reason: 'constant'});
+                return;
+            }
+        }
+        featureInfo.push({name: f, type: numeric ? 'number' : 'text'});
     });
-  });
-  if (!featureInfo.length) return {
-    error: 'noFeatures',
-    skipped
-  };
+    if (!featureInfo.length) return {error: 'noFeatures', skipped};
 
-  // 類別順序：依資料中出現的先後
-  const classOrder = [];
-  usable.forEach(r => {
-    if (classOrder.indexOf(r[target]) < 0) classOrder.push(r[target]);
-  });
+    // 類別順序：依資料中出現的先後
+    const classOrder = [];
+    usable.forEach(r => {
+        if (classOrder.indexOf(r[target]) < 0) classOrder.push(r[target]);
+    });
 
-  // 切訓練 / 測試
-  const mixed = trainPercent >= 100 ? usable.slice() : shuffled(usable, seed);
-  let nTrain = Math.round(mixed.length * trainPercent / 100);
-  nTrain = Math.max(1, Math.min(mixed.length, nTrain));
-  const trainRows = mixed.slice(0, nTrain);
-  const testRows = mixed.slice(nTrain);
-  let nextId = 0;
-  const types = {};
-  featureInfo.forEach(f => {
-    types[f.name] = f.type;
-  });
-  function leaf(counts, n) {
-    const prediction = majority(counts, classOrder);
-    return {
-      id: nextId++,
-      leaf: true,
-      n,
-      counts,
-      prediction,
-      confidence: n ? counts[prediction] / n : 0
-    };
-  }
+    // 切訓練 / 測試
+    const mixed = trainPercent >= 100 ? usable.slice() : shuffled(usable, seed);
+    let nTrain = Math.round(mixed.length * trainPercent / 100);
+    nTrain = Math.max(1, Math.min(mixed.length, nTrain));
+    const trainRows = mixed.slice(0, nTrain);
+    const testRows = mixed.slice(nTrain);
 
-  /** 自訂順序：這一層固定用 feature；欄位在這群資料只有一種值時也照樣分（只有一個分支） */
-  function forcedSplit(subset, feature) {
-    if (types[feature] === 'number') {
-      const s = scoreNumeric(subset, feature, target);
-      if (s) return s;
+    let nextId = 0;
+    const types = {};
+    featureInfo.forEach(f => {
+        types[f.name] = f.type;
+    });
+
+    function leaf (counts, n) {
+        const prediction = majority(counts, classOrder);
+        return {
+            id: nextId++, leaf: true, n, counts, prediction,
+            confidence: n ? counts[prediction] / n : 0
+        };
     }
-    const s = scoreCategorical(subset, feature, target, 0);
-    if (s) return s;
-    return {
-      feature,
-      kind: 'cat',
-      values: [subset[0][feature]],
-      groups: {
-        [subset[0][feature]]: subset
-      }
+
+    /** 自訂順序：這一層固定用 feature；欄位在這群資料只有一種值時也照樣分（只有一個分支） */
+    function forcedSplit (subset, feature) {
+        if (types[feature] === 'number') {
+            const s = scoreNumeric(subset, feature, target);
+            if (s) return s;
+        }
+        const s = scoreCategorical(subset, feature, target, 0);
+        if (s) return s;
+        return {feature, kind: 'cat', values: [subset[0][feature]], groups: {[subset[0][feature]]: subset}};
+    }
+
+    function build (subset, available, depth) {
+        const n = subset.length;
+        const counts = countBy(subset, target);
+        const nClasses = Object.keys(counts).length;
+        if (nClasses <= 1 || depth >= maxDepth || (!order && n < minSamples) || !available.length) {
+            return leaf(counts, n);
+        }
+        let best = null;
+        if (order) {
+            best = forcedSplit(subset, order[depth]);
+        } else {
+            const baseH = entropyOfCounts(counts, n);
+            const candidates = [];
+            available.forEach(f => {
+                const s = types[f] === 'number' ?
+                    scoreNumeric(subset, f, target) :
+                    scoreCategorical(subset, f, target, baseH);
+                if (s && s.gain > EPS) candidates.push(s);
+            });
+            if (!candidates.length) return leaf(counts, n);
+            const avg = candidates.reduce((a, s) => a + s.gain, 0) / candidates.length;
+            candidates.forEach(s => {
+                if (s.gain + EPS < avg) return;
+                if (!best || s.ratio > best.ratio + EPS) best = s;
+            });
+        }
+
+        const node = {
+            id: nextId++, leaf: false, n, counts,
+            prediction: majority(counts, classOrder),
+            feature: best.feature, kind: best.kind, children: []
+        };
+        node.confidence = counts[node.prediction] / n;
+        if (best.kind === 'num') {
+            node.threshold = best.threshold;
+            node.missingGoes = best.missingGoes;
+            const t = formatNumber(best.threshold);
+            node.children.push({op: '<=', value: best.threshold, label: `≤ ${t}`,
+                node: build(best.groups[0], available, depth + 1)});
+            node.children.push({op: '>', value: best.threshold, label: `> ${t}`,
+                node: build(best.groups[1], available, depth + 1)});
+        } else {
+            const rest = available.filter(f => f !== best.feature);
+            sortValues(best.values, valueOrder).forEach(v => {
+                node.children.push({op: '=', value: v, label: v === '' ? '(空白)' : v,
+                    node: build(best.groups[v], rest, depth + 1)});
+            });
+        }
+        // 所有子節點都是預測同一類的葉子 → 合併成一片葉子，圖比較簡潔（自訂順序時保留，才看得到每一層）
+        if (!order && node.children.every(c => c.node.leaf && c.node.prediction === node.prediction)) {
+            return {id: node.id, leaf: true, n, counts, prediction: node.prediction, confidence: node.confidence};
+        }
+        return node;
+    }
+
+    const tree = build(trainRows, featureInfo.map(f => f.name), 0);
+    renumber(tree);
+
+    const model = {
+        target, classes: classOrder, features: featureInfo, skipped,
+        maxDepth, trainPercent, order,
+        nRows: usable.length, droppedRows: dropped,
+        nTrain: trainRows.length, nTest: testRows.length,
+        tree
     };
-  }
-  function build(subset, available, depth) {
-    const n = subset.length;
-    const counts = countBy(subset, target);
-    const nClasses = Object.keys(counts).length;
-    if (nClasses <= 1 || depth >= maxDepth || !order && n < minSamples || !available.length) {
-      return leaf(counts, n);
-    }
-    let best = null;
-    if (order) {
-      best = forcedSplit(subset, order[depth]);
-    } else {
-      const baseH = entropyOfCounts(counts, n);
-      const candidates = [];
-      available.forEach(f => {
-        const s = types[f] === 'number' ? scoreNumeric(subset, f, target) : scoreCategorical(subset, f, target, baseH);
-        if (s && s.gain > EPS) candidates.push(s);
-      });
-      if (!candidates.length) return leaf(counts, n);
-      const avg = candidates.reduce((a, s) => a + s.gain, 0) / candidates.length;
-      candidates.forEach(s => {
-        if (s.gain + EPS < avg) return;
-        if (!best || s.ratio > best.ratio + EPS) best = s;
-      });
-    }
-    const node = {
-      id: nextId++,
-      leaf: false,
-      n,
-      counts,
-      prediction: majority(counts, classOrder),
-      feature: best.feature,
-      kind: best.kind,
-      children: []
-    };
-    node.confidence = counts[node.prediction] / n;
-    if (best.kind === 'num') {
-      node.threshold = best.threshold;
-      node.missingGoes = best.missingGoes;
-      const t = formatNumber(best.threshold);
-      node.children.push({
-        op: '<=',
-        value: best.threshold,
-        label: "\u2264 ".concat(t),
-        node: build(best.groups[0], available, depth + 1)
-      });
-      node.children.push({
-        op: '>',
-        value: best.threshold,
-        label: "> ".concat(t),
-        node: build(best.groups[1], available, depth + 1)
-      });
-    } else {
-      const rest = available.filter(f => f !== best.feature);
-      sortValues(best.values, valueOrder).forEach(v => {
-        node.children.push({
-          op: '=',
-          value: v,
-          label: v === '' ? '(空白)' : v,
-          node: build(best.groups[v], rest, depth + 1)
-        });
-      });
-    }
-    // 所有子節點都是預測同一類的葉子 → 合併成一片葉子，圖比較簡潔（自訂順序時保留，才看得到每一層）
-    if (!order && node.children.every(c => c.node.leaf && c.node.prediction === node.prediction)) {
-      return {
-        id: node.id,
-        leaf: true,
-        n,
-        counts,
-        prediction: node.prediction,
-        confidence: node.confidence
-      };
-    }
-    return node;
-  }
-  const tree = build(trainRows, featureInfo.map(f => f.name), 0);
-  renumber(tree);
-  const model = {
-    target,
-    classes: classOrder,
-    features: featureInfo,
-    skipped,
-    maxDepth,
-    trainPercent,
-    order,
-    nRows: usable.length,
-    droppedRows: dropped,
-    nTrain: trainRows.length,
-    nTest: testRows.length,
-    tree
-  };
-  const evalRows = testRows.length ? testRows : trainRows;
-  let correct = 0;
-  evalRows.forEach(r => {
-    if (predict(model, r).prediction === r[target]) correct++;
-  });
-  model.accuracy = evalRows.length ? correct / evalRows.length : 0;
-  model.accuracyOn = testRows.length ? 'test' : 'train';
-  model.correct = correct;
-  model.nEval = evalRows.length;
-  model.depth = treeDepth(tree);
-  model.leaves = countLeaves(tree);
-  model.usedFeatures = usedFeatures(tree);
-  return model;
+    const evalRows = testRows.length ? testRows : trainRows;
+    let correct = 0;
+    evalRows.forEach(r => {
+        if (predict(model, r).prediction === r[target]) correct++;
+    });
+    model.accuracy = evalRows.length ? correct / evalRows.length : 0;
+    model.accuracyOn = testRows.length ? 'test' : 'train';
+    model.correct = correct;
+    model.nEval = evalRows.length;
+    model.depth = treeDepth(tree);
+    model.leaves = countLeaves(tree);
+    model.usedFeatures = usedFeatures(tree);
+    return model;
 }
 
 /** 依前序重新編號（合併節點後 id 會跳號） */
-function renumber(tree) {
-  let id = 0;
-  (function walk(node) {
-    node.id = id++;
-    if (!node.leaf) node.children.forEach(c => walk(c.node));
-  })(tree);
+function renumber (tree) {
+    let id = 0;
+    (function walk (node) {
+        node.id = id++;
+        if (!node.leaf) node.children.forEach(c => walk(c.node));
+    }(tree));
 }
-function treeDepth(node) {
-  if (node.leaf) return 0;
-  return 1 + Math.max.apply(null, node.children.map(c => treeDepth(c.node)));
+
+function treeDepth (node) {
+    if (node.leaf) return 0;
+    return 1 + Math.max.apply(null, node.children.map(c => treeDepth(c.node)));
 }
-function countLeaves(node) {
-  if (node.leaf) return 1;
-  return node.children.reduce((a, c) => a + countLeaves(c.node), 0);
+
+function countLeaves (node) {
+    if (node.leaf) return 1;
+    return node.children.reduce((a, c) => a + countLeaves(c.node), 0);
 }
-function usedFeatures(tree) {
-  const list = [];
-  (function walk(node) {
-    if (node.leaf) return;
-    if (list.indexOf(node.feature) < 0) list.push(node.feature);
-    node.children.forEach(c => walk(c.node));
-  })(tree);
-  return list;
+
+function usedFeatures (tree) {
+    const list = [];
+    (function walk (node) {
+        if (node.leaf) return;
+        if (list.indexOf(node.feature) < 0) list.push(node.feature);
+        node.children.forEach(c => walk(c.node));
+    }(tree));
+    return list;
 }
 
 /* ---------- 預測 ---------- */
@@ -79568,83 +79475,68 @@ function usedFeatures(tree) {
  * @returns {{prediction, confidence, nodeIds: number[], path: object[], unknown: object|null, missing: string[]}}
  *   path：[{feature, label}]；unknown：遇到沒看過的文字值時 {feature, value}，停在該節點用多數類別
  */
-function predict(model, input) {
-  const values = {};
-  Object.keys(input || {}).forEach(k => {
-    values[String(k).trim()] = cleanCell(input[k]);
-  });
-  let node = model.tree;
-  const nodeIds = [node.id];
-  const path = [];
-  const missing = [];
-  let unknown = null;
-  while (!node.leaf) {
-    const has = Object.prototype.hasOwnProperty.call(values, node.feature);
-    const v = has ? values[node.feature] : '';
-    let next = null;
-    if (node.kind === 'num') {
-      if (isNumeric(v)) {
-        next = Number(v) <= node.threshold ? node.children[0] : node.children[1];
-      } else {
-        if (missing.indexOf(node.feature) < 0) missing.push(node.feature);
-        next = node.children[node.missingGoes];
-      }
-    } else {
-      next = node.children.filter(c => c.value === v)[0] || null;
-      if (!next) {
-        if (!has || v === '') {
-          if (missing.indexOf(node.feature) < 0) missing.push(node.feature);
-        } else {
-          unknown = {
-            feature: node.feature,
-            value: v
-          };
-        }
-        break;
-      }
-    }
-    path.push({
-      feature: node.feature,
-      label: next.label,
-      op: next.op
+function predict (model, input) {
+    const values = {};
+    Object.keys(input || {}).forEach(k => {
+        values[String(k).trim()] = cleanCell(input[k]);
     });
-    node = next.node;
-    nodeIds.push(node.id);
-  }
-  return {
-    prediction: node.prediction,
-    confidence: node.confidence,
-    nodeIds,
-    path,
-    unknown,
-    missing
-  };
+    let node = model.tree;
+    const nodeIds = [node.id];
+    const path = [];
+    const missing = [];
+    let unknown = null;
+    while (!node.leaf) {
+        const has = Object.prototype.hasOwnProperty.call(values, node.feature);
+        const v = has ? values[node.feature] : '';
+        let next = null;
+        if (node.kind === 'num') {
+            if (isNumeric(v)) {
+                next = Number(v) <= node.threshold ? node.children[0] : node.children[1];
+            } else {
+                if (missing.indexOf(node.feature) < 0) missing.push(node.feature);
+                next = node.children[node.missingGoes];
+            }
+        } else {
+            next = node.children.filter(c => c.value === v)[0] || null;
+            if (!next) {
+                if (!has || v === '') {
+                    if (missing.indexOf(node.feature) < 0) missing.push(node.feature);
+                } else {
+                    unknown = {feature: node.feature, value: v};
+                }
+                break;
+            }
+        }
+        path.push({feature: node.feature, label: next.label, op: next.op});
+        node = next.node;
+        nodeIds.push(node.id);
+    }
+    return {
+        prediction: node.prediction,
+        confidence: node.confidence,
+        nodeIds, path, unknown, missing
+    };
 }
 
 /* ---------- 條件機率 ---------- */
 
 /** 一筆資料是否符合一個條件 {col, op, value}；op：= > < >= <=（數字欄位才用大小比較） */
-function matchCond(row, c) {
-  const v = row[c.col];
-  if (c.op === '=' || !c.op) {
-    if (isNumeric(v) && isNumeric(c.value)) return Number(v) === Number(c.value);
-    return v === c.value;
-  }
-  if (!isNumeric(v) || !isNumeric(c.value)) return false;
-  const a = Number(v);
-  const b = Number(c.value);
-  switch (c.op) {
-    case '>':
-      return a > b;
-    case '<':
-      return a < b;
-    case '>=':
-      return a >= b;
-    case '<=':
-      return a <= b;
-    default:
-      return false;
-  }
+function matchCond (row, c) {
+    const v = row[c.col];
+    if (c.op === '=' || !c.op) {
+        if (isNumeric(v) && isNumeric(c.value)) return Number(v) === Number(c.value);
+        return v === c.value;
+    }
+    if (!isNumeric(v) || !isNumeric(c.value)) return false;
+    const a = Number(v);
+    const b = Number(c.value);
+    switch (c.op) {
+    case '>': return a > b;
+    case '<': return a < b;
+    case '>=': return a >= b;
+    case '<=': return a <= b;
+    default: return false;
+    }
 }
 
 /**
@@ -79655,29 +79547,22 @@ function matchCond(row, c) {
  * @param {string} value
  * @returns {{n: number, hit: number, p: number|null}} n = 符合條件的筆數，hit = 其中答案是 value 的筆數
  */
-function probability(rows, conds, target, value) {
-  const list = Array.isArray(conds) ? conds : Object.keys(conds || {}).map(k => ({
-    col: k,
-    op: '=',
-    value: conds[k]
-  }));
-  const match = rows.filter(r => list.every(c => matchCond(r, c)));
-  const hit = match.filter(r => r[target] === value).length;
-  return {
-    n: match.length,
-    hit,
-    p: match.length ? hit / match.length : null
-  };
+function probability (rows, conds, target, value) {
+    const list = Array.isArray(conds) ? conds :
+        Object.keys(conds || {}).map(k => ({col: k, op: '=', value: conds[k]}));
+    const match = rows.filter(r => list.every(c => matchCond(r, c)));
+    const hit = match.filter(r => r[target] === value).length;
+    return {n: match.length, hit, p: match.length ? hit / match.length : null};
 }
 
 /** 欄位裡出現過的值（依出現順序、不含空白） */
-function distinctValues(rows, col) {
-  const list = [];
-  rows.forEach(r => {
-    const v = r[col];
-    if (v !== '' && typeof v !== 'undefined' && list.indexOf(v) < 0) list.push(v);
-  });
-  return list;
+function distinctValues (rows, col) {
+    const list = [];
+    rows.forEach(r => {
+        const v = r[col];
+        if (v !== '' && typeof v !== 'undefined' && list.indexOf(v) < 0) list.push(v);
+    });
+    return list;
 }
 
 /* ---------- 規則文字 ---------- */
@@ -79687,50 +79572,50 @@ function distinctValues(rows, col) {
  * @param {object} model
  * @param {object} w 文字：{if, and, then, always, rows}（rows 例如 '筆'）
  */
-function rulesText(model, w) {
-  const lines = [];
-  (function walk(node, conds) {
-    if (node.leaf) {
-      const right = node.counts[node.prediction] || 0;
-      const head = conds.length ? "".concat(w.if, " ").concat(conds.join(" ".concat(w.and, " "))) : w.always;
-      lines.push("".concat(head, " ").concat(w.then, " ").concat(model.target, " = ").concat(node.prediction, "\uFF08").concat(right, "/").concat(node.n, " ").concat(w.rows, "\uFF09"));
-      return;
-    }
-    node.children.forEach(c => {
-      const cond = c.op === '=' ? "".concat(node.feature, " = ").concat(c.label) : "".concat(node.feature, " ").concat(c.label);
-      walk(c.node, conds.concat(cond));
-    });
-  })(model.tree, []);
-  return lines.join('\n');
+function rulesText (model, w) {
+    const lines = [];
+    (function walk (node, conds) {
+        if (node.leaf) {
+            const right = node.counts[node.prediction] || 0;
+            const head = conds.length ? `${w.if} ${conds.join(` ${w.and} `)}` : w.always;
+            lines.push(`${head} ${w.then} ${model.target} = ${node.prediction}（${right}/${node.n} ${w.rows}）`);
+            return;
+        }
+        node.children.forEach(c => {
+            const cond = c.op === '=' ? `${node.feature} = ${c.label}` : `${node.feature} ${c.label}`;
+            walk(c.node, conds.concat(cond));
+        });
+    }(model.tree, []));
+    return lines.join('\n');
 }
+
 module.exports = {
-  parseData,
-  parseCsv,
-  yesNoValue,
-  checkYesNo,
-  columnIsNumeric,
-  splitList,
-  isAllKeyword,
-  parseInputText,
-  train,
-  predict,
-  probability,
-  matchCond,
-  distinctValues,
-  isNumeric,
-  rulesText,
-  formatNumber,
-  entropyOfCounts,
-  _shuffled: shuffled
+    parseData,
+    parseCsv,
+    yesNoValue,
+    checkYesNo,
+    columnIsNumeric,
+    splitList,
+    isAllKeyword,
+    parseInputText,
+    train,
+    predict,
+    probability,
+    matchCond,
+    distinctValues,
+    isNumeric,
+    rulesText,
+    formatNumber,
+    entropyOfCounts,
+    _shuffled: shuffled
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/index.js"
-/*!*******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/index.js ***!
-  \*******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -79763,1012 +79648,831 @@ const samples = __webpack_require__(/*! ./samples */ "./node_modules/scratch-vm/
 const valueField = __webpack_require__(/*! ./value-field */ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/value-field.js");
 
 // 原創圖示：紫色樹狀節點
-const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + '<circle cx="20" cy="20" r="19" fill="#6230B8"/>' + '<path d="M20 12 L11 22 M20 12 L29 22 M29 22 L24 31 M29 22 L34 31" stroke="#E9DDFF" ' + 'stroke-width="2.2" fill="none" stroke-linecap="round"/>' + '<rect x="14" y="7" width="12" height="8" rx="3" fill="#FFFFFF"/>' + '<rect x="6" y="19" width="10" height="7" rx="3" fill="#59C059"/>' + '<rect x="24" y="19" width="10" height="7" rx="3" fill="#FFFFFF"/>' + '<rect x="19" y="28" width="9" height="7" rx="3" fill="#4C97FF"/>' + '<rect x="30" y="28" width="8" height="7" rx="3" fill="#59C059"/>' + '<circle cx="31" cy="9" r="2" fill="#FFD84D"/>' + '</svg>';
-const menuIconURI = "data:image/svg+xml;charset=utf-8,".concat(encodeURIComponent(iconSvg));
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="19" fill="#6230B8"/>' +
+    '<path d="M20 12 L11 22 M20 12 L29 22 M29 22 L24 31 M29 22 L34 31" stroke="#E9DDFF" ' +
+    'stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+    '<rect x="14" y="7" width="12" height="8" rx="3" fill="#FFFFFF"/>' +
+    '<rect x="6" y="19" width="10" height="7" rx="3" fill="#59C059"/>' +
+    '<rect x="24" y="19" width="10" height="7" rx="3" fill="#FFFFFF"/>' +
+    '<rect x="19" y="28" width="9" height="7" rx="3" fill="#4C97FF"/>' +
+    '<rect x="30" y="28" width="8" height="7" rx="3" fill="#59C059"/>' +
+    '<circle cx="31" cy="9" r="2" fill="#FFD84D"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
 const blockIconURI = menuIconURI;
 
 // 訓練功能暫時關閉（讀入資料就自動建樹、可看圖）；改成 true 就恢復訓練、預測的積木
 const TRAINING_ENABLED = false;
+
 const WINDOW_NAME = 'osepDecisionTree';
 const OVERLAY_ID = 'osep-decision-tree-overlay';
+
 let theLocale = 'en';
+
 const round1 = x => Math.round(x * 1000) / 10;
+
 class Scratch3DecisionTree {
-  /**
-   * @param {Runtime} runtime
-   * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, trainingEnabled: 覆寫 TRAINING_ENABLED}
-   */
-  constructor(runtime) {
-    let deps = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-    this.runtime = runtime;
-    this._deps = deps;
-    this._trainingEnabled = typeof deps.trainingEnabled === 'boolean' ? deps.trainingEnabled : TRAINING_ENABLED;
-    this._data = null; // {rows, columns}
-    this._target = '';
-    this._targetFromSample = false; // _target 是「使用範例資料」設的
-    this._features = null; // null = 全部
-    this._trainPercent = 70;
-    this._maxDepth = 5;
-    this._order = null; // 自訂分層順序；null = 演算法自動挑
-    this._model = null;
-    this._input = {};
-    this._last = null; // 最後一次預測
-    this._shownKey = null; // 視窗目前顯示的內容（避免重複刷新）
-    this._win = null;
-    this._status = {
-      key: 'st_noData'
-    };
-    theLocale = this._setLocale();
-    this._useValueField = false;
-    this._waitValueField();
-  }
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, trainingEnabled: 覆寫 TRAINING_ENABLED}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._deps = deps;
+        this._trainingEnabled = typeof deps.trainingEnabled === 'boolean' ? deps.trainingEnabled : TRAINING_ENABLED;
 
-  /**
-   * 「值」格子要等編輯器畫面出來才能註冊；還沒好時先用一般文字格，好了再更新積木區
-   */
-  _waitValueField() {
-    const win = this._window();
-    if (!win || typeof win.setTimeout !== 'function' || this._deps.noValueField) return;
-    let tries = 0;
-    const check = () => {
-      if (this._useValueField) return;
-      if (valueField.setup(this, win)) {
+        this._data = null; // {rows, columns}
+        this._target = '';
+        this._targetFromSample = false; // _target 是「使用範例資料」設的
+        this._features = null; // null = 全部
+        this._trainPercent = 70;
+        this._maxDepth = 5;
+        this._order = null; // 自訂分層順序；null = 演算法自動挑
+        this._model = null;
+
+        this._input = {};
+        this._last = null; // 最後一次預測
+        this._shownKey = null; // 視窗目前顯示的內容（避免重複刷新）
+        this._win = null;
+
+        this._status = {key: 'st_noData'};
+        theLocale = this._setLocale();
+        this._useValueField = false;
+        this._waitValueField();
+    }
+
+    /**
+     * 「值」格子要等編輯器畫面出來才能註冊；還沒好時先用一般文字格，好了再更新積木區
+     */
+    _waitValueField () {
+        const win = this._window();
+        if (!win || typeof win.setTimeout !== 'function' || this._deps.noValueField) return;
+        let tries = 0;
+        const check = () => {
+            if (this._useValueField) return;
+            if (valueField.setup(this, win)) {
+                this._refreshToolbox();
+                return;
+            }
+            if (++tries < 60) win.setTimeout(check, 500);
+        };
+        win.setTimeout(check, 500);
+    }
+
+    _refreshToolbox () {
+        if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+            this.runtime.requestToolboxExtensionsUpdate();
+        }
+    }
+
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+    }
+
+    _t (key) {
+        const m = msg[key];
+        return m ? (m[theLocale] || m.en) : key;
+    }
+
+    _fmt (key, params) {
+        let s = this._t(key);
+        Object.keys(params || {}).forEach(k => {
+            s = s.split(`{${k}}`).join(params[k]);
+        });
+        return s;
+    }
+
+    _setStatus (key, params) {
+        this._status = {key, params: params || {}};
+    }
+
+    _window () {
+        return this._deps.win || (typeof window === 'undefined' ? null : window);
+    }
+
+    _document () {
+        return this._deps.doc || (typeof document === 'undefined' ? null : document);
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+        const s = k => this._t(k);
+        if (!this._deps.noValueField) this._useValueField = valueField.setup(this, this._window());
+        const info = {
+            id: 'decisionTree',
+            name: s('title'),
+            color1: '#7B3FD9',
+            color2: '#6230B8',
+            color3: '#4E2696',
+            menuIconURI,
+            blockIconURI,
+            blocks: this._blocks(s),
+            menus: {
+                columns: {acceptReporters: true, items: 'columnMenu'},
+                answers: {acceptReporters: true, items: 'answerMenu'},
+                layers: {acceptReporters: true, items: 'layerMenu'},
+                // 舊版「[欄位] 為 [是/否]」的選單；保留，舊專案的積木才載入得了
+                yesNo: {
+                    acceptReporters: true,
+                    items: [s('yes'), s('no')]
+                },
+                prop: {
+                    acceptReporters: false,
+                    items: ['depth', 'leaves', 'nTrain', 'nTest', 'features', 'target']
+                        .map(v => ({text: s(`prop_${v}`), value: v}))
+                }
+            }
+        };
+        if (this._useValueField) {
+            info.customFieldTypes = {
+                [valueField.KEY]: {output: 'String', outputShape: 2, implementation: {}}
+            };
+        }
+        return info;
+    }
+
+    /** 「值」格子的參數：編輯器裡用可打字＋下拉的格子，否則一般文字格 */
+    _valueArg (defaultValue) {
+        return {type: this._useValueField ? valueField.KEY : ArgumentType.STRING, defaultValue};
+    }
+
+    _blocks (s) {
+        const data = [
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                arguments: {DATA: {type: ArgumentType.STRING, defaultValue: s('defData')}}
+            },
+            {
+                opcode: 'setTarget', blockType: BlockType.COMMAND, text: s('setTarget'),
+                arguments: {COL: {type: ArgumentType.STRING, defaultValue: s('defTarget')}}
+            },
+            {
+                opcode: 'setFeatures', blockType: BlockType.COMMAND, text: s('setFeatures'),
+                arguments: {COLS: {type: ArgumentType.STRING, defaultValue: s('defFeatures')}}
+            },
+            {opcode: 'getColumns', blockType: BlockType.REPORTER, text: s('columns')},
+            {opcode: 'getRowCount', blockType: BlockType.REPORTER, text: s('rowCount')}
+        ];
+        const status = {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')};
+        const train = [
+            {
+                opcode: 'setTrainPercent', blockType: BlockType.COMMAND, text: s('setTrainPercent'),
+                arguments: {P: {type: ArgumentType.NUMBER, defaultValue: 70}}
+            },
+            {
+                opcode: 'setMaxDepth', blockType: BlockType.COMMAND, text: s('setMaxDepth'),
+                arguments: {D: {type: ArgumentType.NUMBER, defaultValue: 5}}
+            },
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
+            status,
+            {opcode: 'getAccuracy', blockType: BlockType.REPORTER, text: s('accuracy')},
+            {
+                opcode: 'getTreeInfo', blockType: BlockType.REPORTER, text: s('info'),
+                arguments: {PROP: {type: ArgumentType.STRING, menu: 'prop', defaultValue: 'depth'}}
+            },
+            {opcode: 'getRules', blockType: BlockType.REPORTER, text: s('rules')}
+        ];
+        const firstCol = this._featureColumns()[0] || '';
+        const firstVal = this.valueOptions(firstCol)[0] || '';
+        const order = [
+            {
+                opcode: 'setLayer', blockType: BlockType.COMMAND, text: s('setLayer'),
+                arguments: {
+                    LAYER: {type: ArgumentType.STRING, menu: 'layers', defaultValue: '1'},
+                    COL: {type: ArgumentType.STRING, menu: 'columns', defaultValue: firstCol}
+                }
+            },
+            {
+                opcode: 'setLayerOrder', blockType: BlockType.COMMAND, text: s('setLayerOrder'),
+                arguments: {COLS: {type: ArgumentType.STRING, defaultValue: s('defOrder')}}
+            },
+            {opcode: 'useAutoOrder', blockType: BlockType.COMMAND, text: s('useAutoOrder')}
+        ];
+        const prob = [
+            {
+                opcode: 'condition', blockType: BlockType.REPORTER, text: s('condition'),
+                arguments: {
+                    COL: {type: ArgumentType.STRING, menu: 'columns', defaultValue: firstCol},
+                    YN: this._valueArg(firstVal)
+                }
+            },
+            {
+                opcode: 'condAnd', blockType: BlockType.REPORTER, text: s('condAnd'),
+                // 預設值空字串時 Scratch 會顯示「undefined」，所以用一個空格（condAnd 會去掉空白）
+                arguments: {A: {type: ArgumentType.STRING, defaultValue: ' '}, B: {type: ArgumentType.STRING, defaultValue: ' '}}
+            },
+            {
+                opcode: 'probability', blockType: BlockType.REPORTER, text: s('probability'),
+                arguments: {
+                    COND: {type: ArgumentType.STRING, defaultValue: s('defCond')},
+                    ANS: {type: ArgumentType.STRING, menu: 'answers', defaultValue: this._defaultAnswer()}
+                }
+            }
+        ];
+        const show = [
+            {opcode: 'showTree', blockType: BlockType.COMMAND, text: s('showTree')},
+            {opcode: 'closeTree', blockType: BlockType.COMMAND, text: s('closeTree')}
+        ];
+        const predict = [
+            {
+                opcode: 'setInput', blockType: BlockType.COMMAND, text: s('setInput'),
+                arguments: {
+                    COL: {type: ArgumentType.STRING, menu: 'columns', defaultValue: firstCol},
+                    VAL: this._valueArg(firstVal)
+                }
+            },
+            {opcode: 'clearInput', blockType: BlockType.COMMAND, text: s('clearInput')},
+            {opcode: 'predict', blockType: BlockType.REPORTER, text: s('predict')},
+            {
+                opcode: 'predictText', blockType: BlockType.REPORTER, text: s('predictText'),
+                arguments: {TEXT: {type: ArgumentType.STRING, defaultValue: s('defText')}}
+            },
+            {opcode: 'getConfidence', blockType: BlockType.REPORTER, text: s('confidence')},
+            {opcode: 'getPath', blockType: BlockType.REPORTER, text: s('path')}
+        ];
+        // 問問題：條件積木、用條件預測、信心、路徑、機率；一欄一欄設定的預測放最後
+        const byOp = (list, op) => list.filter(b => b.opcode === op)[0];
+        // 訓練關閉時「用 [] 預測」「預測信心」隱藏，「預測路徑」改放在一欄一欄預測那一組（2026-11-29）
+        const pathInAsk = this._trainingEnabled;
+        const ask = [byOp(prob, 'condition'), byOp(prob, 'condAnd'), byOp(predict, 'predictText'),
+            byOp(predict, 'getConfidence')].concat(pathInAsk ? [byOp(predict, 'getPath')] : [], [byOp(prob, 'probability')]);
+        const oneByOne = ['setInput', 'clearInput', 'predict'].concat(pathInAsk ? [] : ['getPath'])
+            .map(op => byOp(predict, op));
+        if (this._trainingEnabled) {
+            return data.concat(['---'], train, order, ['---'], show, ['---'], ask, ['---'], oneByOne);
+        }
+        // 訓練關閉（用全部資料建樹）：訓練設定、正確率、規則等積木隱藏（opcode 不變，舊專案仍可載入）
+        // 2026-11-29 使用者要求再隱藏：決策樹狀態、分層順序設為、用 [] 預測、預測信心（舊專案照常執行）
+        const hide = b => Object.assign({}, b, {hideFromPalette: true});
+        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence'];
+        const pick = b => (hidden.indexOf(b.opcode) >= 0 ? hide(b) : b);
+        return data.concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne).map(pick)
+            .concat(train.filter(b => b !== status).map(hide));
+    }
+
+    /* ---------- 資料 ---------- */
+
+    _loadData (input) {
+        const r = core.parseData(input);
+        this._model = null;
+        this._last = null;
+        if (r.error) {
+            this._data = null;
+            const key = {empty: 'st_dataEmpty', format: 'st_dataFormat', noRows: 'st_dataNoRows'}[r.error];
+            this._setStatus(key || 'st_dataFormat');
+            return false;
+        }
+        this._data = r;
+        this._input = {};
+        this._autoBuild();
+        // 下拉選單的預設值換成新資料的欄位；畫面上的值格子重畫
         this._refreshToolbox();
-        return;
-      }
-      if (++tries < 60) win.setTimeout(check, 500);
-    };
-    win.setTimeout(check, 500);
-  }
-  _refreshToolbox() {
-    if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
-      this.runtime.requestToolboxExtensionsUpdate();
+        valueField.refresh(this._window());
+        return true;
     }
-  }
-  _setLocale() {
-    const locale = formatMessage.setup().locale;
-    return locale === 'zh-tw' ? 'zh-tw' : 'en';
-  }
-  _t(key) {
-    const m = msg[key];
-    return m ? m[theLocale] || m.en : key;
-  }
-  _fmt(key, params) {
-    let s = this._t(key);
-    Object.keys(params || {}).forEach(k => {
-      s = s.split("{".concat(k, "}")).join(params[k]);
-    });
-    return s;
-  }
-  _setStatus(key, params) {
-    this._status = {
-      key,
-      params: params || {}
-    };
-  }
-  _window() {
-    return this._deps.win || (typeof window === 'undefined' ? null : window);
-  }
-  _document() {
-    return this._deps.doc || (typeof document === 'undefined' ? null : document);
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    const s = k => this._t(k);
-    if (!this._deps.noValueField) this._useValueField = valueField.setup(this, this._window());
-    const info = {
-      id: 'decisionTree',
-      name: s('title'),
-      color1: '#7B3FD9',
-      color2: '#6230B8',
-      color3: '#4E2696',
-      menuIconURI,
-      blockIconURI,
-      blocks: this._blocks(s),
-      menus: {
-        columns: {
-          acceptReporters: true,
-          items: 'columnMenu'
-        },
-        answers: {
-          acceptReporters: true,
-          items: 'answerMenu'
-        },
-        layers: {
-          acceptReporters: true,
-          items: 'layerMenu'
-        },
-        // 舊版「[欄位] 為 [是/否]」的選單；保留，舊專案的積木才載入得了
-        yesNo: {
-          acceptReporters: true,
-          items: [s('yes'), s('no')]
-        },
-        prop: {
-          acceptReporters: false,
-          items: ['depth', 'leaves', 'nTrain', 'nTest', 'features', 'target'].map(v => ({
-            text: s("prop_".concat(v)),
-            value: v
-          }))
+
+    /** 目前的資料；還沒讀資料時用範例資料（給下拉選單用） */
+    _menuData () {
+        if (this._data) {
+            const cols = this._data.columns;
+            return {rows: this._data.rows, columns: cols, target: this._target || cols[cols.length - 1]};
         }
-      }
-    };
-    if (this._useValueField) {
-      info.customFieldTypes = {
-        [valueField.KEY]: {
-          output: 'String',
-          outputShape: 2,
-          implementation: {}
-        }
-      };
+        const sample = samples.tennis(theLocale);
+        return {rows: sample.rows, columns: Object.keys(sample.rows[0]), target: sample.target};
     }
-    return info;
-  }
 
-  /** 「值」格子的參數：編輯器裡用可打字＋下拉的格子，否則一般文字格 */
-  _valueArg(defaultValue) {
-    return {
-      type: this._useValueField ? valueField.KEY : ArgumentType.STRING,
-      defaultValue
-    };
-  }
-  _blocks(s) {
-    const data = [{
-      opcode: 'useSample',
-      blockType: BlockType.COMMAND,
-      text: s('useSample')
-    }, {
-      opcode: 'setData',
-      blockType: BlockType.COMMAND,
-      text: s('setData'),
-      arguments: {
-        DATA: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defData')
-        }
-      }
-    }, {
-      opcode: 'setTarget',
-      blockType: BlockType.COMMAND,
-      text: s('setTarget'),
-      arguments: {
-        COL: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defTarget')
-        }
-      }
-    }, {
-      opcode: 'setFeatures',
-      blockType: BlockType.COMMAND,
-      text: s('setFeatures'),
-      arguments: {
-        COLS: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defFeatures')
-        }
-      }
-    }, {
-      opcode: 'getColumns',
-      blockType: BlockType.REPORTER,
-      text: s('columns')
-    }, {
-      opcode: 'getRowCount',
-      blockType: BlockType.REPORTER,
-      text: s('rowCount')
-    }];
-    const status = {
-      opcode: 'getStatus',
-      blockType: BlockType.REPORTER,
-      text: s('status')
-    };
-    const train = [{
-      opcode: 'setTrainPercent',
-      blockType: BlockType.COMMAND,
-      text: s('setTrainPercent'),
-      arguments: {
-        P: {
-          type: ArgumentType.NUMBER,
-          defaultValue: 70
-        }
-      }
-    }, {
-      opcode: 'setMaxDepth',
-      blockType: BlockType.COMMAND,
-      text: s('setMaxDepth'),
-      arguments: {
-        D: {
-          type: ArgumentType.NUMBER,
-          defaultValue: 5
-        }
-      }
-    }, {
-      opcode: 'train',
-      blockType: BlockType.COMMAND,
-      text: s('train')
-    }, status, {
-      opcode: 'getAccuracy',
-      blockType: BlockType.REPORTER,
-      text: s('accuracy')
-    }, {
-      opcode: 'getTreeInfo',
-      blockType: BlockType.REPORTER,
-      text: s('info'),
-      arguments: {
-        PROP: {
-          type: ArgumentType.STRING,
-          menu: 'prop',
-          defaultValue: 'depth'
-        }
-      }
-    }, {
-      opcode: 'getRules',
-      blockType: BlockType.REPORTER,
-      text: s('rules')
-    }];
-    const firstCol = this._featureColumns()[0] || '';
-    const firstVal = this.valueOptions(firstCol)[0] || '';
-    const order = [{
-      opcode: 'setLayer',
-      blockType: BlockType.COMMAND,
-      text: s('setLayer'),
-      arguments: {
-        LAYER: {
-          type: ArgumentType.STRING,
-          menu: 'layers',
-          defaultValue: '1'
-        },
-        COL: {
-          type: ArgumentType.STRING,
-          menu: 'columns',
-          defaultValue: firstCol
-        }
-      }
-    }, {
-      opcode: 'setLayerOrder',
-      blockType: BlockType.COMMAND,
-      text: s('setLayerOrder'),
-      arguments: {
-        COLS: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defOrder')
-        }
-      }
-    }, {
-      opcode: 'useAutoOrder',
-      blockType: BlockType.COMMAND,
-      text: s('useAutoOrder')
-    }];
-    const prob = [{
-      opcode: 'condition',
-      blockType: BlockType.REPORTER,
-      text: s('condition'),
-      arguments: {
-        COL: {
-          type: ArgumentType.STRING,
-          menu: 'columns',
-          defaultValue: firstCol
-        },
-        YN: this._valueArg(firstVal)
-      }
-    }, {
-      opcode: 'condAnd',
-      blockType: BlockType.REPORTER,
-      text: s('condAnd'),
-      // 預設值空字串時 Scratch 會顯示「undefined」，所以用一個空格（condAnd 會去掉空白）
-      arguments: {
-        A: {
-          type: ArgumentType.STRING,
-          defaultValue: ' '
-        },
-        B: {
-          type: ArgumentType.STRING,
-          defaultValue: ' '
-        }
-      }
-    }, {
-      opcode: 'probability',
-      blockType: BlockType.REPORTER,
-      text: s('probability'),
-      arguments: {
-        COND: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defCond')
-        },
-        ANS: {
-          type: ArgumentType.STRING,
-          menu: 'answers',
-          defaultValue: this._defaultAnswer()
-        }
-      }
-    }];
-    const show = [{
-      opcode: 'showTree',
-      blockType: BlockType.COMMAND,
-      text: s('showTree')
-    }, {
-      opcode: 'closeTree',
-      blockType: BlockType.COMMAND,
-      text: s('closeTree')
-    }];
-    const predict = [{
-      opcode: 'setInput',
-      blockType: BlockType.COMMAND,
-      text: s('setInput'),
-      arguments: {
-        COL: {
-          type: ArgumentType.STRING,
-          menu: 'columns',
-          defaultValue: firstCol
-        },
-        VAL: this._valueArg(firstVal)
-      }
-    }, {
-      opcode: 'clearInput',
-      blockType: BlockType.COMMAND,
-      text: s('clearInput')
-    }, {
-      opcode: 'predict',
-      blockType: BlockType.REPORTER,
-      text: s('predict')
-    }, {
-      opcode: 'predictText',
-      blockType: BlockType.REPORTER,
-      text: s('predictText'),
-      arguments: {
-        TEXT: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defText')
-        }
-      }
-    }, {
-      opcode: 'getConfidence',
-      blockType: BlockType.REPORTER,
-      text: s('confidence')
-    }, {
-      opcode: 'getPath',
-      blockType: BlockType.REPORTER,
-      text: s('path')
-    }];
-    // 問問題：條件積木、用條件預測、信心、路徑、機率；一欄一欄設定的預測放最後
-    const byOp = (list, op) => list.filter(b => b.opcode === op)[0];
-    // 訓練關閉時「用 [] 預測」「預測信心」隱藏，「預測路徑」改放在一欄一欄預測那一組（2026-11-29）
-    const pathInAsk = this._trainingEnabled;
-    const ask = [byOp(prob, 'condition'), byOp(prob, 'condAnd'), byOp(predict, 'predictText'), byOp(predict, 'getConfidence')].concat(pathInAsk ? [byOp(predict, 'getPath')] : [], [byOp(prob, 'probability')]);
-    const oneByOne = ['setInput', 'clearInput', 'predict'].concat(pathInAsk ? [] : ['getPath']).map(op => byOp(predict, op));
-    if (this._trainingEnabled) {
-      return data.concat(['---'], train, order, ['---'], show, ['---'], ask, ['---'], oneByOne);
+    _isNumberColumn (rows, col) {
+        return core.columnIsNumeric(rows, col);
     }
-    // 訓練關閉（用全部資料建樹）：訓練設定、正確率、規則等積木隱藏（opcode 不變，舊專案仍可載入）
-    // 2026-11-29 使用者要求再隱藏：決策樹狀態、分層順序設為、用 [] 預測、預測信心（舊專案照常執行）
-    const hide = b => Object.assign({}, b, {
-      hideFromPalette: true
-    });
-    const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence'];
-    const pick = b => hidden.indexOf(b.opcode) >= 0 ? hide(b) : b;
-    return data.concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne).map(pick).concat(train.filter(b => b !== status).map(hide));
-  }
 
-  /* ---------- 資料 ---------- */
-
-  _loadData(input) {
-    const r = core.parseData(input);
-    this._model = null;
-    this._last = null;
-    if (r.error) {
-      this._data = null;
-      const key = {
-        empty: 'st_dataEmpty',
-        format: 'st_dataFormat',
-        noRows: 'st_dataNoRows'
-      }[r.error];
-      this._setStatus(key || 'st_dataFormat');
-      return false;
+    /** 「值」格子的下拉選項：文字欄位列出出現過的值；數字欄位、找不到的欄位回傳 [] */
+    valueOptions (col) {
+        const d = this._menuData();
+        if (d.columns.indexOf(col) < 0 || this._isNumberColumn(d.rows, col)) return [];
+        return core.distinctValues(d.rows, col);
     }
-    this._data = r;
-    this._input = {};
-    this._autoBuild();
-    // 下拉選單的預設值換成新資料的欄位；畫面上的值格子重畫
-    this._refreshToolbox();
-    valueField.refresh(this._window());
-    return true;
-  }
 
-  /** 目前的資料；還沒讀資料時用範例資料（給下拉選單用） */
-  _menuData() {
-    if (this._data) {
-      const cols = this._data.columns;
-      return {
-        rows: this._data.rows,
-        columns: cols,
-        target: this._target || cols[cols.length - 1]
-      };
+    /** 答案欄出現過的答案 */
+    answerMenu () {
+        const d = this._menuData();
+        const list = core.distinctValues(d.rows, d.target);
+        return list.length ? list : [''];
     }
-    const sample = samples.tennis(theLocale);
-    return {
-      rows: sample.rows,
-      columns: Object.keys(sample.rows[0]),
-      target: sample.target
-    };
-  }
-  _isNumberColumn(rows, col) {
-    return core.columnIsNumeric(rows, col);
-  }
 
-  /** 「值」格子的下拉選項：文字欄位列出出現過的值；數字欄位、找不到的欄位回傳 [] */
-  valueOptions(col) {
-    const d = this._menuData();
-    if (d.columns.indexOf(col) < 0 || this._isNumberColumn(d.rows, col)) return [];
-    return core.distinctValues(d.rows, col);
-  }
+    _defaultAnswer () {
+        const list = this.answerMenu();
+        return list.indexOf(this._t('yes')) >= 0 ? this._t('yes') : list[0];
+    }
 
-  /** 答案欄出現過的答案 */
-  answerMenu() {
-    const d = this._menuData();
-    const list = core.distinctValues(d.rows, d.target);
-    return list.length ? list : [''];
-  }
-  _defaultAnswer() {
-    const list = this.answerMenu();
-    return list.indexOf(this._t('yes')) >= 0 ? this._t('yes') : list[0];
-  }
+    /** 可以用來判斷的欄位（不含答案欄）；還沒讀資料時用範例資料的欄位 */
+    _featureColumns () {
+        const d = this._menuData();
+        return d.columns.filter(c => c !== d.target);
+    }
 
-  /** 可以用來判斷的欄位（不含答案欄）；還沒讀資料時用範例資料的欄位 */
-  _featureColumns() {
-    const d = this._menuData();
-    return d.columns.filter(c => c !== d.target);
-  }
-  columnMenu() {
-    return this._featureColumns();
-  }
-  layerMenu() {
-    const n = Math.max(5, this._featureColumns().length);
-    const list = [];
-    for (let i = 1; i <= n; i++) list.push(String(i));
-    return list;
-  }
+    columnMenu () {
+        return this._featureColumns();
+    }
 
-  /** 資料或分層順序改變後：訓練關閉時直接用全部資料建樹，給「在新視窗顯示決策樹」用 */
-  _autoBuild() {
-    const d = this._data;
-    if (this._trainingEnabled) {
-      this._model = null;
-      this._setStatus('st_dataReady', {
-        rows: d.rows.length,
-        cols: d.columns.length
-      });
-    } else if (this._build(100)) {
-      if (this._order) {
-        this._setStatus('st_orderTree', {
-          rows: d.rows.length,
-          order: this._order.join(' → ')
+    layerMenu () {
+        const n = Math.max(5, this._featureColumns().length);
+        const list = [];
+        for (let i = 1; i <= n; i++) list.push(String(i));
+        return list;
+    }
+
+    /** 資料或分層順序改變後：訓練關閉時直接用全部資料建樹，給「在新視窗顯示決策樹」用 */
+    _autoBuild () {
+        const d = this._data;
+        if (this._trainingEnabled) {
+            this._model = null;
+            this._setStatus('st_dataReady', {rows: d.rows.length, cols: d.columns.length});
+        } else if (this._build(100)) {
+            if (this._order) {
+                this._setStatus('st_orderTree', {rows: d.rows.length, order: this._order.join(' → ')});
+            } else {
+                this._setStatus('st_dataReadyTree', {rows: d.rows.length, cols: d.columns.length});
+            }
+        }
+    }
+
+    useSample () {
+        const sample = samples.tennis(theLocale);
+        this._target = sample.target;
+        this._targetFromSample = true;
+        this._features = null;
+        this._loadData(sample.rows);
+    }
+
+    setData (args) {
+        // 範例資料設定的答案欄不沿用到自己的資料（改用最後一欄）
+        if (this._targetFromSample) {
+            this._target = '';
+            this._targetFromSample = false;
+        }
+        this._loadData(args.DATA);
+    }
+
+    setTarget (args) {
+        this._target = String(args.COL).trim();
+        this._targetFromSample = false;
+        this._model = null;
+    }
+
+    setFeatures (args) {
+        this._features = core.isAllKeyword(args.COLS) ? null : core.splitList(args.COLS);
+        this._model = null;
+    }
+
+    /* ---------- 分層順序 ---------- */
+
+    setLayerOrder (args) {
+        if (core.isAllKeyword(args.COLS)) {
+            this._order = null;
+        } else {
+            const list = [];
+            core.splitList(args.COLS).forEach(c => {
+                if (list.indexOf(c) < 0) list.push(c);
+            });
+            this._order = list;
+        }
+        if (this._data) this._autoBuild();
+    }
+
+    setLayer (args) {
+        const n = Math.round(Number(args.LAYER));
+        const col = String(args.COL).trim();
+        if (!isFinite(n) || n < 1 || n > 20 || !col) return;
+        const order = this._order ? this._order.slice() : [];
+        order[n - 1] = col;
+        this._order = order;
+        if (this._data) this._autoBuild();
+    }
+
+    useAutoOrder () {
+        this._order = null;
+        if (this._data) this._autoBuild();
+    }
+
+    getColumns () {
+        return this._data ? this._data.columns.join(', ') : '';
+    }
+
+    getRowCount () {
+        return this._data ? this._data.rows.length : 0;
+    }
+
+    /* ---------- 訓練 ---------- */
+
+    setTrainPercent (args) {
+        const p = Number(args.P);
+        if (isFinite(p)) this._trainPercent = Math.max(1, Math.min(100, p));
+    }
+
+    setMaxDepth (args) {
+        const d = Math.round(Number(args.D));
+        if (isFinite(d)) this._maxDepth = Math.max(1, Math.min(20, d));
+    }
+
+    /** 沒有決策樹時設定狀態 */
+    _noTree () {
+        if (this._trainingEnabled) this._setStatus('st_noTree');
+        // 訓練關閉：沒資料就請先設定資料；有資料卻沒樹時，保留建樹失敗的原因
+        else if (!this._data) this._setStatus('st_noData');
+    }
+
+    train () {
+        if (!this._trainingEnabled) {
+            this._setStatus('st_trainingOff');
+            return;
+        }
+        this._build(this._trainPercent);
+    }
+
+    /** 建樹；成功時回傳 true 並設定狀態（訓練關閉時由 _loadData 改寫狀態） */
+    _build (trainPercent) {
+        this._model = null;
+        this._last = null;
+        if (!this._data) {
+            this._setStatus('st_noData');
+            return false;
+        }
+        const cols = this._data.columns;
+        const target = this._target || cols[cols.length - 1];
+        if (cols.indexOf(target) < 0) {
+            this._setStatus('st_badTarget', {col: target, cols: cols.join(', ')});
+            return false;
+        }
+        let features = cols.filter(c => c !== target);
+        if (this._features) {
+            const missing = this._features.filter(f => cols.indexOf(f) < 0);
+            if (missing.length) {
+                this._setStatus('st_badFeatures', {missing: missing.join(', '), cols: cols.join(', ')});
+                return false;
+            }
+            features = this._features.filter(f => f !== target);
+        }
+        if (this._order) {
+            for (let i = 0; i < this._order.length; i++) {
+                if (!this._order[i]) {
+                    this._setStatus('st_orderGap', {n: i + 1});
+                    return false;
+                }
+                if (this._order.indexOf(this._order[i]) !== i) {
+                    this._setStatus('st_orderDup', {col: this._order[i]});
+                    return false;
+                }
+            }
+            const missing = this._order.filter(f => cols.indexOf(f) < 0);
+            if (missing.length) {
+                this._setStatus('st_badOrder', {missing: missing.join(', '), cols: cols.join(', ')});
+                return false;
+            }
+            if (this._order.indexOf(target) >= 0) {
+                this._setStatus('st_orderHasTarget', {col: target});
+                return false;
+            }
+        }
+        const m = core.train(this._data.rows, {
+            target, features, maxDepth: this._maxDepth, trainPercent, order: this._order,
+            valueOrder: [this._t('yes'), this._t('no')] // 是 一律在左
         });
-      } else {
-        this._setStatus('st_dataReadyTree', {
-          rows: d.rows.length,
-          cols: d.columns.length
-        });
-      }
-    }
-  }
-  useSample() {
-    const sample = samples.tennis(theLocale);
-    this._target = sample.target;
-    this._targetFromSample = true;
-    this._features = null;
-    this._loadData(sample.rows);
-  }
-  setData(args) {
-    // 範例資料設定的答案欄不沿用到自己的資料（改用最後一欄）
-    if (this._targetFromSample) {
-      this._target = '';
-      this._targetFromSample = false;
-    }
-    this._loadData(args.DATA);
-  }
-  setTarget(args) {
-    this._target = String(args.COL).trim();
-    this._targetFromSample = false;
-    this._model = null;
-  }
-  setFeatures(args) {
-    this._features = core.isAllKeyword(args.COLS) ? null : core.splitList(args.COLS);
-    this._model = null;
-  }
-
-  /* ---------- 分層順序 ---------- */
-
-  setLayerOrder(args) {
-    if (core.isAllKeyword(args.COLS)) {
-      this._order = null;
-    } else {
-      const list = [];
-      core.splitList(args.COLS).forEach(c => {
-        if (list.indexOf(c) < 0) list.push(c);
-      });
-      this._order = list;
-    }
-    if (this._data) this._autoBuild();
-  }
-  setLayer(args) {
-    const n = Math.round(Number(args.LAYER));
-    const col = String(args.COL).trim();
-    if (!isFinite(n) || n < 1 || n > 20 || !col) return;
-    const order = this._order ? this._order.slice() : [];
-    order[n - 1] = col;
-    this._order = order;
-    if (this._data) this._autoBuild();
-  }
-  useAutoOrder() {
-    this._order = null;
-    if (this._data) this._autoBuild();
-  }
-  getColumns() {
-    return this._data ? this._data.columns.join(', ') : '';
-  }
-  getRowCount() {
-    return this._data ? this._data.rows.length : 0;
-  }
-
-  /* ---------- 訓練 ---------- */
-
-  setTrainPercent(args) {
-    const p = Number(args.P);
-    if (isFinite(p)) this._trainPercent = Math.max(1, Math.min(100, p));
-  }
-  setMaxDepth(args) {
-    const d = Math.round(Number(args.D));
-    if (isFinite(d)) this._maxDepth = Math.max(1, Math.min(20, d));
-  }
-
-  /** 沒有決策樹時設定狀態 */
-  _noTree() {
-    if (this._trainingEnabled) this._setStatus('st_noTree');
-    // 訓練關閉：沒資料就請先設定資料；有資料卻沒樹時，保留建樹失敗的原因
-    else if (!this._data) this._setStatus('st_noData');
-  }
-  train() {
-    if (!this._trainingEnabled) {
-      this._setStatus('st_trainingOff');
-      return;
-    }
-    this._build(this._trainPercent);
-  }
-
-  /** 建樹；成功時回傳 true 並設定狀態（訓練關閉時由 _loadData 改寫狀態） */
-  _build(trainPercent) {
-    this._model = null;
-    this._last = null;
-    if (!this._data) {
-      this._setStatus('st_noData');
-      return false;
-    }
-    const cols = this._data.columns;
-    const target = this._target || cols[cols.length - 1];
-    if (cols.indexOf(target) < 0) {
-      this._setStatus('st_badTarget', {
-        col: target,
-        cols: cols.join(', ')
-      });
-      return false;
-    }
-    let features = cols.filter(c => c !== target);
-    if (this._features) {
-      const missing = this._features.filter(f => cols.indexOf(f) < 0);
-      if (missing.length) {
-        this._setStatus('st_badFeatures', {
-          missing: missing.join(', '),
-          cols: cols.join(', ')
-        });
-        return false;
-      }
-      features = this._features.filter(f => f !== target);
-    }
-    if (this._order) {
-      for (let i = 0; i < this._order.length; i++) {
-        if (!this._order[i]) {
-          this._setStatus('st_orderGap', {
-            n: i + 1
-          });
-          return false;
+        if (m.error) {
+            if (m.error === 'tooFewRows') this._setStatus('st_tooFewRows', {col: target});
+            else this._setStatus('st_noFeatures');
+            return false;
         }
-        if (this._order.indexOf(this._order[i]) !== i) {
-          this._setStatus('st_orderDup', {
-            col: this._order[i]
-          });
-          return false;
-        }
-      }
-      const missing = this._order.filter(f => cols.indexOf(f) < 0);
-      if (missing.length) {
-        this._setStatus('st_badOrder', {
-          missing: missing.join(', '),
-          cols: cols.join(', ')
+        this._model = m;
+        this._setStatus(m.nTest ? 'st_trained' : 'st_trainedNoTest', {
+            nTrain: m.nTrain, nTest: m.nTest, acc: round1(m.accuracy)
         });
-        return false;
-      }
-      if (this._order.indexOf(target) >= 0) {
-        this._setStatus('st_orderHasTarget', {
-          col: target
+        if (this._isShowing()) this._render();
+        return true;
+    }
+
+    getStatus () {
+        let text = this._fmt(this._status.key, this._status.params);
+        if (this._model && this._model.skipped.length &&
+            ['st_trained', 'st_trainedNoTest', 'st_dataReadyTree'].indexOf(this._status.key) >= 0) {
+            const list = this._model.skipped.map(sk =>
+                this._fmt(sk.reason === 'unique' ? 'skip_unique' : 'skip_constant', {col: sk.feature}));
+            text += this._fmt('st_skipped', {list: list.join('、')});
+        }
+        return text;
+    }
+
+    getAccuracy () {
+        return this._model ? round1(this._model.accuracy) : '';
+    }
+
+    getTreeInfo (args) {
+        const m = this._model;
+        if (!m) return '';
+        switch (args.PROP) {
+        case 'depth': return m.depth;
+        case 'leaves': return m.leaves;
+        case 'nTrain': return m.nTrain;
+        case 'nTest': return m.nTest;
+        case 'features': return m.usedFeatures.join(', ');
+        case 'target': return m.target;
+        default: return '';
+        }
+    }
+
+    getRules () {
+        if (!this._model) return '';
+        return core.rulesText(this._model, {
+            if: this._t('rule_if'), and: this._t('rule_and'), then: this._t('rule_then'),
+            always: this._t('rule_always'), rows: this._t('rule_rows')
         });
-        return false;
-      }
     }
-    const m = core.train(this._data.rows, {
-      target,
-      features,
-      maxDepth: this._maxDepth,
-      trainPercent,
-      order: this._order,
-      valueOrder: [this._t('yes'), this._t('no')] // 是 一律在左
-    });
-    if (m.error) {
-      if (m.error === 'tooFewRows') this._setStatus('st_tooFewRows', {
-        col: target
-      });else this._setStatus('st_noFeatures');
-      return false;
-    }
-    this._model = m;
-    this._setStatus(m.nTest ? 'st_trained' : 'st_trainedNoTest', {
-      nTrain: m.nTrain,
-      nTest: m.nTest,
-      acc: round1(m.accuracy)
-    });
-    if (this._isShowing()) this._render();
-    return true;
-  }
-  getStatus() {
-    let text = this._fmt(this._status.key, this._status.params);
-    if (this._model && this._model.skipped.length && ['st_trained', 'st_trainedNoTest', 'st_dataReadyTree'].indexOf(this._status.key) >= 0) {
-      const list = this._model.skipped.map(sk => this._fmt(sk.reason === 'unique' ? 'skip_unique' : 'skip_constant', {
-        col: sk.feature
-      }));
-      text += this._fmt('st_skipped', {
-        list: list.join('、')
-      });
-    }
-    return text;
-  }
-  getAccuracy() {
-    return this._model ? round1(this._model.accuracy) : '';
-  }
-  getTreeInfo(args) {
-    const m = this._model;
-    if (!m) return '';
-    switch (args.PROP) {
-      case 'depth':
-        return m.depth;
-      case 'leaves':
-        return m.leaves;
-      case 'nTrain':
-        return m.nTrain;
-      case 'nTest':
-        return m.nTest;
-      case 'features':
-        return m.usedFeatures.join(', ');
-      case 'target':
-        return m.target;
-      default:
-        return '';
-    }
-  }
-  getRules() {
-    if (!this._model) return '';
-    return core.rulesText(this._model, {
-      if: this._t('rule_if'),
-      and: this._t('rule_and'),
-      then: this._t('rule_then'),
-      always: this._t('rule_always'),
-      rows: this._t('rule_rows')
-    });
-  }
 
-  /* ---------- 顯示 ---------- */
+    /* ---------- 顯示 ---------- */
 
-  _html() {
-    return view.buildHtml(this._model, {
-      locale: theLocale,
-      highlight: this._last
-    });
-  }
-  _key() {
-    return this._last ? this._last.nodeIds.join('-') + (this._last.unknown ? '?' : '') : '';
-  }
-  _overlay() {
-    const doc = this._document();
-    return doc ? doc.getElementById(OVERLAY_ID) : null;
-  }
-  _isShowing() {
-    return !!(this._win && !this._win.closed || this._overlay());
-  }
-  showTree() {
-    if (!this._model) {
-      this._noTree();
-      return;
+    _html () {
+        return view.buildHtml(this._model, {locale: theLocale, highlight: this._last});
     }
-    const win = this._window();
-    let w = this._win && !this._win.closed ? this._win : null;
-    if (!w && win && win.open) {
-      const sw = win.screen && win.screen.availWidth || 1280;
-      const sh = win.screen && win.screen.availHeight || 800;
-      const width = Math.round(Math.min(1200, sw * 0.7));
-      const height = Math.round(Math.min(860, sh * 0.75));
-      try {
-        w = win.open('', WINDOW_NAME, "width=".concat(width, ",height=").concat(height, ",resizable=yes,scrollbars=no"));
-      } catch (e) {
-        w = null;
-      }
-    }
-    if (w && w.document) {
-      this._win = w;
-      this._removeOverlay();
-      this._writeWindow(w);
-      if (w.focus) w.focus();
-      return;
-    }
-    this._win = null;
-    this._showOverlay();
-    this._setStatus('st_popup');
-  }
-  _writeWindow(w) {
-    w.document.open();
-    w.document.write(this._html());
-    w.document.close();
-    this._shownKey = this._key();
-  }
 
-  /** 重新畫目前開著的視窗（訓練或預測後） */
-  _render() {
-    if (!this._model) return;
-    if (this._win && !this._win.closed) {
-      this._writeWindow(this._win);
-    } else if (this._overlay()) {
-      this._showOverlay();
+    _key () {
+        return this._last ? this._last.nodeIds.join('-') + (this._last.unknown ? '?' : '') : '';
     }
-  }
-  _showOverlay() {
-    const doc = this._document();
-    if (!doc || !doc.body) return;
-    let ov = this._overlay();
-    if (!ov) {
-      ov = doc.createElement('div');
-      ov.id = OVERLAY_ID;
-      ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,15,85,.45);' + 'display:flex;align-items:center;justify-content:center;';
-      const panel = doc.createElement('div');
-      panel.style.cssText = 'width:88vw;height:84vh;background:#fff;border-radius:12px;overflow:hidden;' + 'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
-      const bar = doc.createElement('div');
-      bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#2E1A78;';
-      const btn = doc.createElement('button');
-      btn.textContent = "\u2715 ".concat(theLocale === 'zh-tw' ? '關閉' : 'Close');
-      btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' + 'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
-      btn.onclick = () => this._removeOverlay();
-      bar.appendChild(btn);
-      const frame = doc.createElement('iframe');
-      frame.style.cssText = 'flex:1;border:0;width:100%;';
-      panel.appendChild(bar);
-      panel.appendChild(frame);
-      ov.appendChild(panel);
-      ov.onclick = e => {
-        if (e.target === ov) this._removeOverlay();
-      };
-      doc.body.appendChild(ov);
-    }
-    ov.querySelector('iframe').srcdoc = this._html();
-    this._shownKey = this._key();
-  }
-  _removeOverlay() {
-    const ov = this._overlay();
-    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
-  }
-  closeTree() {
-    if (this._win && !this._win.closed) this._win.close();
-    this._win = null;
-    this._removeOverlay();
-  }
 
-  /* ---------- 預測 ---------- */
+    _overlay () {
+        const doc = this._document();
+        return doc ? doc.getElementById(OVERLAY_ID) : null;
+    }
 
-  setInput(args) {
-    const col = String(args.COL).trim();
-    if (col) this._input[col] = String(args.VAL).trim();
-  }
-  clearInput() {
-    this._input = {};
-  }
-  _predict(input) {
-    if (!this._model) {
-      this._noTree();
-      this._last = null;
-      return '';
+    _isShowing () {
+        return !!((this._win && !this._win.closed) || this._overlay());
     }
-    const r = core.predict(this._model, input);
-    this._last = r;
-    if (r.unknown) {
-      this._setStatus('st_unknownValue', {
-        col: r.unknown.feature,
-        val: r.unknown.value
-      });
-    } else if (r.missing.length) {
-      this._setStatus('st_missing', {
-        list: r.missing.join(', ')
-      });
-    } else {
-      this._setStatus('st_predicted', {
-        target: this._model.target,
-        pred: r.prediction,
-        conf: round1(r.confidence)
-      });
-    }
-    // 視窗開著時，把預測路徑畫上去（路徑沒變就不重畫）
-    if (this._isShowing() && this._key() !== this._shownKey) this._render();
-    return r.prediction;
-  }
-  predict() {
-    return this._predict(this._input);
-  }
-  predictText(args) {
-    const text = String(args.TEXT === null || typeof args.TEXT === 'undefined' ? '' : args.TEXT).trim();
-    if (text[0] === '{' || !this._data) return this._predict(core.parseInputText(text));
-    // 「天氣=晴, 溫度=70」：和機率積木一樣先檢查欄位和值
-    const conds = this._parseCond(text);
-    if (!conds) {
-      this._last = null;
-      return '';
-    }
-    const notEqual = conds.filter(c => c.op !== '=')[0];
-    if (notEqual) {
-      this._setStatus('st_predictOp', {
-        col: notEqual.col
-      });
-      this._last = null;
-      return '';
-    }
-    const input = {};
-    conds.forEach(c => {
-      input[c.col] = c.value;
-    });
-    return this._predict(input);
-  }
-  getConfidence() {
-    return this._last ? round1(this._last.confidence) : '';
-  }
 
-  /* ---------- 機率 ---------- */
+    showTree () {
+        if (!this._model) {
+            this._noTree();
+            return;
+        }
+        const win = this._window();
+        let w = this._win && !this._win.closed ? this._win : null;
+        if (!w && win && win.open) {
+            const sw = (win.screen && win.screen.availWidth) || 1280;
+            const sh = (win.screen && win.screen.availHeight) || 800;
+            const width = Math.round(Math.min(1200, sw * 0.7));
+            const height = Math.round(Math.min(860, sh * 0.75));
+            try {
+                w = win.open('', WINDOW_NAME, `width=${width},height=${height},resizable=yes,scrollbars=no`);
+            } catch (e) {
+                w = null;
+            }
+        }
+        if (w && w.document) {
+            this._win = w;
+            this._removeOverlay();
+            this._writeWindow(w);
+            if (w.focus) w.focus();
+            return;
+        }
+        this._win = null;
+        this._showOverlay();
+        this._setStatus('st_popup');
+    }
 
-  /**
-   * 「天氣=晴, 溫度>70」→ [{col, op, value}]；只寫欄位名稱代表「=是」
-   * 文字欄位只能用 =，值要是這一欄出現過的；數字欄位可以用 = > < >= <=
-   * @returns {object[]|null} 有錯時設定狀態並回傳 null
-   */
-  _parseCond(text) {
-    const rows = this._data.rows;
-    const cols = this._data.columns;
-    const conds = [];
-    const parts = core.splitList(text);
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i].replace(/＞/g, '>').replace(/＜/g, '<').replace(/＝/g, '=');
-      const m = part.match(/^(.+?)\s*(>=|<=|>|<|=|:|：)\s*(.*)$/);
-      const col = (m ? m[1] : part).trim();
-      let op = m ? m[2] : '=';
-      if (op === ':' || op === '：') op = '=';
-      const value = m ? m[3].trim() : this._t('yes');
-      if (cols.indexOf(col) < 0) {
-        this._setStatus('st_badCond', {
-          col,
-          cols: cols.join(', ')
+    _writeWindow (w) {
+        w.document.open();
+        w.document.write(this._html());
+        w.document.close();
+        this._shownKey = this._key();
+    }
+
+    /** 重新畫目前開著的視窗（訓練或預測後） */
+    _render () {
+        if (!this._model) return;
+        if (this._win && !this._win.closed) {
+            this._writeWindow(this._win);
+        } else if (this._overlay()) {
+            this._showOverlay();
+        }
+    }
+
+    _showOverlay () {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        let ov = this._overlay();
+        if (!ov) {
+            ov = doc.createElement('div');
+            ov.id = OVERLAY_ID;
+            ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,15,85,.45);' +
+                'display:flex;align-items:center;justify-content:center;';
+            const panel = doc.createElement('div');
+            panel.style.cssText = 'width:88vw;height:84vh;background:#fff;border-radius:12px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const bar = doc.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#2E1A78;';
+            const btn = doc.createElement('button');
+            btn.textContent = `✕ ${theLocale === 'zh-tw' ? '關閉' : 'Close'}`;
+            btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+                'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
+            btn.onclick = () => this._removeOverlay();
+            bar.appendChild(btn);
+            const frame = doc.createElement('iframe');
+            frame.style.cssText = 'flex:1;border:0;width:100%;';
+            panel.appendChild(bar);
+            panel.appendChild(frame);
+            ov.appendChild(panel);
+            ov.onclick = e => {
+                if (e.target === ov) this._removeOverlay();
+            };
+            doc.body.appendChild(ov);
+        }
+        ov.querySelector('iframe').srcdoc = this._html();
+        this._shownKey = this._key();
+    }
+
+    _removeOverlay () {
+        const ov = this._overlay();
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    closeTree () {
+        if (this._win && !this._win.closed) this._win.close();
+        this._win = null;
+        this._removeOverlay();
+    }
+
+    /* ---------- 預測 ---------- */
+
+    setInput (args) {
+        const col = String(args.COL).trim();
+        if (col) this._input[col] = String(args.VAL).trim();
+    }
+
+    clearInput () {
+        this._input = {};
+    }
+
+    _predict (input) {
+        if (!this._model) {
+            this._noTree();
+            this._last = null;
+            return '';
+        }
+        const r = core.predict(this._model, input);
+        this._last = r;
+        if (r.unknown) {
+            this._setStatus('st_unknownValue', {col: r.unknown.feature, val: r.unknown.value});
+        } else if (r.missing.length) {
+            this._setStatus('st_missing', {list: r.missing.join(', ')});
+        } else {
+            this._setStatus('st_predicted',
+                {target: this._model.target, pred: r.prediction, conf: round1(r.confidence)});
+        }
+        // 視窗開著時，把預測路徑畫上去（路徑沒變就不重畫）
+        if (this._isShowing() && this._key() !== this._shownKey) this._render();
+        return r.prediction;
+    }
+
+    predict () {
+        return this._predict(this._input);
+    }
+
+    predictText (args) {
+        const text = String(args.TEXT === null || typeof args.TEXT === 'undefined' ? '' : args.TEXT).trim();
+        if (text[0] === '{' || !this._data) return this._predict(core.parseInputText(text));
+        // 「天氣=晴, 溫度=70」：和機率積木一樣先檢查欄位和值
+        const conds = this._parseCond(text);
+        if (!conds) {
+            this._last = null;
+            return '';
+        }
+        const notEqual = conds.filter(c => c.op !== '=')[0];
+        if (notEqual) {
+            this._setStatus('st_predictOp', {col: notEqual.col});
+            this._last = null;
+            return '';
+        }
+        const input = {};
+        conds.forEach(c => {
+            input[c.col] = c.value;
         });
-        return null;
-      }
-      if (this._isNumberColumn(rows, col)) {
-        if (!core.isNumeric(value)) {
-          this._setStatus('st_condNotNumber', {
-            col,
-            val: value
-          });
-          return null;
-        }
-      } else {
-        if (op !== '=') {
-          this._setStatus('st_condOpText', {
-            col
-          });
-          return null;
-        }
-        const values = core.distinctValues(rows, col);
-        if (values.indexOf(value) < 0) {
-          this._setStatus('st_condBadValue', {
-            col,
-            val: value,
-            list: values.join('、')
-          });
-          return null;
-        }
-      }
-      conds.push({
-        col,
-        op,
-        value
-      });
+        return this._predict(input);
     }
-    return conds;
-  }
 
-  /** 「[天氣] 為 [晴]」→ 天氣=晴；數字欄位可以打「>70」→ 溫度>70。可以放進預測、機率積木 */
-  condition(args) {
-    const col = String(args.COL).trim();
-    const val = String(args.YN === null || typeof args.YN === 'undefined' ? '' : args.YN).trim();
-    if (!col) return '';
-    return /^(>=|<=|>|<|=|＞|＜|＝)/.test(val) ? "".concat(col).concat(val) : "".concat(col, "=").concat(val);
-  }
+    getConfidence () {
+        return this._last ? round1(this._last.confidence) : '';
+    }
 
-  /** 「[A] 且 [B]」→ A, B（空的略過） */
-  condAnd(args) {
-    return [args.A, args.B].map(x => String(x === null || typeof x === 'undefined' ? '' : x).trim()).filter(Boolean).join(', ');
-  }
-  probability(args) {
-    if (!this._data) {
-      this._setStatus('st_noData');
-      return '';
+    /* ---------- 機率 ---------- */
+
+    /**
+     * 「天氣=晴, 溫度>70」→ [{col, op, value}]；只寫欄位名稱代表「=是」
+     * 文字欄位只能用 =，值要是這一欄出現過的；數字欄位可以用 = > < >= <=
+     * @returns {object[]|null} 有錯時設定狀態並回傳 null
+     */
+    _parseCond (text) {
+        const rows = this._data.rows;
+        const cols = this._data.columns;
+        const conds = [];
+        const parts = core.splitList(text);
+        for (let i = 0; i < parts.length; i++) {
+            const part = parts[i].replace(/＞/g, '>').replace(/＜/g, '<').replace(/＝/g, '=');
+            const m = part.match(/^(.+?)\s*(>=|<=|>|<|=|:|：)\s*(.*)$/);
+            const col = (m ? m[1] : part).trim();
+            let op = m ? m[2] : '=';
+            if (op === ':' || op === '：') op = '=';
+            const value = m ? m[3].trim() : this._t('yes');
+            if (cols.indexOf(col) < 0) {
+                this._setStatus('st_badCond', {col, cols: cols.join(', ')});
+                return null;
+            }
+            if (this._isNumberColumn(rows, col)) {
+                if (!core.isNumeric(value)) {
+                    this._setStatus('st_condNotNumber', {col, val: value});
+                    return null;
+                }
+            } else {
+                if (op !== '=') {
+                    this._setStatus('st_condOpText', {col});
+                    return null;
+                }
+                const values = core.distinctValues(rows, col);
+                if (values.indexOf(value) < 0) {
+                    this._setStatus('st_condBadValue', {col, val: value, list: values.join('、')});
+                    return null;
+                }
+            }
+            conds.push({col, op, value});
+        }
+        return conds;
     }
-    const cols = this._data.columns;
-    const target = this._target || cols[cols.length - 1];
-    if (cols.indexOf(target) < 0) {
-      this._setStatus('st_badTarget', {
-        col: target,
-        cols: cols.join(', ')
-      });
-      return '';
+
+    /** 「[天氣] 為 [晴]」→ 天氣=晴；數字欄位可以打「>70」→ 溫度>70。可以放進預測、機率積木 */
+    condition (args) {
+        const col = String(args.COL).trim();
+        const val = String(args.YN === null || typeof args.YN === 'undefined' ? '' : args.YN).trim();
+        if (!col) return '';
+        return /^(>=|<=|>|<|=|＞|＜|＝)/.test(val) ? `${col}${val}` : `${col}=${val}`;
     }
-    const answers = core.distinctValues(this._data.rows, target);
-    let ans = typeof args.ANS === 'undefined' ? '' : String(args.ANS).trim();
-    if (!ans) ans = answers.indexOf(this._t('yes')) >= 0 ? this._t('yes') : answers[0]; // 舊專案沒有這一格
-    if (answers.indexOf(ans) < 0) {
-      this._setStatus('st_badAnswer', {
-        target,
-        ans,
-        list: answers.join('、')
-      });
-      return '';
+
+    /** 「[A] 且 [B]」→ A, B（空的略過） */
+    condAnd (args) {
+        return [args.A, args.B].map(x => String(x === null || typeof x === 'undefined' ? '' : x).trim())
+            .filter(Boolean)
+            .join(', ');
     }
-    const conds = this._parseCond(args.COND);
-    if (!conds) return '';
-    const r = core.probability(this._data.rows, conds, target, ans);
-    const cond = conds.map(c => "".concat(c.col).concat(c.op).concat(c.value)).join(theLocale === 'zh-tw' ? '、' : ', ');
-    if (!r.n) {
-      this._setStatus('st_probNone', {
-        cond
-      });
-      return '';
+
+    probability (args) {
+        if (!this._data) {
+            this._setStatus('st_noData');
+            return '';
+        }
+        const cols = this._data.columns;
+        const target = this._target || cols[cols.length - 1];
+        if (cols.indexOf(target) < 0) {
+            this._setStatus('st_badTarget', {col: target, cols: cols.join(', ')});
+            return '';
+        }
+        const answers = core.distinctValues(this._data.rows, target);
+        let ans = typeof args.ANS === 'undefined' ? '' : String(args.ANS).trim();
+        if (!ans) ans = answers.indexOf(this._t('yes')) >= 0 ? this._t('yes') : answers[0]; // 舊專案沒有這一格
+        if (answers.indexOf(ans) < 0) {
+            this._setStatus('st_badAnswer', {target, ans, list: answers.join('、')});
+            return '';
+        }
+        const conds = this._parseCond(args.COND);
+        if (!conds) return '';
+        const r = core.probability(this._data.rows, conds, target, ans);
+        const cond = conds.map(c => `${c.col}${c.op}${c.value}`)
+            .join(theLocale === 'zh-tw' ? '、' : ', ');
+        if (!r.n) {
+            this._setStatus('st_probNone', {cond});
+            return '';
+        }
+        const p = round1(r.p);
+        this._setStatus(cond ? 'st_prob' : 'st_probAll', {cond, n: r.n, hit: r.hit, target, ans, p});
+        return p;
     }
-    const p = round1(r.p);
-    this._setStatus(cond ? 'st_prob' : 'st_probAll', {
-      cond,
-      n: r.n,
-      hit: r.hit,
-      target,
-      ans,
-      p
-    });
-    return p;
-  }
-  getPath() {
-    const r = this._last;
-    if (!r) return '';
-    const parts = r.path.map(p => p.op === '=' ? "".concat(p.feature, " = ").concat(p.label) : "".concat(p.feature, " ").concat(p.label));
-    if (r.unknown) parts.push("".concat(r.unknown.feature, " = ").concat(r.unknown.value, " ").concat(this._t('unknownMark')));
-    parts.push("".concat(this._model ? this._model.target : '', " = ").concat(r.prediction));
-    return parts.join(' → ');
-  }
+
+    getPath () {
+        const r = this._last;
+        if (!r) return '';
+        const parts = r.path.map(p => (p.op === '=' ? `${p.feature} = ${p.label}` : `${p.feature} ${p.label}`));
+        if (r.unknown) parts.push(`${r.unknown.feature} = ${r.unknown.value} ${this._t('unknownMark')}`);
+        parts.push(`${this._model ? this._model.target : ''} = ${r.prediction}`);
+        return parts.join(' → ');
+    }
 }
+
 module.exports = Scratch3DecisionTree;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/samples.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/samples.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
@@ -80777,218 +80481,227 @@ module.exports = Scratch3DecisionTree;
  * - tennisYesNo：是非題版（插件目前用這個）：晴天？下雨？天氣熱？濕度高？有風？打網球？
  *   天氣熱、濕度高用原教材的文字版（Hot、High）
  */
+'use strict';
 
-
-const OUTLOOK = ['sunny', 'sunny', 'overcast', 'rain', 'rain', 'rain', 'overcast', 'sunny', 'sunny', 'rain', 'sunny', 'overcast', 'overcast', 'rain'];
+const OUTLOOK = ['sunny', 'sunny', 'overcast', 'rain', 'rain', 'rain', 'overcast', 'sunny', 'sunny', 'rain', 'sunny',
+    'overcast', 'overcast', 'rain'];
 const TEMP = [85, 80, 83, 70, 68, 65, 64, 72, 69, 75, 75, 72, 81, 71];
 const HUMIDITY = [85, 90, 86, 96, 80, 70, 65, 95, 70, 80, 70, 90, 75, 91];
 const WINDY = [0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1];
 const PLAY = [0, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0];
+
 const WORDS = {
-  'zh-tw': {
-    cols: ['天氣', '溫度', '濕度', '風', '打網球'],
-    sunny: '晴',
-    overcast: '陰',
-    rain: '雨',
-    windy: ['無', '有'],
-    play: ['否', '是']
-  },
-  'en': {
-    cols: ['Outlook', 'Temperature', 'Humidity', 'Wind', 'Play'],
-    sunny: 'Sunny',
-    overcast: 'Overcast',
-    rain: 'Rain',
-    windy: ['Weak', 'Strong'],
-    play: ['No', 'Yes']
-  }
+    'zh-tw': {
+        cols: ['天氣', '溫度', '濕度', '風', '打網球'],
+        sunny: '晴', overcast: '陰', rain: '雨',
+        windy: ['無', '有'], play: ['否', '是']
+    },
+    'en': {
+        cols: ['Outlook', 'Temperature', 'Humidity', 'Wind', 'Play'],
+        sunny: 'Sunny', overcast: 'Overcast', rain: 'Rain',
+        windy: ['Weak', 'Strong'], play: ['No', 'Yes']
+    }
 };
 
 /** @returns {{rows: object[], target: string}} 值都是字串，跟 Google 試算表的 JSON 一樣 */
-function tennis(locale) {
-  const w = WORDS[locale] || WORDS.en;
-  const c = w.cols;
-  const rows = OUTLOOK.map((o, i) => {
-    const r = {};
-    r[c[0]] = w[o];
-    r[c[1]] = String(TEMP[i]);
-    r[c[2]] = String(HUMIDITY[i]);
-    r[c[3]] = w.windy[WINDY[i]];
-    r[c[4]] = w.play[PLAY[i]];
-    return r;
-  });
-  return {
-    rows,
-    target: c[4]
-  };
+function tennis (locale) {
+    const w = WORDS[locale] || WORDS.en;
+    const c = w.cols;
+    const rows = OUTLOOK.map((o, i) => {
+        const r = {};
+        r[c[0]] = w[o];
+        r[c[1]] = String(TEMP[i]);
+        r[c[2]] = String(HUMIDITY[i]);
+        r[c[3]] = w.windy[WINDY[i]];
+        r[c[4]] = w.play[PLAY[i]];
+        return r;
+    });
+    return {rows, target: c[4]};
 }
 
 // 原教材文字版：溫度 Hot、濕度 High
 const HOT = [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0];
 const HUMID = [1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1];
+
 const YN_WORDS = {
-  'zh-tw': {
-    cols: ['晴天', '下雨', '天氣熱', '濕度高', '有風', '打網球'],
-    yes: '是',
-    no: '否'
-  },
-  'en': {
-    cols: ['Sunny', 'Rainy', 'Hot', 'Humid', 'Windy', 'Play'],
-    yes: 'Yes',
-    no: 'No'
-  }
+    'zh-tw': {cols: ['晴天', '下雨', '天氣熱', '濕度高', '有風', '打網球'], yes: '是', no: '否'},
+    'en': {cols: ['Sunny', 'Rainy', 'Hot', 'Humid', 'Windy', 'Play'], yes: 'Yes', no: 'No'}
 };
 
 /** @returns {{rows: object[], target: string}} 每一格都是 是 / 否 */
-function tennisYesNo(locale) {
-  const w = YN_WORDS[locale] || YN_WORDS.en;
-  const c = w.cols;
-  const yn = b => b ? w.yes : w.no;
-  const rows = OUTLOOK.map((o, i) => {
-    const r = {};
-    r[c[0]] = yn(o === 'sunny');
-    r[c[1]] = yn(o === 'rain');
-    r[c[2]] = yn(HOT[i]);
-    r[c[3]] = yn(HUMID[i]);
-    r[c[4]] = yn(WINDY[i]);
-    r[c[5]] = yn(PLAY[i]);
-    return r;
-  });
-  return {
-    rows,
-    target: c[5]
-  };
+function tennisYesNo (locale) {
+    const w = YN_WORDS[locale] || YN_WORDS.en;
+    const c = w.cols;
+    const yn = b => (b ? w.yes : w.no);
+    const rows = OUTLOOK.map((o, i) => {
+        const r = {};
+        r[c[0]] = yn(o === 'sunny');
+        r[c[1]] = yn(o === 'rain');
+        r[c[2]] = yn(HOT[i]);
+        r[c[3]] = yn(HUMID[i]);
+        r[c[4]] = yn(WINDY[i]);
+        r[c[5]] = yn(PLAY[i]);
+        return r;
+    });
+    return {rows, target: c[5]};
 }
-module.exports = {
-  tennis,
-  tennisYesNo
-};
+
+module.exports = {tennis, tennisYesNo};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/translation.js"
-/*!*************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/translation.js ***!
-  \*************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /* 中英文字（CommonJS，可直接在 Node 測試） */
-const t = (en, zh) => ({
-  'en': en,
-  'zh-tw': zh
-});
+const t = (en, zh) => ({'en': en, 'zh-tw': zh});
+
 module.exports = {
-  title: t('Decision Tree', '決策樹'),
-  // 積木：資料
-  useSample: t('use sample data (play tennis)', '使用範例資料（打網球）'),
-  setData: t('set data to [DATA]', '設定資料為 [DATA]'),
-  setTarget: t('set column to predict to [COL]', '要預測的欄位設為 [COL]'),
-  setFeatures: t('set columns used for deciding to [COLS]', '用來判斷的欄位設為 [COLS]'),
-  columns: t('data columns', '資料的欄位'),
-  rowCount: t('number of data rows', '資料筆數'),
-  // 積木：訓練
-  setTrainPercent: t('use [P] % of data for training (rest for testing)', '訓練資料佔 [P] %（其餘用來測試）'),
-  setMaxDepth: t('set max tree depth to [D]', '樹的最大深度設為 [D]'),
-  train: t('train decision tree', '訓練決策樹'),
-  status: t('decision tree status', '決策樹狀態'),
-  accuracy: t('accuracy (%)', '正確率 (%)'),
-  info: t('decision tree [PROP]', '決策樹的 [PROP]'),
-  rules: t('decision tree rules', '決策樹規則'),
-  // 積木：分層順序
-  setLayerOrder: t('set tree layer order to [COLS]', '決策樹分層順序設為 [COLS]'),
-  setLayer: t('use [COL] for layer [LAYER] of the tree', '決策樹第 [LAYER] 層用 [COL]'),
-  useAutoOrder: t('let the tree choose each layer automatically', '決策樹改回自動選擇每層的欄位'),
-  // 積木：機率
-  condition: t('[COL] is [YN]', '[COL] 為 [YN]'),
-  condAnd: t('[A] and [B]', '[A] 且 [B]'),
-  probability: t('chance (%) that the answer is [ANS] when [COND]', '在 [COND] 的情況下，答案為 [ANS] 的機率 (%)'),
-  // 積木：圖
-  showTree: t('show decision tree in new window', '在新視窗顯示決策樹'),
-  closeTree: t('close decision tree window', '關閉決策樹視窗'),
-  // 積木：預測
-  setInput: t('set [COL] of input to [VAL]', '預測資料的 [COL] 設為 [VAL]'),
-  clearInput: t('clear input', '清除預測資料'),
-  predict: t('prediction', '預測結果'),
-  predictText: t('predict with [TEXT]', '用 [TEXT] 預測'),
-  confidence: t('prediction confidence (%)', '預測信心 (%)'),
-  path: t('prediction path', '預測路徑'),
-  // 預設值
-  defData: t('Google data', 'Google 資料'),
-  defTarget: t('Play', '打網球'),
-  defFeatures: t('all', '全部'),
-  defCol: t('Outlook', '天氣'),
-  defVal: t('Sunny', '晴'),
-  defText: t('Outlook=Sunny, Temperature=70', '天氣=晴, 溫度=70'),
-  defOrder: t('Outlook, Wind', '天氣, 風'),
-  defCond: t('Outlook=Sunny, Wind=Strong', '天氣=晴, 風=有'),
-  // 是非答案統一成的文字
-  yes: t('Yes', '是'),
-  no: t('No', '否'),
-  // 選單
-  prop_depth: t('depth', '深度'),
-  prop_leaves: t('number of leaves', '葉子數'),
-  prop_nTrain: t('training rows', '訓練筆數'),
-  prop_nTest: t('testing rows', '測試筆數'),
-  prop_features: t('columns used', '用到的欄位'),
-  prop_target: t('column predicted', '預測的欄位'),
-  // 規則文字
-  rule_if: t('IF', '如果'),
-  rule_and: t('AND', '且'),
-  rule_then: t('THEN', '就'),
-  rule_always: t('ALWAYS', '一律'),
-  rule_rows: t('rows', '筆'),
-  // 狀態
-  st_noData: t('No data yet. Use "set data to" first.', '尚未設定資料，請先使用「設定資料為」'),
-  st_dataEmpty: t('Data is empty. Make sure the Google Sheet has been read.', '資料是空的，請確認已讀到 Google 試算表的資料'),
-  st_dataFormat: t('Data format not recognized. Put the Google Sheets data (JSON) here.', '看不懂這個資料，請放入 Google 試算表插件讀到的資料（JSON）'),
-  st_dataNoRows: t('The data has no rows.', '資料裡沒有任何一筆資料'),
-  st_dataReadyYN: t('Loaded {rows} rows, {cols} yes/no columns. (Training is turned off for now.)', '已讀入 {rows} 筆資料、{cols} 個是非欄位（訓練功能暫時關閉）'),
-  st_notYesNo: t('Column "{col}", row {line}: "{val}" is not a yes/no answer. Use Yes/No or True/False (numbers are not accepted).', '「{col}」第 {line} 列的「{val}」不是是非答案，請填 是／否、有／沒有、會／不會、對／錯 或 yes／no（不接受數字）'),
-  st_blankCell: t('Column "{col}", row {line} is blank. Every cell must be Yes or No.', '「{col}」第 {line} 列是空白，每一格都要填 是 或 否'),
-  st_dataReadyTree: t('Loaded {rows} rows, {cols} columns. The decision tree is ready (built from all rows).', '已讀入 {rows} 筆資料、{cols} 個欄位，決策樹已建好（用全部資料）'),
-  st_predicted: t('Prediction: {target} = {pred} (confidence {conf}%)', '預測結果：{target} = {pred}（信心 {conf}%）'),
-  st_orderTree: t('Loaded {rows} rows. The decision tree follows your layer order: {order}', '已讀入 {rows} 筆資料，決策樹已照你排的順序建好：{order}'),
-  st_badOrder: t('Layer order has column(s) not in the data: {missing}. Columns: {cols}. ' + 'To go back, use "let the tree choose each layer automatically".', '分層順序裡有找不到的欄位：{missing}，資料的欄位有：{cols}（要改回自動，請用「決策樹改回自動選擇每層的欄位」）'),
-  st_orderGap: t('Layer {n} has no column yet.', '第 {n} 層還沒設定欄位'),
-  st_orderDup: t('"{col}" is used in more than one layer.', '「{col}」同時放在好幾層，每個欄位只能用一次'),
-  st_orderHasTarget: t('"{col}" is the answer column, so it cannot be a layer.', '「{col}」是答案欄，不能放進分層順序'),
-  st_prob: t('{n} row(s) match {cond}; {hit} of them have {target} = {ans}. Chance: {p}%', '資料中符合「{cond}」的有 {n} 筆，其中 {hit} 筆「{target}」是「{ans}」，機率 {p}%'),
-  st_probAll: t('No condition: {hit} of all {n} rows have {target} = {ans}. Chance: {p}%', '沒有條件：全部 {n} 筆中有 {hit} 筆「{target}」是「{ans}」，機率 {p}%'),
-  st_badAnswer: t('"{target}" has no answer "{ans}". Answers: {list}', '「{target}」沒有「{ans}」這個答案，可以用：{list}'),
-  st_probNone: t('No rows match {cond}, so the chance cannot be calculated.', '資料中沒有符合「{cond}」的資料，算不出機率'),
-  st_badCond: t('Column "{col}" not found. Columns: {cols}', '條件裡的「{col}」找不到，資料的欄位有：{cols}'),
-  st_condNotNumber: t('"{col}" is a number column, but "{val}" is not a number.', '「{col}」是數字欄位，「{val}」不是數字'),
-  st_condBadValue: t('"{col}" has no value "{val}". Values: {list}', '「{col}」沒有「{val}」這個值，可以用：{list}'),
-  st_predictOp: t('To predict, give an exact value with "=" (for example {col}=70).', '預測要給確切的值，請用「=」（例如 {col}=70）'),
-  st_condOpText: t('"{col}" is a text column, so only "=" can be used.', '「{col}」是文字欄位，只能用「=」'),
-  st_trainingOff: t('Training is turned off for now.', '訓練功能暫時關閉'),
-  st_dataReady: t('Loaded {rows} rows, {cols} columns. Not trained yet.', '已讀入 {rows} 筆資料、{cols} 個欄位，尚未訓練'),
-  st_badTarget: t('Column to predict "{col}" not found. Columns: {cols}', '找不到要預測的欄位「{col}」，資料的欄位有：{cols}'),
-  st_badFeatures: t('Column(s) not found: {missing}. Columns: {cols}', '找不到欄位：{missing}，資料的欄位有：{cols}'),
-  st_tooFewRows: t('Not enough rows with a value in "{col}" (need at least 2).', '「{col}」有填值的資料太少（至少要 2 筆）'),
-  st_noFeatures: t('No usable columns for deciding.', '沒有可以用來判斷的欄位'),
-  st_trained: t('Trained: {nTrain} training rows, {nTest} testing rows, accuracy {acc}%', '已訓練：訓練 {nTrain} 筆、測試 {nTest} 筆，正確率 {acc}%'),
-  st_trainedNoTest: t('Trained on all {nTrain} rows (accuracy {acc}% on training data)', '已用全部 {nTrain} 筆資料訓練（訓練資料正確率 {acc}%）'),
-  st_skipped: t('; skipped: {list}', '；已略過：{list}'),
-  skip_unique: t('{col} (different in every row)', '{col}（每筆都不一樣）'),
-  skip_constant: t('{col} (same in every row)', '{col}（每筆都一樣）'),
-  st_noTree: t('Train the decision tree first.', '請先訓練決策樹'),
-  st_popup: t('Pop-up was blocked by the browser, so the tree is shown on this page. Allow pop-ups for this site to use a new window.', '瀏覽器擋住了彈出視窗，已改在本頁顯示；若要用新視窗，請允許本網站的彈出式視窗'),
-  st_unknownValue: t('{col} = "{val}" was not in the training data; used the majority at that point.', '訓練資料裡沒有 {col} =「{val}」，已用該處最多的答案'),
-  st_missing: t('Input is missing: {list}', '預測資料缺少：{list}'),
-  unknownMark: t('(not seen)', '（沒看過）')
+    title: t('Decision Tree', '決策樹'),
+
+    // 積木：資料
+    useSample: t('use sample data (play tennis)', '使用範例資料（打網球）'),
+    setData: t('set data to [DATA]', '設定資料為 [DATA]'),
+    setTarget: t('set column to predict to [COL]', '要預測的欄位設為 [COL]'),
+    setFeatures: t('set columns used for deciding to [COLS]', '用來判斷的欄位設為 [COLS]'),
+    columns: t('data columns', '資料的欄位'),
+    rowCount: t('number of data rows', '資料筆數'),
+
+    // 積木：訓練
+    setTrainPercent: t('use [P] % of data for training (rest for testing)', '訓練資料佔 [P] %（其餘用來測試）'),
+    setMaxDepth: t('set max tree depth to [D]', '樹的最大深度設為 [D]'),
+    train: t('train decision tree', '訓練決策樹'),
+    status: t('decision tree status', '決策樹狀態'),
+    accuracy: t('accuracy (%)', '正確率 (%)'),
+    info: t('decision tree [PROP]', '決策樹的 [PROP]'),
+    rules: t('decision tree rules', '決策樹規則'),
+
+    // 積木：分層順序
+    setLayerOrder: t('set tree layer order to [COLS]', '決策樹分層順序設為 [COLS]'),
+    setLayer: t('use [COL] for layer [LAYER] of the tree', '決策樹第 [LAYER] 層用 [COL]'),
+    useAutoOrder: t('let the tree choose each layer automatically', '決策樹改回自動選擇每層的欄位'),
+
+    // 積木：機率
+    condition: t('[COL] is [YN]', '[COL] 為 [YN]'),
+    condAnd: t('[A] and [B]', '[A] 且 [B]'),
+    probability: t('chance (%) that the answer is [ANS] when [COND]', '在 [COND] 的情況下，答案為 [ANS] 的機率 (%)'),
+
+    // 積木：圖
+    showTree: t('show decision tree in new window', '在新視窗顯示決策樹'),
+    closeTree: t('close decision tree window', '關閉決策樹視窗'),
+
+    // 積木：預測
+    setInput: t('set [COL] of input to [VAL]', '預測資料的 [COL] 設為 [VAL]'),
+    clearInput: t('clear input', '清除預測資料'),
+    predict: t('prediction', '預測結果'),
+    predictText: t('predict with [TEXT]', '用 [TEXT] 預測'),
+    confidence: t('prediction confidence (%)', '預測信心 (%)'),
+    path: t('prediction path', '預測路徑'),
+
+    // 預設值
+    defData: t('Google data', 'Google 資料'),
+    defTarget: t('Play', '打網球'),
+    defFeatures: t('all', '全部'),
+    defCol: t('Outlook', '天氣'),
+    defVal: t('Sunny', '晴'),
+    defText: t('Outlook=Sunny, Temperature=70', '天氣=晴, 溫度=70'),
+    defOrder: t('Outlook, Wind', '天氣, 風'),
+    defCond: t('Outlook=Sunny, Wind=Strong', '天氣=晴, 風=有'),
+
+    // 是非答案統一成的文字
+    yes: t('Yes', '是'),
+    no: t('No', '否'),
+
+    // 選單
+    prop_depth: t('depth', '深度'),
+    prop_leaves: t('number of leaves', '葉子數'),
+    prop_nTrain: t('training rows', '訓練筆數'),
+    prop_nTest: t('testing rows', '測試筆數'),
+    prop_features: t('columns used', '用到的欄位'),
+    prop_target: t('column predicted', '預測的欄位'),
+
+    // 規則文字
+    rule_if: t('IF', '如果'),
+    rule_and: t('AND', '且'),
+    rule_then: t('THEN', '就'),
+    rule_always: t('ALWAYS', '一律'),
+    rule_rows: t('rows', '筆'),
+
+    // 狀態
+    st_noData: t('No data yet. Use "set data to" first.', '尚未設定資料，請先使用「設定資料為」'),
+    st_dataEmpty: t('Data is empty. Make sure the Google Sheet has been read.', '資料是空的，請確認已讀到 Google 試算表的資料'),
+    st_dataFormat: t('Data format not recognized. Put the Google Sheets data (JSON) here.', '看不懂這個資料，請放入 Google 試算表插件讀到的資料（JSON）'),
+    st_dataNoRows: t('The data has no rows.', '資料裡沒有任何一筆資料'),
+    st_dataReadyYN: t('Loaded {rows} rows, {cols} yes/no columns. (Training is turned off for now.)',
+        '已讀入 {rows} 筆資料、{cols} 個是非欄位（訓練功能暫時關閉）'),
+    st_notYesNo: t('Column "{col}", row {line}: "{val}" is not a yes/no answer. Use Yes/No or True/False (numbers are not accepted).',
+        '「{col}」第 {line} 列的「{val}」不是是非答案，請填 是／否、有／沒有、會／不會、對／錯 或 yes／no（不接受數字）'),
+    st_blankCell: t('Column "{col}", row {line} is blank. Every cell must be Yes or No.',
+        '「{col}」第 {line} 列是空白，每一格都要填 是 或 否'),
+    st_dataReadyTree: t('Loaded {rows} rows, {cols} columns. The decision tree is ready (built from all rows).',
+        '已讀入 {rows} 筆資料、{cols} 個欄位，決策樹已建好（用全部資料）'),
+    st_predicted: t('Prediction: {target} = {pred} (confidence {conf}%)',
+        '預測結果：{target} = {pred}（信心 {conf}%）'),
+    st_orderTree: t('Loaded {rows} rows. The decision tree follows your layer order: {order}',
+        '已讀入 {rows} 筆資料，決策樹已照你排的順序建好：{order}'),
+    st_badOrder: t('Layer order has column(s) not in the data: {missing}. Columns: {cols}. ' +
+        'To go back, use "let the tree choose each layer automatically".',
+        '分層順序裡有找不到的欄位：{missing}，資料的欄位有：{cols}（要改回自動，請用「決策樹改回自動選擇每層的欄位」）'),
+    st_orderGap: t('Layer {n} has no column yet.', '第 {n} 層還沒設定欄位'),
+    st_orderDup: t('"{col}" is used in more than one layer.', '「{col}」同時放在好幾層，每個欄位只能用一次'),
+    st_orderHasTarget: t('"{col}" is the answer column, so it cannot be a layer.',
+        '「{col}」是答案欄，不能放進分層順序'),
+    st_prob: t('{n} row(s) match {cond}; {hit} of them have {target} = {ans}. Chance: {p}%',
+        '資料中符合「{cond}」的有 {n} 筆，其中 {hit} 筆「{target}」是「{ans}」，機率 {p}%'),
+    st_probAll: t('No condition: {hit} of all {n} rows have {target} = {ans}. Chance: {p}%',
+        '沒有條件：全部 {n} 筆中有 {hit} 筆「{target}」是「{ans}」，機率 {p}%'),
+    st_badAnswer: t('"{target}" has no answer "{ans}". Answers: {list}',
+        '「{target}」沒有「{ans}」這個答案，可以用：{list}'),
+    st_probNone: t('No rows match {cond}, so the chance cannot be calculated.',
+        '資料中沒有符合「{cond}」的資料，算不出機率'),
+    st_badCond: t('Column "{col}" not found. Columns: {cols}', '條件裡的「{col}」找不到，資料的欄位有：{cols}'),
+    st_condNotNumber: t('"{col}" is a number column, but "{val}" is not a number.',
+        '「{col}」是數字欄位，「{val}」不是數字'),
+    st_condBadValue: t('"{col}" has no value "{val}". Values: {list}',
+        '「{col}」沒有「{val}」這個值，可以用：{list}'),
+    st_predictOp: t('To predict, give an exact value with "=" (for example {col}=70).',
+        '預測要給確切的值，請用「=」（例如 {col}=70）'),
+    st_condOpText: t('"{col}" is a text column, so only "=" can be used.',
+        '「{col}」是文字欄位，只能用「=」'),
+    st_trainingOff: t('Training is turned off for now.', '訓練功能暫時關閉'),
+    st_dataReady: t('Loaded {rows} rows, {cols} columns. Not trained yet.', '已讀入 {rows} 筆資料、{cols} 個欄位，尚未訓練'),
+    st_badTarget: t('Column to predict "{col}" not found. Columns: {cols}', '找不到要預測的欄位「{col}」，資料的欄位有：{cols}'),
+    st_badFeatures: t('Column(s) not found: {missing}. Columns: {cols}', '找不到欄位：{missing}，資料的欄位有：{cols}'),
+    st_tooFewRows: t('Not enough rows with a value in "{col}" (need at least 2).', '「{col}」有填值的資料太少（至少要 2 筆）'),
+    st_noFeatures: t('No usable columns for deciding.', '沒有可以用來判斷的欄位'),
+    st_trained: t('Trained: {nTrain} training rows, {nTest} testing rows, accuracy {acc}%',
+        '已訓練：訓練 {nTrain} 筆、測試 {nTest} 筆，正確率 {acc}%'),
+    st_trainedNoTest: t('Trained on all {nTrain} rows (accuracy {acc}% on training data)',
+        '已用全部 {nTrain} 筆資料訓練（訓練資料正確率 {acc}%）'),
+    st_skipped: t('; skipped: {list}', '；已略過：{list}'),
+    skip_unique: t('{col} (different in every row)', '{col}（每筆都不一樣）'),
+    skip_constant: t('{col} (same in every row)', '{col}（每筆都一樣）'),
+    st_noTree: t('Train the decision tree first.', '請先訓練決策樹'),
+    st_popup: t('Pop-up was blocked by the browser, so the tree is shown on this page. Allow pop-ups for this site to use a new window.',
+        '瀏覽器擋住了彈出視窗，已改在本頁顯示；若要用新視窗，請允許本網站的彈出式視窗'),
+    st_unknownValue: t('{col} = "{val}" was not in the training data; used the majority at that point.',
+        '訓練資料裡沒有 {col} =「{val}」，已用該處最多的答案'),
+    st_missing: t('Input is missing: {list}', '預測資料缺少：{list}'),
+
+    unknownMark: t('(not seen)', '（沒看過）')
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/tree-view.js"
-/*!***********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/tree-view.js ***!
-  \***********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
@@ -81001,92 +80714,221 @@ module.exports = {
  * 頁面裡的程式寫在字串中，不會經過 babel，所以只用 ES5 寫法、
  * 不使用反引號與 ${}。
  */
-
+'use strict';
 
 // 類別顏色（不用橘色：橘色保留給預測路徑）
-const PALETTE = ['#4C97FF', '#59C059', '#9966FF', '#FF6680', '#0FBD8C', '#5CB1D6', '#CF63CF', '#8C6239', '#3D5A80', '#7F8C8D'];
+const PALETTE = ['#4C97FF', '#59C059', '#9966FF', '#FF6680', '#0FBD8C', '#5CB1D6', '#CF63CF', '#8C6239',
+    '#3D5A80', '#7F8C8D'];
+
 const TEXTS = {
-  'en': {
-    title: 'Decision Tree',
-    predicting: 'Predicting',
-    rows: 'rows',
-    train: 'train',
-    test: 'test',
-    accuracyTest: 'Test accuracy',
-    accuracyTrain: 'Training accuracy',
-    depth: 'depth',
-    leaves: 'leaves',
-    fit: 'Fit',
-    zoomIn: 'Zoom in',
-    zoomOut: 'Zoom out',
-    png: 'Download PNG',
-    result: 'Prediction',
-    confidence: 'confidence',
-    via: 'Path',
-    unknownValue: 'value not seen in training',
-    missing: 'missing',
-    hint: 'Scroll to zoom, drag to move',
-    stopHere: 'stopped here',
-    customOrder: ' (custom order: ',
-    customEnd: ')',
-    close: 'Close'
-  },
-  'zh-tw': {
-    title: '決策樹',
-    predicting: '預測',
-    rows: '筆',
-    train: '訓練',
-    test: '測試',
-    accuracyTest: '測試正確率',
-    accuracyTrain: '訓練資料正確率',
-    depth: '深度',
-    leaves: '葉子',
-    fit: '符合視窗',
-    zoomIn: '放大',
-    zoomOut: '縮小',
-    png: '下載圖片',
-    result: '預測結果',
-    confidence: '信心',
-    via: '路徑',
-    unknownValue: '訓練資料裡沒有這個值',
-    missing: '缺少',
-    hint: '滾輪縮放、拖曳移動',
-    stopHere: '停在這裡',
-    customOrder: '（自訂順序：',
-    customEnd: '）',
-    close: '關閉'
-  }
+    'en': {
+        title: 'Decision Tree',
+        predicting: 'Predicting',
+        rows: 'rows',
+        train: 'train',
+        test: 'test',
+        accuracyTest: 'Test accuracy',
+        accuracyTrain: 'Training accuracy',
+        depth: 'depth',
+        leaves: 'leaves',
+        fit: 'Fit',
+        zoomIn: 'Zoom in',
+        zoomOut: 'Zoom out',
+        png: 'Download PNG',
+        result: 'Prediction',
+        confidence: 'confidence',
+        via: 'Path',
+        unknownValue: 'value not seen in training',
+        missing: 'missing',
+        hint: 'Scroll to zoom, drag to move',
+        stopHere: 'stopped here',
+        customOrder: ' (custom order: ',
+        customEnd: ')',
+        close: 'Close'
+    },
+    'zh-tw': {
+        title: '決策樹',
+        predicting: '預測',
+        rows: '筆',
+        train: '訓練',
+        test: '測試',
+        accuracyTest: '測試正確率',
+        accuracyTrain: '訓練資料正確率',
+        depth: '深度',
+        leaves: '葉子',
+        fit: '符合視窗',
+        zoomIn: '放大',
+        zoomOut: '縮小',
+        png: '下載圖片',
+        result: '預測結果',
+        confidence: '信心',
+        via: '路徑',
+        unknownValue: '訓練資料裡沒有這個值',
+        missing: '缺少',
+        hint: '滾輪縮放、拖曳移動',
+        stopHere: '停在這裡',
+        customOrder: '（自訂順序：',
+        customEnd: '）',
+        close: '關閉'
+    }
 };
-const PAGE_CSS = ['*{box-sizing:border-box}', 'html,body{margin:0;height:100%;background:#F5F3FB;color:#2B2340;', 'font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC","Helvetica Neue",Arial,sans-serif}', 'body{display:flex;flex-direction:column}', 'header{background:linear-gradient(90deg,#2E1A78,#8A2BE2);color:#fff;padding:10px 16px;', 'display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}', 'header h1{font-size:18px;margin:0;font-weight:700}', '.stats{font-size:13px;opacity:.92}', '.tools{margin-left:auto;display:flex;gap:6px}', 'button{border:0;border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;', 'background:rgba(255,255,255,.18);color:#fff}', 'button:hover{background:rgba(255,255,255,.32)}', '.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 16px;font-size:13px;background:#fff;', 'border-bottom:1px solid #E3DDF3}', '.chip{display:inline-flex;align-items:center;gap:5px}', '.chip i{width:12px;height:12px;border-radius:3px;display:inline-block}', '.result{padding:8px 16px;background:#FFF4E5;border-bottom:1px solid #FFD8A8;font-size:14px}', '.result b{font-size:16px}', '.result .warn{color:#C0392B}', '#stage{flex:1;position:relative;overflow:hidden;cursor:grab}', '#stage.drag{cursor:grabbing}', '#stage svg{width:100%;height:100%;display:block}', '.hint{position:absolute;right:12px;bottom:8px;font-size:12px;color:#8A80A8;pointer-events:none}'].join('');
+
+const PAGE_CSS = [
+    '*{box-sizing:border-box}',
+    'html,body{margin:0;height:100%;background:#F5F3FB;color:#2B2340;',
+    'font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC","Helvetica Neue",Arial,sans-serif}',
+    'body{display:flex;flex-direction:column}',
+    'header{background:linear-gradient(90deg,#2E1A78,#8A2BE2);color:#fff;padding:10px 16px;',
+    'display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}',
+    'header h1{font-size:18px;margin:0;font-weight:700}',
+    '.stats{font-size:13px;opacity:.92}',
+    '.tools{margin-left:auto;display:flex;gap:6px}',
+    'button{border:0;border-radius:16px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;',
+    'background:rgba(255,255,255,.18);color:#fff}',
+    'button:hover{background:rgba(255,255,255,.32)}',
+    '.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 16px;font-size:13px;background:#fff;',
+    'border-bottom:1px solid #E3DDF3}',
+    '.chip{display:inline-flex;align-items:center;gap:5px}',
+    '.chip i{width:12px;height:12px;border-radius:3px;display:inline-block}',
+    '.result{padding:8px 16px;background:#FFF4E5;border-bottom:1px solid #FFD8A8;font-size:14px}',
+    '.result b{font-size:16px}',
+    '.result .warn{color:#C0392B}',
+    '#stage{flex:1;position:relative;overflow:hidden;cursor:grab}',
+    '#stage.drag{cursor:grabbing}',
+    '#stage svg{width:100%;height:100%;display:block}',
+    '.hint{position:absolute;right:12px;bottom:8px;font-size:12px;color:#8A80A8;pointer-events:none}'
+].join('');
 
 /* 以下是頁面裡執行的程式（ES5） */
-const PAGE_SCRIPT = ['(function(){', 'var D=window.__DT__,M=D.model,T=D.texts,H=D.highlight;', 'var FONT=\'"Microsoft JhengHei","PingFang TC","Noto Sans TC","Helvetica Neue",Arial,sans-serif\';', 'var NS="http://www.w3.org/2000/svg";', 'var color={};M.classes.forEach(function(c,i){color[c]=D.palette[i%D.palette.length];});', 'function tint(hex,a){var n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;', '  r=Math.round(r+(255-r)*a);g=Math.round(g+(255-g)*a);b=Math.round(b+(255-b)*a);', '  return "rgb("+r+","+g+","+b+")";}', 'function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);', '  for(var k in attrs){if(attrs.hasOwnProperty(k))e.setAttribute(k,attrs[k]);}', '  if(parent)parent.appendChild(e);return e;}', 'var ctx=document.createElement("canvas").getContext("2d");', 'function tw(text,size,bold){ctx.font=(bold?"700 ":"400 ")+size+"px "+FONT;return ctx.measureText(String(text)).width;}', 'function pct(x){return Math.round(x*1000)/10+"%";}', 'var hl={};if(H){H.nodeIds.forEach(function(id){hl[id]=true;});}', 'var lastId=H?H.nodeIds[H.nodeIds.length-1]:-1;',
-// 標題列
-'document.getElementById("ttl").textContent=T.title+"："+T.predicting+"「"+M.target+"」"+' + '(M.order?T.customOrder+M.order.join(" → ")+T.customEnd:"");', 'var acc=(M.accuracyOn==="test"?T.accuracyTest:T.accuracyTrain)+" "+pct(M.accuracy)+" ("+M.correct+"/"+M.nEval+")";', 'document.getElementById("stats").textContent=T.train+" "+M.nTrain+" "+T.rows+"、"+T.test+" "+M.nTest+" "+T.rows+"｜"+acc+"｜"+T.depth+" "+M.depth+"、"+T.leaves+" "+M.leaves;', 'var lg=document.getElementById("legend");M.classes.forEach(function(c){', '  var s=document.createElement("span");s.className="chip";var i=document.createElement("i");', '  i.style.background=color[c];s.appendChild(i);s.appendChild(document.createTextNode(M.target+" = "+c));lg.appendChild(s);});',
-// 預測結果列
-'if(H){var r=document.getElementById("result");r.style.display="block";', '  var html="<b>"+T.result+"："+esc(H.prediction)+"</b>（"+T.confidence+" "+pct(H.confidence)+"）";', '  if(H.path.length){html+="　"+T.via+"："+H.path.map(function(p){return esc(p.feature+" "+(p.op==="="?"= ":"")+p.label);}).join(" → ");}', '  if(H.unknown){html+="　<span class=warn>"+esc(H.unknown.feature+" = "+H.unknown.value)+"："+T.unknownValue+"，"+T.stopHere+"</span>";}', '  if(H.missing&&H.missing.length){html+="　<span class=warn>"+T.missing+"："+esc(H.missing.join("、"))+"</span>";}', '  r.innerHTML=html;}', 'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c];});}',
-// 量尺寸
-'var GAP=26,LEVEL=128;', 'function measure(n){', '  if(n.leaf){n.l1=String(n.prediction);n.l2=(n.counts[n.prediction]||0)+"/"+n.n+" "+T.rows+" · "+pct(n.confidence);', '    n.w=Math.max(96,tw(n.l1,17,true)+30,tw(n.l2,12,false)+24);}', '  else{n.l1=String(n.feature);n.l2=n.n+" "+T.rows;', '    n.w=Math.max(110,tw(n.l1,16,true)+30,tw(n.l2,12,false)+24);', '    n.children.forEach(function(c){c.lw=tw(c.label,13,true)+18;measure(c.node);});}', '  n.h=60;}', 'function span(n){', '  if(n.leaf){n.sw=n.w;return n.sw;}', '  var s=0;n.children.forEach(function(c,i){s+=Math.max(span(c.node),c.lw+8)+(i?GAP:0);});', '  n.sw=Math.max(n.w,s);return n.sw;}', 'function place(n,left,depth){', '  n.y=depth*LEVEL;', '  if(n.leaf){n.x=left+n.sw/2;return;}', '  var total=0;n.children.forEach(function(c,i){total+=Math.max(c.node.sw,c.lw+8)+(i?GAP:0);});', '  var x=left+(n.sw-total)/2;', '  n.children.forEach(function(c){var w=Math.max(c.node.sw,c.lw+8);place(c.node,x+(w-c.node.sw)/2,depth+1);x+=w+GAP;});', '  n.x=(n.children[0].node.x+n.children[n.children.length-1].node.x)/2;}', 'measure(M.tree);span(M.tree);place(M.tree,0,0);', 'var W=M.tree.sw,Hh=0;(function f(n){Hh=Math.max(Hh,n.y+n.h);if(!n.leaf)n.children.forEach(function(c){f(c.node);});})(M.tree);',
-// 畫圖
-'var svg=el("svg",{xmlns:NS,"font-family":FONT});', 'document.getElementById("stage").appendChild(svg);', 'var view=el("g",{},svg);var gl=el("g",{},view),gn=el("g",{},view),gt=el("g",{},view);', 'function draw(n){', '  if(!n.leaf){n.children.forEach(function(c){', '    var on=hl[n.id]&&hl[c.node.id];', '    var x1=n.x,y1=n.y+n.h,x2=c.node.x,y2=c.node.y,my=(y1+y2)/2;', '    el("path",{d:"M"+x1+","+y1+" C"+x1+","+my+" "+x2+","+my+" "+x2+","+y2,fill:"none",', '      stroke:on?"#FF8C1A":"#B9AEDA","stroke-width":on?5:2.2},gl);', '    var lx=x1+(x2-x1)*0.5,ly=my;', '    el("rect",{x:lx-c.lw/2,y:ly-12,width:c.lw,height:24,rx:12,fill:on?"#FF8C1A":"#FFFFFF",', '      stroke:on?"#FF8C1A":"#B9AEDA","stroke-width":1.5},gt);', '    var t=el("text",{x:lx,y:ly+4.5,"text-anchor":"middle","font-size":13,"font-weight":700,fill:on?"#FFFFFF":"#4B3F72"},gt);', '    t.textContent=c.label;draw(c.node);});}', '  var on=hl[n.id];var x=n.x-n.w/2,y=n.y;', '  var main=n.leaf?color[n.prediction]:"#5B3FB8";', '  if(on)el("rect",{x:x-5,y:y-5,width:n.w+10,height:n.h+10,rx:16,fill:"none",stroke:"#FF8C1A","stroke-width":4},gn);', '  el("rect",{x:x,y:y,width:n.w,height:n.h,rx:12,fill:n.leaf?tint(main,0.82):"#FFFFFF",stroke:main,"stroke-width":n.leaf?2.5:2},gn);', '  var t1=el("text",{x:n.x,y:y+24,"text-anchor":"middle","font-size":n.leaf?17:16,"font-weight":700,fill:n.leaf?main:"#2B2340"},gn);', '  t1.textContent=n.l1;', '  if(n.leaf){var t2=el("text",{x:n.x,y:y+45,"text-anchor":"middle","font-size":12,fill:"#5A5172"},gn);t2.textContent=n.l2;}', '  else{',
-// 類別比例條
-'    var bx=x+12,bw=n.w-24,by=y+36,acc0=0;', '    M.classes.forEach(function(c){var k=n.counts[c]||0;if(!k)return;var w=bw*k/n.n;', '      el("rect",{x:bx+acc0,y:by,width:w,height:7,fill:color[c]},gn);acc0+=w;});', '    el("rect",{x:bx,y:by,width:bw,height:7,rx:2,fill:"none",stroke:"#D8D0EE","stroke-width":1},gn);', '    var t3=el("text",{x:n.x,y:y+55,"text-anchor":"middle","font-size":11,fill:"#7A7096"},gn);t3.textContent=n.l2;}', '  if(n.id===lastId&&H&&H.unknown){var q=el("text",{x:x+n.w-4,y:y+4,"font-size":18,"font-weight":700,fill:"#C0392B"},gn);q.textContent="?";}', '}', 'draw(M.tree);',
-// 縮放與移動
-'var stage=document.getElementById("stage"),s=1,tx=0,ty=0,PAD=30;', 'function apply(){view.setAttribute("transform","translate("+tx+","+ty+") scale("+s+")");}', 'function fit(){var w=stage.clientWidth,h=stage.clientHeight;', '  s=Math.min((w-PAD*2)/W,(h-PAD*2)/Hh,1.6);if(!(s>0))s=1;', '  tx=(w-W*s)/2;ty=Math.max(PAD,(h-Hh*s)/2);apply();}', 'function zoomAt(f,cx,cy){var ns=Math.max(0.1,Math.min(6,s*f));tx=cx-(cx-tx)*ns/s;ty=cy-(cy-ty)*ns/s;s=ns;apply();}', 'stage.addEventListener("wheel",function(e){e.preventDefault();var r=stage.getBoundingClientRect();', '  zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);},{passive:false});', 'var drag=null;', 'stage.addEventListener("mousedown",function(e){drag={x:e.clientX,y:e.clientY,tx:tx,ty:ty};stage.className="drag";});', 'window.addEventListener("mousemove",function(e){if(!drag)return;tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;apply();});', 'window.addEventListener("mouseup",function(){drag=null;stage.className="";});', 'document.getElementById("fit").onclick=fit;', 'document.getElementById("zin").onclick=function(){zoomAt(1.25,stage.clientWidth/2,stage.clientHeight/2);};', 'document.getElementById("zout").onclick=function(){zoomAt(0.8,stage.clientWidth/2,stage.clientHeight/2);};', 'window.addEventListener("resize",fit);fit();',
-// 下載 PNG
-'document.getElementById("png").onclick=function(){', '  var P=24,sc=2,ex=svg.cloneNode(true);ex.setAttribute("width",(W+P*2)*sc);ex.setAttribute("height",(Hh+P*2)*sc);', '  ex.setAttribute("viewBox",(-P)+" "+(-P)+" "+(W+P*2)+" "+(Hh+P*2));ex.firstChild.setAttribute("transform","");', '  var bg=document.createElementNS(NS,"rect");bg.setAttribute("x",-P);bg.setAttribute("y",-P);', '  bg.setAttribute("width",W+P*2);bg.setAttribute("height",Hh+P*2);bg.setAttribute("fill","#FFFFFF");ex.insertBefore(bg,ex.firstChild);', '  var xml=new XMLSerializer().serializeToString(ex);var img=new Image();', '  img.onload=function(){var cv=document.createElement("canvas");cv.width=(W+P*2)*sc;cv.height=(Hh+P*2)*sc;', '    cv.getContext("2d").drawImage(img,0,0);var a=document.createElement("a");a.href=cv.toDataURL("image/png");', '    a.download="decision-tree.png";document.body.appendChild(a);a.click();document.body.removeChild(a);};', '  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml);};', 'window.__DT_READY__=true;', '})();'].join('\n');
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"]/g, c => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;'
-  })[c]);
+const PAGE_SCRIPT = [
+    '(function(){',
+    'var D=window.__DT__,M=D.model,T=D.texts,H=D.highlight;',
+    'var FONT=\'"Microsoft JhengHei","PingFang TC","Noto Sans TC","Helvetica Neue",Arial,sans-serif\';',
+    'var NS="http://www.w3.org/2000/svg";',
+    'var color={};M.classes.forEach(function(c,i){color[c]=D.palette[i%D.palette.length];});',
+    'function tint(hex,a){var n=parseInt(hex.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;',
+    '  r=Math.round(r+(255-r)*a);g=Math.round(g+(255-g)*a);b=Math.round(b+(255-b)*a);',
+    '  return "rgb("+r+","+g+","+b+")";}',
+    'function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);',
+    '  for(var k in attrs){if(attrs.hasOwnProperty(k))e.setAttribute(k,attrs[k]);}',
+    '  if(parent)parent.appendChild(e);return e;}',
+    'var ctx=document.createElement("canvas").getContext("2d");',
+    'function tw(text,size,bold){ctx.font=(bold?"700 ":"400 ")+size+"px "+FONT;return ctx.measureText(String(text)).width;}',
+    'function pct(x){return Math.round(x*1000)/10+"%";}',
+    'var hl={};if(H){H.nodeIds.forEach(function(id){hl[id]=true;});}',
+    'var lastId=H?H.nodeIds[H.nodeIds.length-1]:-1;',
+    // 標題列
+    'document.getElementById("ttl").textContent=T.title+"："+T.predicting+"「"+M.target+"」"+' +
+    '(M.order?T.customOrder+M.order.join(" → ")+T.customEnd:"");',
+    'var acc=(M.accuracyOn==="test"?T.accuracyTest:T.accuracyTrain)+" "+pct(M.accuracy)+" ("+M.correct+"/"+M.nEval+")";',
+    'document.getElementById("stats").textContent=T.train+" "+M.nTrain+" "+T.rows+"、"+T.test+" "+M.nTest+" "+T.rows+"｜"+acc+"｜"+T.depth+" "+M.depth+"、"+T.leaves+" "+M.leaves;',
+    'var lg=document.getElementById("legend");M.classes.forEach(function(c){',
+    '  var s=document.createElement("span");s.className="chip";var i=document.createElement("i");',
+    '  i.style.background=color[c];s.appendChild(i);s.appendChild(document.createTextNode(M.target+" = "+c));lg.appendChild(s);});',
+    // 預測結果列
+    'if(H){var r=document.getElementById("result");r.style.display="block";',
+    '  var html="<b>"+T.result+"："+esc(H.prediction)+"</b>（"+T.confidence+" "+pct(H.confidence)+"）";',
+    '  if(H.path.length){html+="　"+T.via+"："+H.path.map(function(p){return esc(p.feature+" "+(p.op==="="?"= ":"")+p.label);}).join(" → ");}',
+    '  if(H.unknown){html+="　<span class=warn>"+esc(H.unknown.feature+" = "+H.unknown.value)+"："+T.unknownValue+"，"+T.stopHere+"</span>";}',
+    '  if(H.missing&&H.missing.length){html+="　<span class=warn>"+T.missing+"："+esc(H.missing.join("、"))+"</span>";}',
+    '  r.innerHTML=html;}',
+    'function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c];});}',
+    // 量尺寸
+    'var GAP=26,LEVEL=128;',
+    'function measure(n){',
+    '  if(n.leaf){n.l1=String(n.prediction);n.l2=(n.counts[n.prediction]||0)+"/"+n.n+" "+T.rows+" · "+pct(n.confidence);',
+    '    n.w=Math.max(96,tw(n.l1,17,true)+30,tw(n.l2,12,false)+24);}',
+    '  else{n.l1=String(n.feature);n.l2=n.n+" "+T.rows;',
+    '    n.w=Math.max(110,tw(n.l1,16,true)+30,tw(n.l2,12,false)+24);',
+    '    n.children.forEach(function(c){c.lw=tw(c.label,13,true)+18;measure(c.node);});}',
+    '  n.h=60;}',
+    'function span(n){',
+    '  if(n.leaf){n.sw=n.w;return n.sw;}',
+    '  var s=0;n.children.forEach(function(c,i){s+=Math.max(span(c.node),c.lw+8)+(i?GAP:0);});',
+    '  n.sw=Math.max(n.w,s);return n.sw;}',
+    'function place(n,left,depth){',
+    '  n.y=depth*LEVEL;',
+    '  if(n.leaf){n.x=left+n.sw/2;return;}',
+    '  var total=0;n.children.forEach(function(c,i){total+=Math.max(c.node.sw,c.lw+8)+(i?GAP:0);});',
+    '  var x=left+(n.sw-total)/2;',
+    '  n.children.forEach(function(c){var w=Math.max(c.node.sw,c.lw+8);place(c.node,x+(w-c.node.sw)/2,depth+1);x+=w+GAP;});',
+    '  n.x=(n.children[0].node.x+n.children[n.children.length-1].node.x)/2;}',
+    'measure(M.tree);span(M.tree);place(M.tree,0,0);',
+    'var W=M.tree.sw,Hh=0;(function f(n){Hh=Math.max(Hh,n.y+n.h);if(!n.leaf)n.children.forEach(function(c){f(c.node);});})(M.tree);',
+    // 畫圖
+    'var svg=el("svg",{xmlns:NS,"font-family":FONT});',
+    'document.getElementById("stage").appendChild(svg);',
+    'var view=el("g",{},svg);var gl=el("g",{},view),gn=el("g",{},view),gt=el("g",{},view);',
+    'function draw(n){',
+    '  if(!n.leaf){n.children.forEach(function(c){',
+    '    var on=hl[n.id]&&hl[c.node.id];',
+    '    var x1=n.x,y1=n.y+n.h,x2=c.node.x,y2=c.node.y,my=(y1+y2)/2;',
+    '    el("path",{d:"M"+x1+","+y1+" C"+x1+","+my+" "+x2+","+my+" "+x2+","+y2,fill:"none",',
+    '      stroke:on?"#FF8C1A":"#B9AEDA","stroke-width":on?5:2.2},gl);',
+    '    var lx=x1+(x2-x1)*0.5,ly=my;',
+    '    el("rect",{x:lx-c.lw/2,y:ly-12,width:c.lw,height:24,rx:12,fill:on?"#FF8C1A":"#FFFFFF",',
+    '      stroke:on?"#FF8C1A":"#B9AEDA","stroke-width":1.5},gt);',
+    '    var t=el("text",{x:lx,y:ly+4.5,"text-anchor":"middle","font-size":13,"font-weight":700,fill:on?"#FFFFFF":"#4B3F72"},gt);',
+    '    t.textContent=c.label;draw(c.node);});}',
+    '  var on=hl[n.id];var x=n.x-n.w/2,y=n.y;',
+    '  var main=n.leaf?color[n.prediction]:"#5B3FB8";',
+    '  if(on)el("rect",{x:x-5,y:y-5,width:n.w+10,height:n.h+10,rx:16,fill:"none",stroke:"#FF8C1A","stroke-width":4},gn);',
+    '  el("rect",{x:x,y:y,width:n.w,height:n.h,rx:12,fill:n.leaf?tint(main,0.82):"#FFFFFF",stroke:main,"stroke-width":n.leaf?2.5:2},gn);',
+    '  var t1=el("text",{x:n.x,y:y+24,"text-anchor":"middle","font-size":n.leaf?17:16,"font-weight":700,fill:n.leaf?main:"#2B2340"},gn);',
+    '  t1.textContent=n.l1;',
+    '  if(n.leaf){var t2=el("text",{x:n.x,y:y+45,"text-anchor":"middle","font-size":12,fill:"#5A5172"},gn);t2.textContent=n.l2;}',
+    '  else{',
+    // 類別比例條
+    '    var bx=x+12,bw=n.w-24,by=y+36,acc0=0;',
+    '    M.classes.forEach(function(c){var k=n.counts[c]||0;if(!k)return;var w=bw*k/n.n;',
+    '      el("rect",{x:bx+acc0,y:by,width:w,height:7,fill:color[c]},gn);acc0+=w;});',
+    '    el("rect",{x:bx,y:by,width:bw,height:7,rx:2,fill:"none",stroke:"#D8D0EE","stroke-width":1},gn);',
+    '    var t3=el("text",{x:n.x,y:y+55,"text-anchor":"middle","font-size":11,fill:"#7A7096"},gn);t3.textContent=n.l2;}',
+    '  if(n.id===lastId&&H&&H.unknown){var q=el("text",{x:x+n.w-4,y:y+4,"font-size":18,"font-weight":700,fill:"#C0392B"},gn);q.textContent="?";}',
+    '}',
+    'draw(M.tree);',
+    // 縮放與移動
+    'var stage=document.getElementById("stage"),s=1,tx=0,ty=0,PAD=30;',
+    'function apply(){view.setAttribute("transform","translate("+tx+","+ty+") scale("+s+")");}',
+    'function fit(){var w=stage.clientWidth,h=stage.clientHeight;',
+    '  s=Math.min((w-PAD*2)/W,(h-PAD*2)/Hh,1.6);if(!(s>0))s=1;',
+    '  tx=(w-W*s)/2;ty=Math.max(PAD,(h-Hh*s)/2);apply();}',
+    'function zoomAt(f,cx,cy){var ns=Math.max(0.1,Math.min(6,s*f));tx=cx-(cx-tx)*ns/s;ty=cy-(cy-ty)*ns/s;s=ns;apply();}',
+    'stage.addEventListener("wheel",function(e){e.preventDefault();var r=stage.getBoundingClientRect();',
+    '  zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top);},{passive:false});',
+    'var drag=null;',
+    'stage.addEventListener("mousedown",function(e){drag={x:e.clientX,y:e.clientY,tx:tx,ty:ty};stage.className="drag";});',
+    'window.addEventListener("mousemove",function(e){if(!drag)return;tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;apply();});',
+    'window.addEventListener("mouseup",function(){drag=null;stage.className="";});',
+    'document.getElementById("fit").onclick=fit;',
+    'document.getElementById("zin").onclick=function(){zoomAt(1.25,stage.clientWidth/2,stage.clientHeight/2);};',
+    'document.getElementById("zout").onclick=function(){zoomAt(0.8,stage.clientWidth/2,stage.clientHeight/2);};',
+    'window.addEventListener("resize",fit);fit();',
+    // 下載 PNG
+    'document.getElementById("png").onclick=function(){',
+    '  var P=24,sc=2,ex=svg.cloneNode(true);ex.setAttribute("width",(W+P*2)*sc);ex.setAttribute("height",(Hh+P*2)*sc);',
+    '  ex.setAttribute("viewBox",(-P)+" "+(-P)+" "+(W+P*2)+" "+(Hh+P*2));ex.firstChild.setAttribute("transform","");',
+    '  var bg=document.createElementNS(NS,"rect");bg.setAttribute("x",-P);bg.setAttribute("y",-P);',
+    '  bg.setAttribute("width",W+P*2);bg.setAttribute("height",Hh+P*2);bg.setAttribute("fill","#FFFFFF");ex.insertBefore(bg,ex.firstChild);',
+    '  var xml=new XMLSerializer().serializeToString(ex);var img=new Image();',
+    '  img.onload=function(){var cv=document.createElement("canvas");cv.width=(W+P*2)*sc;cv.height=(Hh+P*2)*sc;',
+    '    cv.getContext("2d").drawImage(img,0,0);var a=document.createElement("a");a.href=cv.toDataURL("image/png");',
+    '    a.download="decision-tree.png";document.body.appendChild(a);a.click();document.body.removeChild(a);};',
+    '  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(xml);};',
+    'window.__DT_READY__=true;',
+    '})();'
+].join('\n');
+
+function escapeHtml (s) {
+    return String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 }
 
 /** JSON 放進 <script> 時避免 </script> 提早結束 */
-function safeJson(obj) {
-  return JSON.stringify(obj).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+function safeJson (obj) {
+    return JSON.stringify(obj)
+        .replace(/</g, '\\u003c')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
 }
 
 /**
@@ -81094,59 +80936,56 @@ function safeJson(obj) {
  * @param {object} [opts] {locale: 'zh-tw'|'en', highlight: predict() 的結果（另加 prediction）}
  * @returns {string} 完整 HTML
  */
-function buildHtml(model, opts) {
-  opts = opts || {};
-  const locale = opts.locale === 'zh-tw' ? 'zh-tw' : 'en';
-  const texts = TEXTS[locale];
-  const highlight = opts.highlight ? {
-    nodeIds: opts.highlight.nodeIds,
-    prediction: opts.highlight.prediction,
-    confidence: opts.highlight.confidence,
-    path: opts.highlight.path.map(p => ({
-      feature: p.feature,
-      label: p.label,
-      op: p.op
-    })),
-    unknown: opts.highlight.unknown,
-    missing: opts.highlight.missing
-  } : null;
-  const data = {
-    model: {
-      target: model.target,
-      classes: model.classes,
-      tree: model.tree,
-      nTrain: model.nTrain,
-      nTest: model.nTest,
-      accuracy: model.accuracy,
-      accuracyOn: model.accuracyOn,
-      correct: model.correct,
-      nEval: model.nEval,
-      depth: model.depth,
-      leaves: model.leaves,
-      order: model.order || null
-    },
-    texts,
-    highlight,
-    palette: PALETTE
-  };
-  const title = "".concat(texts.title, " - ").concat(model.target);
-  return ['<!DOCTYPE html>', "<html lang=\"".concat(locale === 'zh-tw' ? 'zh-Hant-TW' : 'en', "\"><head><meta charset=\"UTF-8\">"), '<meta name="viewport" content="width=device-width, initial-scale=1">', "<title>".concat(escapeHtml(title), "</title><style>").concat(PAGE_CSS, "</style></head><body>"), '<header><h1 id="ttl"></h1><span class="stats" id="stats"></span><span class="tools">', "<button id=\"zout\">".concat(texts.zoomOut, "</button><button id=\"zin\">").concat(texts.zoomIn, "</button>"), "<button id=\"fit\">".concat(texts.fit, "</button><button id=\"png\">").concat(texts.png, "</button></span></header>"), '<div class="legend" id="legend"></div>', '<div class="result" id="result" style="display:none"></div>', "<div id=\"stage\"><span class=\"hint\">".concat(texts.hint, "</span></div>"), "<script>window.__DT__=".concat(safeJson(data), ";</script>"), "<script>".concat(PAGE_SCRIPT, "</script>"), '</body></html>'].join('\n');
+function buildHtml (model, opts) {
+    opts = opts || {};
+    const locale = opts.locale === 'zh-tw' ? 'zh-tw' : 'en';
+    const texts = TEXTS[locale];
+    const highlight = opts.highlight ? {
+        nodeIds: opts.highlight.nodeIds,
+        prediction: opts.highlight.prediction,
+        confidence: opts.highlight.confidence,
+        path: opts.highlight.path.map(p => ({feature: p.feature, label: p.label, op: p.op})),
+        unknown: opts.highlight.unknown,
+        missing: opts.highlight.missing
+    } : null;
+    const data = {
+        model: {
+            target: model.target, classes: model.classes, tree: model.tree,
+            nTrain: model.nTrain, nTest: model.nTest, accuracy: model.accuracy, accuracyOn: model.accuracyOn,
+            correct: model.correct, nEval: model.nEval, depth: model.depth, leaves: model.leaves,
+            order: model.order || null
+        },
+        texts,
+        highlight,
+        palette: PALETTE
+    };
+    const title = `${texts.title} - ${model.target}`;
+    return [
+        '<!DOCTYPE html>',
+        `<html lang="${locale === 'zh-tw' ? 'zh-Hant-TW' : 'en'}"><head><meta charset="UTF-8">`,
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        `<title>${escapeHtml(title)}</title><style>${PAGE_CSS}</style></head><body>`,
+        '<header><h1 id="ttl"></h1><span class="stats" id="stats"></span><span class="tools">',
+        `<button id="zout">${texts.zoomOut}</button><button id="zin">${texts.zoomIn}</button>`,
+        `<button id="fit">${texts.fit}</button><button id="png">${texts.png}</button></span></header>`,
+        '<div class="legend" id="legend"></div>',
+        '<div class="result" id="result" style="display:none"></div>',
+        `<div id="stage"><span class="hint">${texts.hint}</span></div>`,
+        `<script>window.__DT__=${safeJson(data)};</script>`,
+        `<script>${PAGE_SCRIPT}</script>`,
+        '</body></html>'
+    ].join('\n');
 }
-module.exports = {
-  buildHtml,
-  PALETTE,
-  TEXTS
-};
+
+module.exports = {buildHtml, PALETTE, TEXTS};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/value-field.js"
-/*!*************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_decisionTree/value-field.js ***!
-  \*************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
@@ -81160,132 +80999,137 @@ module.exports = {
  * 往上找到 Blockly.Field，自己註冊。找不到時（例如在 Node 測試、編輯器還沒載入）回傳 false，
  * 插件改用一般文字格。
  */
-
+'use strict';
 
 const KEY = 'value'; // getInfo 的 customFieldTypes 名稱
 const SHADOW_TYPE = 'decisionTree_value';
 const FIELD_TYPE = 'field_decisionTree_value';
 const COLUMN_MENU = 'decisionTree_menu_columns';
 const VALUE_INPUTS = ['VAL', 'YN'];
+
 let registered = false;
 let source = null; // 提供選項的插件物件：{valueOptions(col) → string[]}
 
-function workspaces(win) {
-  const B = win && win.Blockly;
-  if (!B || typeof B.getMainWorkspace !== 'function') return [];
-  let ws = null;
-  try {
-    ws = B.getMainWorkspace();
-  } catch (e) {
-    return [];
-  }
-  if (!ws) return [];
-  const list = [ws];
-  const fly = typeof ws.getFlyout === 'function' ? ws.getFlyout() : null;
-  if (fly && typeof fly.getWorkspace === 'function' && fly.getWorkspace()) list.push(fly.getWorkspace());
-  return list;
+function workspaces (win) {
+    const B = win && win.Blockly;
+    if (!B || typeof B.getMainWorkspace !== 'function') return [];
+    let ws = null;
+    try {
+        ws = B.getMainWorkspace();
+    } catch (e) {
+        return [];
+    }
+    if (!ws) return [];
+    const list = [ws];
+    const fly = typeof ws.getFlyout === 'function' ? ws.getFlyout() : null;
+    if (fly && typeof fly.getWorkspace === 'function' && fly.getWorkspace()) list.push(fly.getWorkspace());
+    return list;
 }
 
 /** 從畫面上的積木欄位往上找 Blockly.Field（有 register 和 TYPE_MAP_ 的那個類別） */
-function findFieldClass(list) {
-  for (const ws of list) {
-    const blocks = typeof ws.getAllBlocks === 'function' ? ws.getAllBlocks() : [];
-    for (const b of blocks) {
-      for (const input of b.inputList || []) {
-        for (const f of input.fieldRow || []) {
-          let C = f && f.constructor;
-          while (C) {
-            if (typeof C.register === 'function' && C.TYPE_MAP_) return C;
-            C = C.superClass_ && C.superClass_.constructor;
-          }
+function findFieldClass (list) {
+    for (const ws of list) {
+        const blocks = typeof ws.getAllBlocks === 'function' ? ws.getAllBlocks() : [];
+        for (const b of blocks) {
+            for (const input of b.inputList || []) {
+                for (const f of input.fieldRow || []) {
+                    let C = f && f.constructor;
+                    while (C) {
+                        if (typeof C.register === 'function' && C.TYPE_MAP_) return C;
+                        C = C.superClass_ && C.superClass_.constructor;
+                    }
+                }
+            }
         }
-      }
     }
-  }
-  return null;
+    return null;
 }
 
 /** 這個「值」格子前面選的欄位；前面放的不是欄位選單（例如放了變數）時回傳 null */
-function columnOf(field) {
-  const block = field && field.sourceBlock_;
-  const parent = block && typeof block.getParent === 'function' ? block.getParent() : null;
-  if (!parent || typeof parent.getInputTargetBlock !== 'function') return null;
-  const colBlock = parent.getInputTargetBlock('COL');
-  if (!colBlock || colBlock.type !== COLUMN_MENU) return null;
-  return colBlock.getFieldValue('columns');
+function columnOf (field) {
+    const block = field && field.sourceBlock_;
+    const parent = block && typeof block.getParent === 'function' ? block.getParent() : null;
+    if (!parent || typeof parent.getInputTargetBlock !== 'function') return null;
+    const colBlock = parent.getInputTargetBlock('COL');
+    if (!colBlock || colBlock.type !== COLUMN_MENU) return null;
+    return colBlock.getFieldValue('columns');
 }
-function optionsFor(field) {
-  const col = columnOf(field);
-  if (col === null || !source) return [];
-  return source.valueOptions(col).map(v => [v, v]);
+
+function optionsFor (field) {
+    const col = columnOf(field);
+    if (col === null || !source) return [];
+    return source.valueOptions(col).map(v => [v, v]);
 }
-function makeField(TextDropdown) {
-  const f = new TextDropdown('', function () {
-    return optionsFor(this);
-  });
-  // scratch-blocks 的 FieldTextDropdown 少了這兩個方法（按箭頭時會用到），在這裡補上
-  f.getOptions = function () {
-    return optionsFor(this);
-  };
-  f.onItemSelected = function (menu, menuItem) {
-    let value = menuItem.getValue();
-    if (this.sourceBlock_) value = this.callValidator(value);
-    if (value !== null) this.setValue(value);
-  };
-  // 外觀和一般的白色輸入格一樣（VM 給自訂格子的是插件的紫色）
-  const init = f.init;
-  f.init = function () {
-    init.call(this);
-    const b = this.sourceBlock_;
-    if (b && typeof b.setColour === 'function' && b.isShadow && b.isShadow()) {
-      b.setColour('#FFFFFF', '#FFFFFF', '#FFFFFF');
+
+function makeField (TextDropdown) {
+    const f = new TextDropdown('', function () {
+        return optionsFor(this);
+    });
+    // scratch-blocks 的 FieldTextDropdown 少了這兩個方法（按箭頭時會用到），在這裡補上
+    f.getOptions = function () {
+        return optionsFor(this);
+    };
+    f.onItemSelected = function (menu, menuItem) {
+        let value = menuItem.getValue();
+        if (this.sourceBlock_) value = this.callValidator(value);
+        if (value !== null) this.setValue(value);
+    };
+    // 外觀和一般的白色輸入格一樣（VM 給自訂格子的是插件的紫色）
+    const init = f.init;
+    f.init = function () {
+        init.call(this);
+        const b = this.sourceBlock_;
+        if (b && typeof b.setColour === 'function' && b.isShadow && b.isShadow()) {
+            b.setColour('#FFFFFF', '#FFFFFF', '#FFFFFF');
+        }
+    };
+    const position = f.positionArrow;
+    // 沒有選項（數字欄位）就不顯示箭頭
+    f.positionArrow = function (x) {
+        const has = optionsFor(this).length > 0;
+        if (this.arrow_) this.arrow_.style.display = has ? '' : 'none';
+        return has ? position.call(this, x) : 0;
+    };
+    return f;
+}
+
+function rerender (block) {
+    if (block && typeof block.render === 'function') {
+        try {
+            block.render();
+        } catch (e) { /* 積木還沒放到畫面上 */ }
     }
-  };
-  const position = f.positionArrow;
-  // 沒有選項（數字欄位）就不顯示箭頭
-  f.positionArrow = function (x) {
-    const has = optionsFor(this).length > 0;
-    if (this.arrow_) this.arrow_.style.display = has ? '' : 'none';
-    return has ? position.call(this, x) : 0;
-  };
-  return f;
-}
-function rerender(block) {
-  if (block && typeof block.render === 'function') {
-    try {
-      block.render();
-    } catch (e) {/* 積木還沒放到畫面上 */}
-  }
 }
 
 /** 換了欄位 → 值換成新欄位的選項 */
-function onChange(ws, e) {
-  if (!e || e.type !== 'change' || e.element !== 'field') return;
-  const block = ws.getBlockById(e.blockId);
-  if (!block || block.type !== COLUMN_MENU) return;
-  const parent = block.getParent();
-  if (!parent) return;
-  VALUE_INPUTS.forEach(name => {
-    const vb = parent.getInput(name) ? parent.getInputTargetBlock(name) : null;
-    if (!vb || vb.type !== SHADOW_TYPE) return;
-    const field = vb.getField(FIELD_TYPE);
-    if (!field) return;
-    const opts = optionsFor(field);
-    const cur = field.getValue();
-    if (opts.length) {
-      if (!opts.some(o => o[1] === cur)) field.setValue(opts[0][1]);
-    } else if (!/^\s*(>=|<=|>|<|=)?\s*-?\d/.test(String(cur))) {
-      field.setValue('');
-    }
-    rerender(vb);
-  });
+function onChange (ws, e) {
+    if (!e || e.type !== 'change' || e.element !== 'field') return;
+    const block = ws.getBlockById(e.blockId);
+    if (!block || block.type !== COLUMN_MENU) return;
+    const parent = block.getParent();
+    if (!parent) return;
+    VALUE_INPUTS.forEach(name => {
+        const vb = parent.getInput(name) ? parent.getInputTargetBlock(name) : null;
+        if (!vb || vb.type !== SHADOW_TYPE) return;
+        const field = vb.getField(FIELD_TYPE);
+        if (!field) return;
+        const opts = optionsFor(field);
+        const cur = field.getValue();
+        if (opts.length) {
+            if (!opts.some(o => o[1] === cur)) field.setValue(opts[0][1]);
+        } else if (!/^\s*(>=|<=|>|<|=)?\s*-?\d/.test(String(cur))) {
+            field.setValue('');
+        }
+        rerender(vb);
+    });
 }
-function listen(list) {
-  list.forEach(ws => {
-    if (ws.__osepDecisionTreeValue || typeof ws.addChangeListener !== 'function') return;
-    ws.__osepDecisionTreeValue = true;
-    ws.addChangeListener(e => onChange(ws, e));
-  });
+
+function listen (list) {
+    list.forEach(ws => {
+        if (ws.__osepDecisionTreeValue || typeof ws.addChangeListener !== 'function') return;
+        ws.__osepDecisionTreeValue = true;
+        ws.addChangeListener(e => onChange(ws, e));
+    });
 }
 
 /**
@@ -81294,39 +81138,33 @@ function listen(list) {
  * @param {object} win window
  * @returns {boolean} 可以用自訂格子了
  */
-function setup(ext, win) {
-  source = ext;
-  const list = workspaces(win);
-  if (registered) {
+function setup (ext, win) {
+    source = ext;
+    const list = workspaces(win);
+    if (registered) {
+        listen(list);
+        return true;
+    }
+    const Field = findFieldClass(list);
+    const TextDropdown = Field && Field.TYPE_MAP_.field_textdropdown;
+    if (!TextDropdown) return false;
+    Field.register(FIELD_TYPE, {fromJson: () => makeField(TextDropdown)});
+    registered = true;
     listen(list);
     return true;
-  }
-  const Field = findFieldClass(list);
-  const TextDropdown = Field && Field.TYPE_MAP_.field_textdropdown;
-  if (!TextDropdown) return false;
-  Field.register(FIELD_TYPE, {
-    fromJson: () => makeField(TextDropdown)
-  });
-  registered = true;
-  listen(list);
-  return true;
 }
 
 /** 資料換了：畫面上的值格子重畫（箭頭有沒有要跟著變） */
-function refresh(win) {
-  workspaces(win).forEach(ws => {
-    (ws.getAllBlocks ? ws.getAllBlocks() : []).forEach(b => {
-      if (b.type === SHADOW_TYPE) rerender(b);
+function refresh (win) {
+    workspaces(win).forEach(ws => {
+        (ws.getAllBlocks ? ws.getAllBlocks() : []).forEach(b => {
+            if (b.type === SHADOW_TYPE) rerender(b);
+        });
     });
-  });
 }
-module.exports = {
-  setup,
-  refresh,
-  KEY,
-  SHADOW_TYPE,
-  FIELD_TYPE
-};
+
+module.exports = {setup, refresh, KEY, SHADOW_TYPE, FIELD_TYPE};
+
 
 /***/ },
 
@@ -82563,10 +82401,8 @@ module.exports = Scratch3Ev3Blocks;
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/face-core.js"
-/*!**********************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/face-core.js ***!
-  \**********************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -82585,33 +82421,34 @@ const EMOTIONS = ['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 's
 
 /** 把 x 從 [lo, hi] 線性對應到 [0, 1]，超出範圍就截斷 */
 const ramp = (x, lo, hi) => {
-  if (!(x > lo)) return 0;
-  if (x >= hi) return 1;
-  return (x - lo) / (hi - lo);
+    if (!(x > lo)) return 0;
+    if (x >= hi) return 1;
+    return (x - lo) / (hi - lo);
 };
+
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
 /** 取 blendshape 值，沒有就是 0 */
-const g = (bs, name) => typeof bs[name] === 'number' ? bs[name] : 0;
+const g = (bs, name) => (typeof bs[name] === 'number' ? bs[name] : 0);
 /** 左右平均 */
-const lr = (bs, base) => (g(bs, "".concat(base, "Left")) + g(bs, "".concat(base, "Right"))) / 2;
+const lr = (bs, base) => (g(bs, `${base}Left`) + g(bs, `${base}Right`)) / 2;
 
 /** 從 blendshape 整理出規則會用到的特徵（0～1） */
 const features = bs => ({
-  smile: lr(bs, 'mouthSmile'),
-  cheekSquint: lr(bs, 'cheekSquint'),
-  frown: lr(bs, 'mouthFrown'),
-  browDown: lr(bs, 'browDown'),
-  browInnerUp: g(bs, 'browInnerUp'),
-  browOuterUp: lr(bs, 'browOuterUp'),
-  eyeWide: lr(bs, 'eyeWide'),
-  eyeSquint: lr(bs, 'eyeSquint'),
-  jawOpen: g(bs, 'jawOpen'),
-  sneer: lr(bs, 'noseSneer'),
-  upperUp: lr(bs, 'mouthUpperUp'),
-  stretch: lr(bs, 'mouthStretch'),
-  press: lr(bs, 'mouthPress'),
-  shrugLower: g(bs, 'mouthShrugLower')
+    smile: lr(bs, 'mouthSmile'),
+    cheekSquint: lr(bs, 'cheekSquint'),
+    frown: lr(bs, 'mouthFrown'),
+    browDown: lr(bs, 'browDown'),
+    browInnerUp: g(bs, 'browInnerUp'),
+    browOuterUp: lr(bs, 'browOuterUp'),
+    eyeWide: lr(bs, 'eyeWide'),
+    eyeSquint: lr(bs, 'eyeSquint'),
+    jawOpen: g(bs, 'jawOpen'),
+    sneer: lr(bs, 'noseSneer'),
+    upperUp: lr(bs, 'mouthUpperUp'),
+    stretch: lr(bs, 'mouthStretch'),
+    press: lr(bs, 'mouthPress'),
+    shrugLower: g(bs, 'mouthShrugLower')
 });
 
 /**
@@ -82619,18 +82456,35 @@ const features = bs => ({
  * ramp(特徵, 開始算的值, 算滿分的值)
  */
 const RULES = {
-  // 嘴角上揚 + 臉頰上推
-  happy: f => clamp01(ramp(f.smile, 0.15, 0.6) * 0.85 + ramp(f.cheekSquint, 0.1, 0.5) * 0.15),
-  // 眉毛上揚 + 張嘴（或眼睛睜大）
-  surprised: f => clamp01(ramp((f.browInnerUp + f.browOuterUp) / 2, 0.15, 0.55) * 0.5 + ramp(f.jawOpen, 0.1, 0.5) * 0.35 + ramp(f.eyeWide, 0.1, 0.4) * 0.15),
-  // 眼睛睜大 + 嘴角往兩側拉 + 眉頭上揚
-  fearful: f => clamp01(ramp(f.eyeWide, 0.1, 0.4) * 0.4 + ramp(f.stretch, 0.1, 0.4) * 0.4 + ramp(f.browInnerUp, 0.15, 0.5) * 0.2),
-  // 嘴角下垂 + 眉頭上揚（嘴巴張開時比較不像難過）
-  sad: f => clamp01((ramp(f.frown, 0.05, 0.3) * 0.55 + ramp(f.browInnerUp, 0.15, 0.5) * 0.3 + ramp(f.shrugLower, 0.1, 0.4) * 0.15) * (1 - ramp(f.jawOpen, 0.15, 0.5))),
-  // 皺眉（眉毛往下）+ 抿嘴 + 瞇眼
-  angry: f => clamp01(ramp(f.browDown, 0.1, 0.45) * 0.7 + ramp(f.press, 0.1, 0.4) * 0.15 + ramp(f.eyeSquint, 0.2, 0.6) * 0.15),
-  // 皺鼻子 + 上唇上揚
-  disgusted: f => clamp01(ramp(f.sneer, 0.05, 0.35) * 0.7 + ramp(f.upperUp, 0.05, 0.35) * 0.3)
+    // 嘴角上揚 + 臉頰上推
+    happy: f => clamp01(ramp(f.smile, 0.15, 0.6) * 0.85 + ramp(f.cheekSquint, 0.1, 0.5) * 0.15),
+    // 眉毛上揚 + 張嘴（或眼睛睜大）
+    surprised: f => clamp01(
+        ramp((f.browInnerUp + f.browOuterUp) / 2, 0.15, 0.55) * 0.5 +
+        ramp(f.jawOpen, 0.1, 0.5) * 0.35 +
+        ramp(f.eyeWide, 0.1, 0.4) * 0.15
+    ),
+    // 眼睛睜大 + 嘴角往兩側拉 + 眉頭上揚
+    fearful: f => clamp01(
+        ramp(f.eyeWide, 0.1, 0.4) * 0.4 +
+        ramp(f.stretch, 0.1, 0.4) * 0.4 +
+        ramp(f.browInnerUp, 0.15, 0.5) * 0.2
+    ),
+    // 嘴角下垂 + 眉頭上揚（嘴巴張開時比較不像難過）
+    sad: f => clamp01(
+        (ramp(f.frown, 0.05, 0.3) * 0.55 +
+         ramp(f.browInnerUp, 0.15, 0.5) * 0.3 +
+         ramp(f.shrugLower, 0.1, 0.4) * 0.15) *
+        (1 - ramp(f.jawOpen, 0.15, 0.5))
+    ),
+    // 皺眉（眉毛往下）+ 抿嘴 + 瞇眼
+    angry: f => clamp01(
+        ramp(f.browDown, 0.1, 0.45) * 0.7 +
+        ramp(f.press, 0.1, 0.4) * 0.15 +
+        ramp(f.eyeSquint, 0.2, 0.6) * 0.15
+    ),
+    // 皺鼻子 + 上唇上揚
+    disgusted: f => clamp01(ramp(f.sneer, 0.05, 0.35) * 0.7 + ramp(f.upperUp, 0.05, 0.35) * 0.3)
 };
 
 /** 其他表情的最高分低於這個值時，判定為「平靜」 */
@@ -82642,86 +82496,84 @@ const NEUTRAL_THRESHOLD = 0.35;
  * @returns {{scores: object, emotion: string, confidence: number}}
  */
 const computeEmotions = bs => {
-  const f = features(bs || {});
-  const scores = {};
-  let maxOther = 0;
-  Object.keys(RULES).forEach(key => {
-    let s = RULES[key](f);
-    // 笑的時候，其他負面/驚訝的表情分數打折（笑容常伴隨瞇眼、張嘴）
-    if (key !== 'happy') s *= 1 - 0.8 * ramp(f.smile, 0.15, 0.6);
-    scores[key] = s;
-    if (s > maxOther) maxOther = s;
-  });
-  // 平靜：其他表情越弱分數越高；在最高分剛好等於門檻時，平靜分數也等於門檻
-  scores.neutral = clamp01((1 - maxOther) * NEUTRAL_THRESHOLD / (1 - NEUTRAL_THRESHOLD));
-  let emotion = 'neutral';
-  EMOTIONS.forEach(key => {
-    if (scores[key] > scores[emotion]) emotion = key;
-  });
-  return {
-    scores,
-    emotion,
-    confidence: scores[emotion]
-  };
+    const f = features(bs || {});
+    const scores = {};
+    let maxOther = 0;
+    Object.keys(RULES).forEach(key => {
+        let s = RULES[key](f);
+        // 笑的時候，其他負面/驚訝的表情分數打折（笑容常伴隨瞇眼、張嘴）
+        if (key !== 'happy') s *= (1 - 0.8 * ramp(f.smile, 0.15, 0.6));
+        scores[key] = s;
+        if (s > maxOther) maxOther = s;
+    });
+    // 平靜：其他表情越弱分數越高；在最高分剛好等於門檻時，平靜分數也等於門檻
+    scores.neutral = clamp01((1 - maxOther) * NEUTRAL_THRESHOLD / (1 - NEUTRAL_THRESHOLD));
+
+    let emotion = 'neutral';
+    EMOTIONS.forEach(key => {
+        if (scores[key] > scores[emotion]) emotion = key;
+    });
+    return {scores, emotion, confidence: scores[emotion]};
 };
 
 /** MediaPipe 的 faceBlendshapes[0].categories → {名稱: 值} */
 const blendshapesToMap = classifications => {
-  const map = {};
-  if (!classifications || !classifications.categories) return map;
-  classifications.categories.forEach(c => {
-    map[c.categoryName] = c.score;
-  });
-  return map;
+    const map = {};
+    if (!classifications || !classifications.categories) return map;
+    classifications.categories.forEach(c => {
+        map[c.categoryName] = c.score;
+    });
+    return map;
 };
 
 /** 指數平滑，減少每一幀之間的跳動；alpha 越大越即時 */
 const smoothMap = (prev, next, alpha) => {
-  if (!prev) return Object.assign({}, next);
-  const out = {};
-  Object.keys(next).forEach(k => {
-    const p = typeof prev[k] === 'number' ? prev[k] : next[k];
-    out[k] = p + (next[k] - p) * alpha;
-  });
-  return out;
+    if (!prev) return Object.assign({}, next);
+    const out = {};
+    Object.keys(next).forEach(k => {
+        const p = typeof prev[k] === 'number' ? prev[k] : next[k];
+        out[k] = p + (next[k] - p) * alpha;
+    });
+    return out;
 };
 
 /** 臉部動作（給學生直接用的 0～100 數值）；左右指的是「被拍的人自己的」左右 */
 const ACTIONS = {
-  smile: bs => lr(bs, 'mouthSmile'),
-  mouthOpen: bs => g(bs, 'jawOpen'),
-  leftEyeClosed: bs => g(bs, 'eyeBlinkLeft'),
-  rightEyeClosed: bs => g(bs, 'eyeBlinkRight'),
-  browUp: bs => Math.max(g(bs, 'browInnerUp'), lr(bs, 'browOuterUp')),
-  browDown: bs => lr(bs, 'browDown'),
-  pucker: bs => g(bs, 'mouthPucker'),
-  cheekPuff: bs => g(bs, 'cheekPuff'),
-  noseSneer: bs => lr(bs, 'noseSneer'),
-  mouthFrown: bs => lr(bs, 'mouthFrown'),
-  eyeWide: bs => lr(bs, 'eyeWide')
+    smile: bs => lr(bs, 'mouthSmile'),
+    mouthOpen: bs => g(bs, 'jawOpen'),
+    leftEyeClosed: bs => g(bs, 'eyeBlinkLeft'),
+    rightEyeClosed: bs => g(bs, 'eyeBlinkRight'),
+    browUp: bs => Math.max(g(bs, 'browInnerUp'), lr(bs, 'browOuterUp')),
+    browDown: bs => lr(bs, 'browDown'),
+    pucker: bs => g(bs, 'mouthPucker'),
+    cheekPuff: bs => g(bs, 'cheekPuff'),
+    noseSneer: bs => lr(bs, 'noseSneer'),
+    mouthFrown: bs => lr(bs, 'mouthFrown'),
+    eyeWide: bs => lr(bs, 'eyeWide')
 };
+
 const ACTION_KEYS = Object.keys(ACTIONS);
+
 const actionValue = (bs, key) => {
-  const fn = ACTIONS[key];
-  if (!fn || !bs) return 0;
-  return Math.round(clamp01(fn(bs)) * 100);
+    const fn = ACTIONS[key];
+    if (!fn || !bs) return 0;
+    return Math.round(clamp01(fn(bs)) * 100);
 };
 
 // 特徵點編號（MediaPipe 478 點臉部網格）
 const LM = {
-  NOSE_TIP: 1,
-  FOREHEAD: 10,
-  CHIN: 152,
-  RIGHT_CHEEK: 234,
-  // 畫面左側（人的右臉）
-  LEFT_CHEEK: 454,
-  // 畫面右側（人的左臉）
-  RIGHT_EYE_OUTER: 33,
-  LEFT_EYE_OUTER: 263
+    NOSE_TIP: 1,
+    FOREHEAD: 10,
+    CHIN: 152,
+    RIGHT_CHEEK: 234, // 畫面左側（人的右臉）
+    LEFT_CHEEK: 454, // 畫面右側（人的左臉）
+    RIGHT_EYE_OUTER: 33,
+    LEFT_EYE_OUTER: 263
 };
+
 const STAGE_W = 480;
 const STAGE_H = 360;
-const toDeg = r => r * 180 / Math.PI;
+const toDeg = r => (r * 180) / Math.PI;
 
 /**
  * 臉在舞台上的位置與頭部角度
@@ -82731,78 +82583,80 @@ const toDeg = r => r * 180 / Math.PI;
  *   yaw：往舞台右邊轉為正；pitch：抬頭為正；roll：頭往舞台右邊歪為正
  */
 const faceGeometry = (lm, mirror) => {
-  if (!lm || lm.length < 455) return null;
-  let minX = 1;
-  let maxX = 0;
-  let minY = 1;
-  let maxY = 0;
-  lm.forEach(p => {
-    if (p.x < minX) minX = p.x;
-    if (p.x > maxX) maxX = p.x;
-    if (p.y < minY) minY = p.y;
-    if (p.y > maxY) maxY = p.y;
-  });
-  const sx = mirror ? -1 : 1; // 鏡像時，畫面左右相反
-  const cx = (minX + maxX) / 2;
-  const cy = (minY + maxY) / 2;
-  const nose = lm[LM.NOSE_TIP];
-  const rc = lm[LM.RIGHT_CHEEK];
-  const lc = lm[LM.LEFT_CHEEK];
-  const fh = lm[LM.FOREHEAD];
-  const chin = lm[LM.CHIN];
-  const re = lm[LM.RIGHT_EYE_OUTER];
-  const le = lm[LM.LEFT_EYE_OUTER];
+    if (!lm || lm.length < 455) return null;
+    let minX = 1;
+    let maxX = 0;
+    let minY = 1;
+    let maxY = 0;
+    lm.forEach(p => {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+    });
+    const sx = mirror ? -1 : 1; // 鏡像時，畫面左右相反
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
 
-  // 左右轉：鼻尖偏離兩頰中點的比例（約略換成角度）
-  const halfW = Math.abs(lc.x - rc.x) / 2 || 1e-6;
-  const yawRatio = Math.max(-1, Math.min(1, (nose.x - (lc.x + rc.x) / 2) / halfW));
-  const yaw = toDeg(Math.asin(yawRatio)) * sx;
+    const nose = lm[LM.NOSE_TIP];
+    const rc = lm[LM.RIGHT_CHEEK];
+    const lc = lm[LM.LEFT_CHEEK];
+    const fh = lm[LM.FOREHEAD];
+    const chin = lm[LM.CHIN];
+    const re = lm[LM.RIGHT_EYE_OUTER];
+    const le = lm[LM.LEFT_EYE_OUTER];
 
-  // 上下：鼻尖在額頭～下巴之間的位置（正視約 0.55～0.6），抬頭時鼻尖往上
-  const faceH = chin.y - fh.y || 1e-6;
-  const pitchRatio = Math.max(-1, Math.min(1, (0.58 - (nose.y - fh.y) / faceH) / 0.3));
-  const pitch = toDeg(Math.asin(pitchRatio));
+    // 左右轉：鼻尖偏離兩頰中點的比例（約略換成角度）
+    const halfW = Math.abs(lc.x - rc.x) / 2 || 1e-6;
+    const yawRatio = Math.max(-1, Math.min(1, (nose.x - (lc.x + rc.x) / 2) / halfW));
+    const yaw = toDeg(Math.asin(yawRatio)) * sx;
 
-  // 歪頭：兩眼外角連線的角度（畫面座標 y 向下）
-  const dx = (le.x - re.x) * STAGE_W;
-  const dy = (le.y - re.y) * STAGE_H;
-  let roll = toDeg(Math.atan2(dy, dx));
-  if (roll > 90) roll -= 180;
-  if (roll < -90) roll += 180;
-  roll *= sx;
-  const round1 = v => Math.round(v * 10) / 10;
-  return {
-    x: Math.round((cx - 0.5) * STAGE_W * sx),
-    y: Math.round((0.5 - cy) * STAGE_H),
-    width: Math.round((maxX - minX) * STAGE_W),
-    height: Math.round((maxY - minY) * STAGE_H),
-    yaw: round1(yaw),
-    pitch: round1(pitch),
-    roll: round1(roll)
-  };
+    // 上下：鼻尖在額頭～下巴之間的位置（正視約 0.55～0.6），抬頭時鼻尖往上
+    const faceH = (chin.y - fh.y) || 1e-6;
+    const pitchRatio = Math.max(-1, Math.min(1, (0.58 - (nose.y - fh.y) / faceH) / 0.3));
+    const pitch = toDeg(Math.asin(pitchRatio));
+
+    // 歪頭：兩眼外角連線的角度（畫面座標 y 向下）
+    const dx = (le.x - re.x) * STAGE_W;
+    const dy = (le.y - re.y) * STAGE_H;
+    let roll = toDeg(Math.atan2(dy, dx));
+    if (roll > 90) roll -= 180;
+    if (roll < -90) roll += 180;
+    roll *= sx;
+
+    const round1 = v => Math.round(v * 10) / 10;
+    return {
+        x: Math.round((cx - 0.5) * STAGE_W * sx),
+        y: Math.round((0.5 - cy) * STAGE_H),
+        width: Math.round((maxX - minX) * STAGE_W),
+        height: Math.round((maxY - minY) * STAGE_H),
+        yaw: round1(yaw),
+        pitch: round1(pitch),
+        roll: round1(roll)
+    };
 };
+
 module.exports = {
-  EMOTIONS,
-  RULES,
-  NEUTRAL_THRESHOLD,
-  ACTION_KEYS,
-  LM,
-  ramp,
-  features,
-  computeEmotions,
-  blendshapesToMap,
-  smoothMap,
-  actionValue,
-  faceGeometry
+    EMOTIONS,
+    RULES,
+    NEUTRAL_THRESHOLD,
+    ACTION_KEYS,
+    LM,
+    ramp,
+    features,
+    computeEmotions,
+    blendshapesToMap,
+    smoothMap,
+    actionValue,
+    faceGeometry
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/index.js"
-/*!******************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/index.js ***!
-  \******************************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -82821,466 +82675,452 @@ const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ 
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/translation.js");
 const core = __webpack_require__(/*! ./face-core */ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/face-core.js");
-const _require = __webpack_require__(/*! ./mp-loader */ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-loader.js"),
-  createFaceLandmarker = _require.createFaceLandmarker;
+const {createFaceLandmarker} = __webpack_require__(/*! ./mp-loader */ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-loader.js");
 
 // 原創圖示：笑臉 + 特徵點
-const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + '<circle cx="20" cy="20" r="17" fill="#1E9E8F"/>' + '<circle cx="14" cy="16" r="2.4" fill="#FFFFFF"/>' + '<circle cx="26" cy="16" r="2.4" fill="#FFFFFF"/>' + '<path d="M12 24 Q20 31 28 24" stroke="#FFFFFF" stroke-width="2.6" fill="none" stroke-linecap="round"/>' + '<g fill="#BFF3EC"><circle cx="20" cy="6" r="1.3"/><circle cx="7" cy="14" r="1.3"/>' + '<circle cx="33" cy="14" r="1.3"/><circle cx="9" cy="28" r="1.3"/><circle cx="31" cy="28" r="1.3"/>' + '<circle cx="20" cy="34" r="1.3"/></g>' + '</svg>';
-const menuIconURI = "data:image/svg+xml;charset=utf-8,".concat(encodeURIComponent(iconSvg));
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="17" fill="#1E9E8F"/>' +
+    '<circle cx="14" cy="16" r="2.4" fill="#FFFFFF"/>' +
+    '<circle cx="26" cy="16" r="2.4" fill="#FFFFFF"/>' +
+    '<path d="M12 24 Q20 31 28 24" stroke="#FFFFFF" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+    '<g fill="#BFF3EC"><circle cx="20" cy="6" r="1.3"/><circle cx="7" cy="14" r="1.3"/>' +
+    '<circle cx="33" cy="14" r="1.3"/><circle cx="9" cy="28" r="1.3"/><circle cx="31" cy="28" r="1.3"/>' +
+    '<circle cx="20" cy="34" r="1.3"/></g>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
 const blockIconURI = menuIconURI;
+
 const SMOOTHING = 0.5; // blendshape 平滑程度（0～1，越大越即時）
 
 const STATUS = {
-  IDLE: 'idle',
-  LOADING: 'loading',
-  CAMERA: 'camera',
-  RUNNING: 'running',
-  STOPPED: 'stopped',
-  VIDEO_OFF: 'videoOff',
-  ERR_CAMERA: 'errCamera',
-  ERR_LIBRARY: 'errLibrary',
-  ERR_WASM: 'errWasm',
-  ERR_MODEL: 'errModel',
-  ERR_OTHER: 'errOther'
+    IDLE: 'idle',
+    LOADING: 'loading',
+    CAMERA: 'camera',
+    RUNNING: 'running',
+    STOPPED: 'stopped',
+    VIDEO_OFF: 'videoOff',
+    ERR_CAMERA: 'errCamera',
+    ERR_LIBRARY: 'errLibrary',
+    ERR_WASM: 'errWasm',
+    ERR_MODEL: 'errModel',
+    ERR_OTHER: 'errOther'
 };
-const STAGE_TO_STATUS = {
-  library: STATUS.ERR_LIBRARY,
-  wasm: STATUS.ERR_WASM,
-  model: STATUS.ERR_MODEL
-};
+const STAGE_TO_STATUS = {library: STATUS.ERR_LIBRARY, wasm: STATUS.ERR_WASM, model: STATUS.ERR_MODEL};
+
 let theLocale = 'en';
+
 class Scratch3FaceExpressionMediapipe {
-  /**
-   * @param {Runtime} runtime
-   * @param {object} [deps] 測試用：{createFaceLandmarker, raf, now}
-   */
-  constructor(runtime) {
-    let deps = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-    this.runtime = runtime;
-    this._createFaceLandmarker = deps.createFaceLandmarker || createFaceLandmarker;
-    this._raf = deps.raf || (fn => window.requestAnimationFrame(fn));
-    this._now = deps.now || (() => performance.now());
-    this._landmarker = null;
-    this._delegate = '';
-    this._initPromise = null;
-    this._detecting = false;
-    this._videoOpenedByStart = false;
-    this._lastVideoTime = -1;
-    this._lastTimestamp = 0;
-    this._status = STATUS.IDLE;
-    this._errorDetail = '';
-    this._clearFace();
-    theLocale = this._setLocale();
-  }
-  _setLocale() {
-    const locale = formatMessage.setup().locale;
-    return locale === 'zh-tw' ? 'zh-tw' : 'en';
-  }
-  _t(key) {
-    const entry = msg[key];
-    if (!entry) return key;
-    return entry[theLocale] || entry.en;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    const emotionArg = {
-      type: ArgumentType.STRING,
-      menu: 'emotionMenu',
-      defaultValue: 'happy'
-    };
-    return {
-      id: 'faceExpressionMediapipe',
-      name: this._t('title'),
-      color1: '#1E9E8F',
-      color2: '#17857A',
-      color3: '#126B62',
-      menuIconURI,
-      blockIconURI,
-      blocks: [{
-        opcode: 'videoToggle',
-        blockType: BlockType.COMMAND,
-        text: this._t('videoToggle'),
-        arguments: {
-          VIDEO_STATE: {
-            type: ArgumentType.STRING,
-            menu: 'videoMenu',
-            defaultValue: 'on'
-          }
-        }
-      }, {
-        opcode: 'startRecognition',
-        blockType: BlockType.COMMAND,
-        text: this._t('start')
-      }, {
-        opcode: 'getStatus',
-        blockType: BlockType.REPORTER,
-        text: this._t('status')
-      }, {
-        opcode: 'isFaceDetected',
-        blockType: BlockType.BOOLEAN,
-        text: this._t('faceDetected')
-      }, '---', {
-        opcode: 'whenEmotion',
-        blockType: BlockType.HAT,
-        text: this._t('whenEmotion'),
-        isEdgeActivated: true,
-        arguments: {
-          EMOTION: emotionArg
-        }
-      }, {
-        opcode: 'isEmotion',
-        blockType: BlockType.BOOLEAN,
-        text: this._t('isEmotion'),
-        arguments: {
-          EMOTION: emotionArg
-        }
-      }, {
-        opcode: 'getEmotion',
-        blockType: BlockType.REPORTER,
-        text: this._t('emotion')
-      }, {
-        opcode: 'getConfidence',
-        blockType: BlockType.REPORTER,
-        text: this._t('confidence')
-      }, {
-        opcode: 'getEmotionScore',
-        blockType: BlockType.REPORTER,
-        text: this._t('emotionScore'),
-        arguments: {
-          EMOTION: emotionArg
-        }
-      }, '---', {
-        opcode: 'getAction',
-        blockType: BlockType.REPORTER,
-        text: this._t('action'),
-        arguments: {
-          ACTION: {
-            type: ArgumentType.STRING,
-            menu: 'actionMenu',
-            defaultValue: 'smile'
-          }
-        }
-      }, {
-        opcode: 'getFaceProp',
-        blockType: BlockType.REPORTER,
-        text: this._t('face'),
-        arguments: {
-          PROP: {
-            type: ArgumentType.STRING,
-            menu: 'propMenu',
-            defaultValue: 'x'
-          }
-        }
-      }, {
-        opcode: 'getBlendshape',
-        hideFromPalette: true,
-        // 2026-11-17 隱藏（進階用，功能保留，舊專案仍可執行）
-        blockType: BlockType.REPORTER,
-        text: this._t('blendshape'),
-        arguments: {
-          NAME: {
-            type: ArgumentType.STRING,
-            defaultValue: 'jawOpen'
-          }
-        }
-      }, '---', {
-        opcode: 'stopRecognition',
-        blockType: BlockType.COMMAND,
-        text: this._t('stop')
-      }],
-      menus: {
-        videoMenu: {
-          acceptReporters: false,
-          items: [{
-            text: this._t('off'),
-            value: 'off'
-          }, {
-            text: this._t('on'),
-            value: 'on'
-          }, {
-            text: this._t('onFlipped'),
-            value: 'on-flipped'
-          }]
-        },
-        emotionMenu: {
-          acceptReporters: true,
-          items: core.EMOTIONS.map(k => ({
-            text: this._t("emotion_".concat(k)),
-            value: k
-          }))
-        },
-        actionMenu: {
-          acceptReporters: true,
-          items: core.ACTION_KEYS.map(k => ({
-            text: this._t("action_".concat(k)),
-            value: k
-          }))
-        },
-        propMenu: {
-          acceptReporters: true,
-          items: ['x', 'y', 'width', 'height', 'yaw', 'pitch', 'roll'].map(k => ({
-            text: this._t("prop_".concat(k)),
-            value: k
-          }))
-        }
-      }
-    };
-  }
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{createFaceLandmarker, raf, now}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._createFaceLandmarker = deps.createFaceLandmarker || createFaceLandmarker;
+        this._raf = deps.raf || (fn => window.requestAnimationFrame(fn));
+        this._now = deps.now || (() => performance.now());
 
-  // ---------- 狀態 ----------
+        this._landmarker = null;
+        this._delegate = '';
+        this._initPromise = null;
+        this._detecting = false;
+        this._videoOpenedByStart = false;
+        this._lastVideoTime = -1;
+        this._lastTimestamp = 0;
 
-  _setStatus(code, detail) {
-    this._status = code;
-    this._errorDetail = detail || '';
-  }
-  _clearFace() {
-    this._blendshapes = null;
-    this._faceFound = false;
-    this._emotionKey = '';
-    this._scores = null;
-    this._confidence = 0;
-    this._geometry = null;
-  }
-  _handleError(error) {
-    const code = error && (error.statusCode || STAGE_TO_STATUS[error.stage]) || STATUS.ERR_OTHER;
-    const cause = error && error.cause || error;
-    const detail = cause && cause.message ? cause.message : String(cause);
-    console.error('MediaPipe 臉部表情辨識錯誤:', error); // eslint-disable-line no-console
-    this._detecting = false;
-    this._clearFace();
-    this._setStatus(code, detail);
-    if (this._videoOpenedByStart) {
-      this._videoOpenedByStart = false;
-      this.runtime.ioDevices.video.disableVideo();
-    }
-  }
-
-  // ---------- 視訊 ----------
-
-  _video() {
-    return this.runtime.ioDevices && this.runtime.ioDevices.video;
-  }
-  _isVideoEnabled() {
-    const v = this._video();
-    return Boolean(v && v.provider && v.provider.enabled);
-  }
-  _getVideoElement() {
-    const v = this._video();
-    if (!v || !v.provider || !v.videoReady) return null;
-    return v.provider.video;
-  }
-  _isMirrored() {
-    const v = this._video();
-    // Scratch 預設是鏡像；「翻轉」= 不鏡像
-    return !v || v.mirror !== false;
-  }
-  videoToggle(args) {
-    const v = this._video();
-    if (!v) return;
-    this._videoOpenedByStart = false; // 使用者自己控制視訊
-    if (args.VIDEO_STATE === 'off') {
-      v.disableVideo();
-      return;
-    }
-    v.mirror = args.VIDEO_STATE === 'on';
-    const p = v.enableVideo();
-    if (p) return p.then(() => {});
-  }
-  _openVideo() {
-    const v = this._video();
-    if (!v || !v.provider) {
-      const err = new Error('找不到視訊裝置');
-      err.statusCode = STATUS.ERR_CAMERA;
-      return Promise.reject(err);
-    }
-    if (!this._isVideoEnabled()) {
-      this._videoOpenedByStart = true;
-      v.mirror = true;
-    }
-    // 使用者拒絕攝影機時 enableVideo 不會 reject，只是 provider.video 是 null
-    return Promise.resolve(v.enableVideo()).then(() => {
-      if (!v.provider.video) {
-        const err = new Error('攝影機無法開啟');
-        err.statusCode = STATUS.ERR_CAMERA;
-        throw err;
-      }
-    });
-  }
-
-  // ---------- 模型 ----------
-
-  _loadModel() {
-    if (this._landmarker) return Promise.resolve();
-    if (this._initPromise) return this._initPromise;
-    this._setStatus(STATUS.LOADING);
-    this._initPromise = this._createFaceLandmarker().then(result => {
-      this._landmarker = result.landmarker;
-      this._delegate = result.delegate;
-      console.log("MediaPipe Face Landmarker \u8F09\u5165\u5B8C\u6210\uFF08".concat(result.delegate, "\uFF09")); // eslint-disable-line no-console
-    }).then(() => {
-      this._initPromise = null;
-    }, err => {
-      this._initPromise = null;
-      throw err;
-    });
-    return this._initPromise;
-  }
-
-  // ---------- 開始 / 停止 ----------
-
-  /** 回傳 Promise：積木會等到模型與攝影機準備好（或失敗）才往下執行 */
-  startRecognition() {
-    if (this._detecting) {
-      if (!this._isVideoEnabled()) {
-        this._setStatus(STATUS.CAMERA);
-        return this._openVideo().catch(err => this._handleError(err));
-      }
-      return;
-    }
-    return this._loadModel().then(() => {
-      this._setStatus(STATUS.CAMERA);
-      return this._openVideo();
-    }).then(() => {
-      if (this._detecting) return;
-      this._setStatus(STATUS.RUNNING);
-      this._detecting = true;
-      this._lastVideoTime = -1;
-      this._loop();
-    }).catch(err => this._handleError(err));
-  }
-  stopRecognition() {
-    this._detecting = false;
-    this._clearFace();
-    this._setStatus(STATUS.STOPPED);
-    if (this._videoOpenedByStart) {
-      this._videoOpenedByStart = false;
-      this._video().disableVideo();
-    }
-  }
-  _loop() {
-    if (!this._detecting) return;
-    try {
-      this._processFrame();
-    } catch (e) {
-      console.error('MediaPipe 偵測錯誤:', e); // eslint-disable-line no-console
-    }
-    this._raf(() => this._loop());
-  }
-  _processFrame() {
-    const videoEl = this._getVideoElement();
-    if (!videoEl || videoEl.readyState < 2) {
-      if (!this._isVideoEnabled()) {
-        this._setStatus(STATUS.VIDEO_OFF);
+        this._status = STATUS.IDLE;
+        this._errorDetail = '';
         this._clearFace();
-      }
-      return;
+        theLocale = this._setLocale();
     }
-    if (this._status !== STATUS.RUNNING) this._setStatus(STATUS.RUNNING);
-    // 同一幀不重複辨識
-    if (videoEl.currentTime === this._lastVideoTime) return;
-    this._lastVideoTime = videoEl.currentTime;
 
-    // VIDEO 模式的時間戳記必須遞增
-    let ts = this._now();
-    if (ts <= this._lastTimestamp) ts = this._lastTimestamp + 1;
-    this._lastTimestamp = ts;
-    const result = this._landmarker.detectForVideo(videoEl, ts);
-    this._applyResult(result);
-  }
-  _applyResult(result) {
-    const lm = result && result.faceLandmarks && result.faceLandmarks[0];
-    const bsList = result && result.faceBlendshapes && result.faceBlendshapes[0];
-    if (!lm) {
-      this._clearFace();
-      return;
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return locale === 'zh-tw' ? 'zh-tw' : 'en';
     }
-    this._faceFound = true;
-    this._geometry = core.faceGeometry(lm, this._isMirrored());
-    if (bsList) {
-      const raw = core.blendshapesToMap(bsList);
-      this._blendshapes = core.smoothMap(this._blendshapes, raw, SMOOTHING);
-      const r = core.computeEmotions(this._blendshapes);
-      this._scores = r.scores;
-      this._emotionKey = r.emotion;
-      this._confidence = Math.round(r.confidence * 100) / 100;
-    }
-  }
 
-  // ---------- 回報積木 ----------
+    _t (key) {
+        const entry = msg[key];
+        if (!entry) return key;
+        return entry[theLocale] || entry.en;
+    }
 
-  /** 選單可以放變數：接受 'happy' 或「開心」、'Happy' */
-  _emotionKeyOf(value) {
-    const s = String(value).trim();
-    const lower = s.toLowerCase();
-    if (core.EMOTIONS.indexOf(lower) >= 0) return lower;
-    for (const k of core.EMOTIONS) {
-      const e = msg["emotion_".concat(k)];
-      if (e['zh-tw'] === s || e.en === lower) return k;
+    getInfo () {
+        theLocale = this._setLocale();
+        const emotionArg = {type: ArgumentType.STRING, menu: 'emotionMenu', defaultValue: 'happy'};
+        return {
+            id: 'faceExpressionMediapipe',
+            name: this._t('title'),
+            color1: '#1E9E8F',
+            color2: '#17857A',
+            color3: '#126B62',
+            menuIconURI,
+            blockIconURI,
+            blocks: [
+                {
+                    opcode: 'videoToggle',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('videoToggle'),
+                    arguments: {
+                        VIDEO_STATE: {type: ArgumentType.STRING, menu: 'videoMenu', defaultValue: 'on'}
+                    }
+                },
+                {opcode: 'startRecognition', blockType: BlockType.COMMAND, text: this._t('start')},
+                {opcode: 'getStatus', blockType: BlockType.REPORTER, text: this._t('status')},
+                {opcode: 'isFaceDetected', blockType: BlockType.BOOLEAN, text: this._t('faceDetected')},
+                '---',
+                {
+                    opcode: 'whenEmotion',
+                    blockType: BlockType.HAT,
+                    text: this._t('whenEmotion'),
+                    isEdgeActivated: true,
+                    arguments: {EMOTION: emotionArg}
+                },
+                {
+                    opcode: 'isEmotion',
+                    blockType: BlockType.BOOLEAN,
+                    text: this._t('isEmotion'),
+                    arguments: {EMOTION: emotionArg}
+                },
+                {opcode: 'getEmotion', blockType: BlockType.REPORTER, text: this._t('emotion')},
+                {opcode: 'getConfidence', blockType: BlockType.REPORTER, text: this._t('confidence')},
+                {
+                    opcode: 'getEmotionScore',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('emotionScore'),
+                    arguments: {EMOTION: emotionArg}
+                },
+                '---',
+                {
+                    opcode: 'getAction',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('action'),
+                    arguments: {ACTION: {type: ArgumentType.STRING, menu: 'actionMenu', defaultValue: 'smile'}}
+                },
+                {
+                    opcode: 'getFaceProp',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('face'),
+                    arguments: {PROP: {type: ArgumentType.STRING, menu: 'propMenu', defaultValue: 'x'}}
+                },
+                {
+                    opcode: 'getBlendshape',
+                    hideFromPalette: true, // 2026-11-17 隱藏（進階用，功能保留，舊專案仍可執行）
+                    blockType: BlockType.REPORTER,
+                    text: this._t('blendshape'),
+                    arguments: {NAME: {type: ArgumentType.STRING, defaultValue: 'jawOpen'}}
+                },
+                '---',
+                {opcode: 'stopRecognition', blockType: BlockType.COMMAND, text: this._t('stop')}
+            ],
+            menus: {
+                videoMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: this._t('off'), value: 'off'},
+                        {text: this._t('on'), value: 'on'},
+                        {text: this._t('onFlipped'), value: 'on-flipped'}
+                    ]
+                },
+                emotionMenu: {
+                    acceptReporters: true,
+                    items: core.EMOTIONS.map(k => ({text: this._t(`emotion_${k}`), value: k}))
+                },
+                actionMenu: {
+                    acceptReporters: true,
+                    items: core.ACTION_KEYS.map(k => ({text: this._t(`action_${k}`), value: k}))
+                },
+                propMenu: {
+                    acceptReporters: true,
+                    items: ['x', 'y', 'width', 'height', 'yaw', 'pitch', 'roll']
+                        .map(k => ({text: this._t(`prop_${k}`), value: k}))
+                }
+            }
+        };
     }
-    return null;
-  }
-  _actionKeyOf(value) {
-    const s = String(value).trim();
-    if (core.ACTION_KEYS.indexOf(s) >= 0) return s;
-    for (const k of core.ACTION_KEYS) {
-      const e = msg["action_".concat(k)];
-      if (e['zh-tw'] === s || e.en === s.toLowerCase()) return k;
+
+    // ---------- 狀態 ----------
+
+    _setStatus (code, detail) {
+        this._status = code;
+        this._errorDetail = detail || '';
     }
-    return null;
-  }
-  whenEmotion(args) {
-    return this._faceFound && this._emotionKey === this._emotionKeyOf(args.EMOTION);
-  }
-  isEmotion(args) {
-    return this.whenEmotion(args);
-  }
-  isFaceDetected() {
-    return this._faceFound;
-  }
-  getEmotion() {
-    if (!this._detecting) return '';
-    if (!this._faceFound) return this._t('emotion_noFace');
-    return this._emotionKey ? this._t("emotion_".concat(this._emotionKey)) : '';
-  }
-  getConfidence() {
-    return this._faceFound ? this._confidence : 0;
-  }
-  getEmotionScore(args) {
-    const key = this._emotionKeyOf(args.EMOTION);
-    if (!key || !this._faceFound || !this._scores) return 0;
-    return Math.round(this._scores[key] * 100);
-  }
-  getAction(args) {
-    const key = this._actionKeyOf(args.ACTION);
-    if (!key || !this._faceFound) return 0;
-    return core.actionValue(this._blendshapes, key);
-  }
-  getFaceProp(args) {
-    if (!this._faceFound || !this._geometry) return 0;
-    const v = this._geometry[String(args.PROP)];
-    return typeof v === 'number' ? v : 0;
-  }
-  getBlendshape(args) {
-    if (!this._faceFound || !this._blendshapes) return 0;
-    const v = this._blendshapes[String(args.NAME).trim()];
-    return typeof v === 'number' ? Math.round(v * 1000) / 1000 : 0;
-  }
-  getStatus() {
-    let text = this._t("status_".concat(this._status));
-    if (this._status === STATUS.RUNNING && this._delegate) text += "\uFF08".concat(this._delegate, "\uFF09");
-    if (this._errorDetail && this._status.indexOf('err') === 0) text += "\uFF08".concat(this._errorDetail, "\uFF09");
-    return text;
-  }
+
+    _clearFace () {
+        this._blendshapes = null;
+        this._faceFound = false;
+        this._emotionKey = '';
+        this._scores = null;
+        this._confidence = 0;
+        this._geometry = null;
+    }
+
+    _handleError (error) {
+        const code = (error && (error.statusCode || STAGE_TO_STATUS[error.stage])) || STATUS.ERR_OTHER;
+        const cause = (error && error.cause) || error;
+        const detail = cause && cause.message ? cause.message : String(cause);
+        console.error('MediaPipe 臉部表情辨識錯誤:', error); // eslint-disable-line no-console
+        this._detecting = false;
+        this._clearFace();
+        this._setStatus(code, detail);
+        if (this._videoOpenedByStart) {
+            this._videoOpenedByStart = false;
+            this.runtime.ioDevices.video.disableVideo();
+        }
+    }
+
+    // ---------- 視訊 ----------
+
+    _video () {
+        return this.runtime.ioDevices && this.runtime.ioDevices.video;
+    }
+
+    _isVideoEnabled () {
+        const v = this._video();
+        return Boolean(v && v.provider && v.provider.enabled);
+    }
+
+    _getVideoElement () {
+        const v = this._video();
+        if (!v || !v.provider || !v.videoReady) return null;
+        return v.provider.video;
+    }
+
+    _isMirrored () {
+        const v = this._video();
+        // Scratch 預設是鏡像；「翻轉」= 不鏡像
+        return !v || v.mirror !== false;
+    }
+
+    videoToggle (args) {
+        const v = this._video();
+        if (!v) return;
+        this._videoOpenedByStart = false; // 使用者自己控制視訊
+        if (args.VIDEO_STATE === 'off') {
+            v.disableVideo();
+            return;
+        }
+        v.mirror = args.VIDEO_STATE === 'on';
+        const p = v.enableVideo();
+        if (p) return p.then(() => {});
+    }
+
+    _openVideo () {
+        const v = this._video();
+        if (!v || !v.provider) {
+            const err = new Error('找不到視訊裝置');
+            err.statusCode = STATUS.ERR_CAMERA;
+            return Promise.reject(err);
+        }
+        if (!this._isVideoEnabled()) {
+            this._videoOpenedByStart = true;
+            v.mirror = true;
+        }
+        // 使用者拒絕攝影機時 enableVideo 不會 reject，只是 provider.video 是 null
+        return Promise.resolve(v.enableVideo()).then(() => {
+            if (!v.provider.video) {
+                const err = new Error('攝影機無法開啟');
+                err.statusCode = STATUS.ERR_CAMERA;
+                throw err;
+            }
+        });
+    }
+
+    // ---------- 模型 ----------
+
+    _loadModel () {
+        if (this._landmarker) return Promise.resolve();
+        if (this._initPromise) return this._initPromise;
+        this._setStatus(STATUS.LOADING);
+        this._initPromise = this._createFaceLandmarker()
+            .then(result => {
+                this._landmarker = result.landmarker;
+                this._delegate = result.delegate;
+                console.log(`MediaPipe Face Landmarker 載入完成（${result.delegate}）`); // eslint-disable-line no-console
+            })
+            .then(() => {
+                this._initPromise = null;
+            }, err => {
+                this._initPromise = null;
+                throw err;
+            });
+        return this._initPromise;
+    }
+
+    // ---------- 開始 / 停止 ----------
+
+    /** 回傳 Promise：積木會等到模型與攝影機準備好（或失敗）才往下執行 */
+    startRecognition () {
+        if (this._detecting) {
+            if (!this._isVideoEnabled()) {
+                this._setStatus(STATUS.CAMERA);
+                return this._openVideo().catch(err => this._handleError(err));
+            }
+            return;
+        }
+        return this._loadModel()
+            .then(() => {
+                this._setStatus(STATUS.CAMERA);
+                return this._openVideo();
+            })
+            .then(() => {
+                if (this._detecting) return;
+                this._setStatus(STATUS.RUNNING);
+                this._detecting = true;
+                this._lastVideoTime = -1;
+                this._loop();
+            })
+            .catch(err => this._handleError(err));
+    }
+
+    stopRecognition () {
+        this._detecting = false;
+        this._clearFace();
+        this._setStatus(STATUS.STOPPED);
+        if (this._videoOpenedByStart) {
+            this._videoOpenedByStart = false;
+            this._video().disableVideo();
+        }
+    }
+
+    _loop () {
+        if (!this._detecting) return;
+        try {
+            this._processFrame();
+        } catch (e) {
+            console.error('MediaPipe 偵測錯誤:', e); // eslint-disable-line no-console
+        }
+        this._raf(() => this._loop());
+    }
+
+    _processFrame () {
+        const videoEl = this._getVideoElement();
+        if (!videoEl || videoEl.readyState < 2) {
+            if (!this._isVideoEnabled()) {
+                this._setStatus(STATUS.VIDEO_OFF);
+                this._clearFace();
+            }
+            return;
+        }
+        if (this._status !== STATUS.RUNNING) this._setStatus(STATUS.RUNNING);
+        // 同一幀不重複辨識
+        if (videoEl.currentTime === this._lastVideoTime) return;
+        this._lastVideoTime = videoEl.currentTime;
+
+        // VIDEO 模式的時間戳記必須遞增
+        let ts = this._now();
+        if (ts <= this._lastTimestamp) ts = this._lastTimestamp + 1;
+        this._lastTimestamp = ts;
+
+        const result = this._landmarker.detectForVideo(videoEl, ts);
+        this._applyResult(result);
+    }
+
+    _applyResult (result) {
+        const lm = result && result.faceLandmarks && result.faceLandmarks[0];
+        const bsList = result && result.faceBlendshapes && result.faceBlendshapes[0];
+        if (!lm) {
+            this._clearFace();
+            return;
+        }
+        this._faceFound = true;
+        this._geometry = core.faceGeometry(lm, this._isMirrored());
+        if (bsList) {
+            const raw = core.blendshapesToMap(bsList);
+            this._blendshapes = core.smoothMap(this._blendshapes, raw, SMOOTHING);
+            const r = core.computeEmotions(this._blendshapes);
+            this._scores = r.scores;
+            this._emotionKey = r.emotion;
+            this._confidence = Math.round(r.confidence * 100) / 100;
+        }
+    }
+
+    // ---------- 回報積木 ----------
+
+    /** 選單可以放變數：接受 'happy' 或「開心」、'Happy' */
+    _emotionKeyOf (value) {
+        const s = String(value).trim();
+        const lower = s.toLowerCase();
+        if (core.EMOTIONS.indexOf(lower) >= 0) return lower;
+        for (const k of core.EMOTIONS) {
+            const e = msg[`emotion_${k}`];
+            if (e['zh-tw'] === s || e.en === lower) return k;
+        }
+        return null;
+    }
+
+    _actionKeyOf (value) {
+        const s = String(value).trim();
+        if (core.ACTION_KEYS.indexOf(s) >= 0) return s;
+        for (const k of core.ACTION_KEYS) {
+            const e = msg[`action_${k}`];
+            if (e['zh-tw'] === s || e.en === s.toLowerCase()) return k;
+        }
+        return null;
+    }
+
+    whenEmotion (args) {
+        return this._faceFound && this._emotionKey === this._emotionKeyOf(args.EMOTION);
+    }
+
+    isEmotion (args) {
+        return this.whenEmotion(args);
+    }
+
+    isFaceDetected () {
+        return this._faceFound;
+    }
+
+    getEmotion () {
+        if (!this._detecting) return '';
+        if (!this._faceFound) return this._t('emotion_noFace');
+        return this._emotionKey ? this._t(`emotion_${this._emotionKey}`) : '';
+    }
+
+    getConfidence () {
+        return this._faceFound ? this._confidence : 0;
+    }
+
+    getEmotionScore (args) {
+        const key = this._emotionKeyOf(args.EMOTION);
+        if (!key || !this._faceFound || !this._scores) return 0;
+        return Math.round(this._scores[key] * 100);
+    }
+
+    getAction (args) {
+        const key = this._actionKeyOf(args.ACTION);
+        if (!key || !this._faceFound) return 0;
+        return core.actionValue(this._blendshapes, key);
+    }
+
+    getFaceProp (args) {
+        if (!this._faceFound || !this._geometry) return 0;
+        const v = this._geometry[String(args.PROP)];
+        return typeof v === 'number' ? v : 0;
+    }
+
+    getBlendshape (args) {
+        if (!this._faceFound || !this._blendshapes) return 0;
+        const v = this._blendshapes[String(args.NAME).trim()];
+        return typeof v === 'number' ? Math.round(v * 1000) / 1000 : 0;
+    }
+
+    getStatus () {
+        let text = this._t(`status_${this._status}`);
+        if (this._status === STATUS.RUNNING && this._delegate) text += `（${this._delegate}）`;
+        if (this._errorDetail && this._status.indexOf('err') === 0) text += `（${this._errorDetail}）`;
+        return text;
+    }
 }
+
 module.exports = Scratch3FaceExpressionMediapipe;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-config.js"
-/*!**********************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-config.js ***!
-  \**********************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -83290,22 +83130,22 @@ module.exports = Scratch3FaceExpressionMediapipe;
  * 再把下面兩個網址改成例如 './static/mediapipe/wasm'、'./static/mediapipe/face_landmarker.task'。
  */
 const MP_VERSION = '1.2.2';
+
 module.exports = {
-  MP_VERSION,
-  // @mediapipe/tasks-vision（ES module），執行期從 CDN 載入，不必改 package.json
-  BUNDLE_URL: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@".concat(MP_VERSION, "/vision_bundle.mjs"),
-  WASM_BASE: "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@".concat(MP_VERSION, "/wasm"),
-  // Face Landmarker 模型（約 3.6 MB，含臉部偵測、478 特徵點、52 個 blendshape）
-  MODEL_URL: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
+    MP_VERSION,
+    // @mediapipe/tasks-vision（ES module），執行期從 CDN 載入，不必改 package.json
+    BUNDLE_URL: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/vision_bundle.mjs`,
+    WASM_BASE: `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}/wasm`,
+    // Face Landmarker 模型（約 3.6 MB，含臉部偵測、478 特徵點、52 個 blendshape）
+    MODEL_URL: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-loader.js"
-/*!**********************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/mp-loader.js ***!
-  \**********************************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -83317,16 +83157,16 @@ const config = __webpack_require__(/*! ./mp-config */ "./node_modules/scratch-vm
 
 /** 瀏覽器預設：用動態 import 從 CDN 載入（避開 webpack 4 打包 ES module 的問題） */
 const defaultImport = url => {
-  const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
-  return dynamicImport(url);
+    const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
+    return dynamicImport(url);
 };
 
 /** 每一個錯誤都帶 stage，讓插件知道是哪一步失敗 */
 const stageError = (stage, cause) => {
-  const err = new Error(stage);
-  err.stage = stage;
-  err.cause = cause;
-  return err;
+    const err = new Error(stage);
+    err.stage = stage;
+    err.cause = cause;
+    return err;
 };
 
 /**
@@ -83335,119 +83175,118 @@ const stageError = (stage, cause) => {
  * @param {object} [opts.config] 取代 mp-config
  * @returns {Promise<{landmarker: object, delegate: string}>}
  */
-const createFaceLandmarker = function createFaceLandmarker() {
-  let opts = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  const cfg = Object.assign({}, config, opts.config || {});
-  const importer = opts.importer || defaultImport;
-  let vision;
-  const build = (lib, fileset, delegate) => lib.FaceLandmarker.createFromOptions(fileset, {
-    baseOptions: {
-      modelAssetPath: cfg.MODEL_URL,
-      delegate
-    },
-    runningMode: 'VIDEO',
-    numFaces: 1,
-    outputFaceBlendshapes: true,
-    outputFacialTransformationMatrixes: false
-  });
-  return Promise.resolve().then(() => importer(cfg.BUNDLE_URL)).catch(e => {
-    throw stageError('library', e);
-  }).then(lib => {
-    vision = lib;
-    return lib.FilesetResolver.forVisionTasks(cfg.WASM_BASE);
-  }).catch(e => {
-    throw e.stage ? e : stageError('wasm', e);
-  }).then(fileset => build(vision, fileset, 'GPU').then(landmarker => ({
-    landmarker,
-    delegate: 'GPU'
-  })).catch(gpuErr => {
-    console.warn('MediaPipe GPU 模式失敗，改用 CPU:', gpuErr); // eslint-disable-line no-console
-    return build(vision, fileset, 'CPU').then(landmarker => ({
-      landmarker,
-      delegate: 'CPU'
-    }));
-  })).catch(e => {
-    throw e.stage ? e : stageError('model', e);
-  });
+const createFaceLandmarker = (opts = {}) => {
+    const cfg = Object.assign({}, config, opts.config || {});
+    const importer = opts.importer || defaultImport;
+    let vision;
+
+    const build = (lib, fileset, delegate) => lib.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: {modelAssetPath: cfg.MODEL_URL, delegate},
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+        outputFacialTransformationMatrixes: false
+    });
+
+    return Promise.resolve()
+        .then(() => importer(cfg.BUNDLE_URL))
+        .catch(e => { throw stageError('library', e); })
+        .then(lib => {
+            vision = lib;
+            return lib.FilesetResolver.forVisionTasks(cfg.WASM_BASE);
+        })
+        .catch(e => { throw e.stage ? e : stageError('wasm', e); })
+        .then(fileset => build(vision, fileset, 'GPU')
+            .then(landmarker => ({landmarker, delegate: 'GPU'}))
+            .catch(gpuErr => {
+                console.warn('MediaPipe GPU 模式失敗，改用 CPU:', gpuErr); // eslint-disable-line no-console
+                return build(vision, fileset, 'CPU').then(landmarker => ({landmarker, delegate: 'CPU'}));
+            }))
+        .catch(e => { throw e.stage ? e : stageError('model', e); });
 };
-module.exports = {
-  createFaceLandmarker
-};
+
+module.exports = {createFaceLandmarker};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/translation.js"
-/*!************************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_faceExpressionMediapipe/translation.js ***!
-  \************************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /* 中英文字（CommonJS，可直接在 Node 測試） */
-const t = (en, zh) => ({
-  'en': en,
-  'zh-tw': zh
-});
+const t = (en, zh) => ({'en': en, 'zh-tw': zh});
+
 module.exports = {
-  title: t('Face Expression (MediaPipe)', '臉部表情辨識 (MediaPipe)'),
-  // 積木
-  videoToggle: t('set video to [VIDEO_STATE]', '視訊設為 [VIDEO_STATE]'),
-  start: t('start face expression recognition', '開始臉部表情辨識'),
-  stop: t('stop face expression recognition', '停止臉部表情辨識'),
-  whenEmotion: t('when facial emotion becomes [EMOTION]', '當臉部情緒變成 [EMOTION]'),
-  faceDetected: t('face detected?', '偵測到臉部?'),
-  isEmotion: t('facial emotion is [EMOTION]?', '臉部情緒是 [EMOTION]?'),
-  emotion: t('facial emotion', '臉部情緒'),
-  confidence: t('facial expression confidence', '臉部表情置信度'),
-  emotionScore: t('score of [EMOTION]', '[EMOTION] 的分數'),
-  action: t('[ACTION] amount', '[ACTION] 的程度'),
-  face: t('face [PROP]', '臉部 [PROP]'),
-  blendshape: t('blendshape [NAME] value', '表情係數 [NAME] 的值'),
-  status: t('recognition status', '辨識狀態'),
-  // 選單
-  off: t('off', '關閉'),
-  on: t('on', '開啟'),
-  onFlipped: t('on flipped', '翻轉'),
-  emotion_neutral: t('neutral', '平靜'),
-  emotion_happy: t('happy', '開心'),
-  emotion_sad: t('sad', '難過'),
-  emotion_angry: t('angry', '生氣'),
-  emotion_fearful: t('fearful', '害怕'),
-  emotion_disgusted: t('disgusted', '厭惡'),
-  emotion_surprised: t('surprised', '驚訝'),
-  emotion_noFace: t('no face detected', '無法偵測到臉部'),
-  action_smile: t('smile', '微笑'),
-  action_mouthOpen: t('mouth open', '張嘴'),
-  action_leftEyeClosed: t('left eye closed', '閉左眼'),
-  action_rightEyeClosed: t('right eye closed', '閉右眼'),
-  action_browUp: t('eyebrows raised', '挑眉'),
-  action_browDown: t('eyebrows lowered', '皺眉'),
-  action_pucker: t('pucker lips', '嘟嘴'),
-  action_cheekPuff: t('cheek puff', '鼓臉頰'),
-  action_noseSneer: t('nose wrinkle', '皺鼻子'),
-  action_mouthFrown: t('mouth corners down', '嘴角下垂'),
-  action_eyeWide: t('eyes wide open', '眼睛睜大'),
-  prop_x: t('x', 'x 座標'),
-  prop_y: t('y', 'y 座標'),
-  prop_width: t('width', '寬度'),
-  prop_height: t('height', '高度'),
-  prop_yaw: t('turn left/right (°)', '左右轉角度'),
-  prop_pitch: t('look up/down (°)', '上下抬頭角度'),
-  prop_roll: t('tilt (°)', '歪頭角度'),
-  // 狀態
-  status_idle: t('Not started', '尚未開始'),
-  status_loading: t('Loading MediaPipe model...', 'MediaPipe 模型載入中…'),
-  status_camera: t('Opening camera...', '開啟攝影機中…'),
-  status_running: t('Recognizing', '辨識中'),
-  status_stopped: t('Stopped', '已停止'),
-  status_videoOff: t('Video is off, set video to On', '視訊已關閉，請把視訊設為開啟'),
-  status_errCamera: t('Error: cannot open camera, please allow camera access in the browser', '錯誤：無法開啟攝影機，請允許瀏覽器使用攝影機'),
-  status_errLibrary: t('Error: cannot load MediaPipe library (check the internet connection)', '錯誤：無法載入 MediaPipe 程式庫（請確認網路連線）'),
-  status_errWasm: t('Error: cannot load MediaPipe WebAssembly files', '錯誤：無法載入 MediaPipe WebAssembly 檔案'),
-  status_errModel: t('Error: cannot load the face model', '錯誤：無法載入臉部模型'),
-  status_errOther: t('Error', '錯誤')
+    title: t('Face Expression (MediaPipe)', '臉部表情辨識 (MediaPipe)'),
+
+    // 積木
+    videoToggle: t('set video to [VIDEO_STATE]', '視訊設為 [VIDEO_STATE]'),
+    start: t('start face expression recognition', '開始臉部表情辨識'),
+    stop: t('stop face expression recognition', '停止臉部表情辨識'),
+    whenEmotion: t('when facial emotion becomes [EMOTION]', '當臉部情緒變成 [EMOTION]'),
+    faceDetected: t('face detected?', '偵測到臉部?'),
+    isEmotion: t('facial emotion is [EMOTION]?', '臉部情緒是 [EMOTION]?'),
+    emotion: t('facial emotion', '臉部情緒'),
+    confidence: t('facial expression confidence', '臉部表情置信度'),
+    emotionScore: t('score of [EMOTION]', '[EMOTION] 的分數'),
+    action: t('[ACTION] amount', '[ACTION] 的程度'),
+    face: t('face [PROP]', '臉部 [PROP]'),
+    blendshape: t('blendshape [NAME] value', '表情係數 [NAME] 的值'),
+    status: t('recognition status', '辨識狀態'),
+
+    // 選單
+    off: t('off', '關閉'),
+    on: t('on', '開啟'),
+    onFlipped: t('on flipped', '翻轉'),
+
+    emotion_neutral: t('neutral', '平靜'),
+    emotion_happy: t('happy', '開心'),
+    emotion_sad: t('sad', '難過'),
+    emotion_angry: t('angry', '生氣'),
+    emotion_fearful: t('fearful', '害怕'),
+    emotion_disgusted: t('disgusted', '厭惡'),
+    emotion_surprised: t('surprised', '驚訝'),
+    emotion_noFace: t('no face detected', '無法偵測到臉部'),
+
+    action_smile: t('smile', '微笑'),
+    action_mouthOpen: t('mouth open', '張嘴'),
+    action_leftEyeClosed: t('left eye closed', '閉左眼'),
+    action_rightEyeClosed: t('right eye closed', '閉右眼'),
+    action_browUp: t('eyebrows raised', '挑眉'),
+    action_browDown: t('eyebrows lowered', '皺眉'),
+    action_pucker: t('pucker lips', '嘟嘴'),
+    action_cheekPuff: t('cheek puff', '鼓臉頰'),
+    action_noseSneer: t('nose wrinkle', '皺鼻子'),
+    action_mouthFrown: t('mouth corners down', '嘴角下垂'),
+    action_eyeWide: t('eyes wide open', '眼睛睜大'),
+
+    prop_x: t('x', 'x 座標'),
+    prop_y: t('y', 'y 座標'),
+    prop_width: t('width', '寬度'),
+    prop_height: t('height', '高度'),
+    prop_yaw: t('turn left/right (°)', '左右轉角度'),
+    prop_pitch: t('look up/down (°)', '上下抬頭角度'),
+    prop_roll: t('tilt (°)', '歪頭角度'),
+
+    // 狀態
+    status_idle: t('Not started', '尚未開始'),
+    status_loading: t('Loading MediaPipe model...', 'MediaPipe 模型載入中…'),
+    status_camera: t('Opening camera...', '開啟攝影機中…'),
+    status_running: t('Recognizing', '辨識中'),
+    status_stopped: t('Stopped', '已停止'),
+    status_videoOff: t('Video is off, set video to On', '視訊已關閉，請把視訊設為開啟'),
+    status_errCamera: t('Error: cannot open camera, please allow camera access in the browser',
+        '錯誤：無法開啟攝影機，請允許瀏覽器使用攝影機'),
+    status_errLibrary: t('Error: cannot load MediaPipe library (check the internet connection)',
+        '錯誤：無法載入 MediaPipe 程式庫（請確認網路連線）'),
+    status_errWasm: t('Error: cannot load MediaPipe WebAssembly files', '錯誤：無法載入 MediaPipe WebAssembly 檔案'),
+    status_errModel: t('Error: cannot load the face model', '錯誤：無法載入臉部模型'),
+    status_errOther: t('Error', '錯誤')
 };
+
 
 /***/ },
 
@@ -85229,6 +85068,4967 @@ class ScratchLinkDeviceAdapter {
   }
 }
 module.exports = ScratchLinkDeviceAdapter;
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始插件：estea8968/osep_web_serial 的 textSentiment（TYiC）；2026 年由 Andrew Yang 改寫
+// SPDX-License-Identifier: BSD-3-Clause
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/translation.js");
+const {SentimentAnalyzer} = __webpack_require__(/*! ./sentiment-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/sentiment-core.js");
+
+const menuIconURI = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAADPgAAAz4Bpn7PwAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAA/wSURBVHic7Z1/sBxVlcc/5yVEfsQg7hIlRBOKXyEUBaImCGJesKIGiWEX2ey6VYvrblFQ/uAPkNJStBBKBX8VIoKwK+WumC3YtcjD4CK78tiIgaBb4kswEC0IgRcxyg8lSn4e/zi3k+47PTM9Mz19u2f6W3XrzdzXfe855565P889R1SVskBE5gJHArNiyf8uwK+BrbG/8c9PqupjBZNeWUhIBRCRA4BRYLlLs3MqejPwPeAuYFxVd+RU7sChcAUQkRnAUuBc9/fQPlf5EnAvphCrVfXZPtdXKRSmACJyHnAh9oufVkiljVBgHLhSVe8PREOp0HcFEJEzgWuB0zI8/jwwAUy6tDX2OUoARzRJR7p6Ds5Q173AJ1V1XVZeBhKq2pcEzAfGsF9dq/QUcD3wdmBqDvUeCJwN3OjKblf/KuDkfsmh7Cn3HkBEZgFXAv8ITGny2HrgTuBOVf1prgQ00nMysMylBU0eU+AO4FNDt4LI8Rc/Anwa2E7zX9vtwLxQ2g4sBH7Qgr4dwEWhf5WFyiQnwc4AVrcQ7DiwIDSzMXoXAWta0Pst4KDQdFZCAYCjgQ1NBLkeOCc0ky1ofyfwcBPaHwGOCU1jqRUAWAz8LkV4k8AHgCmhGczIx98CL6Tw8QKwPDR9pVQA4GJgV4rQfgTMDM1YF/wcA/wshZ+9wOeAkdA0lkIBgKnADU26zX8FpoVmqgclOAi4tQlvN4amrywKkNb4u4FLQjOToyL8M/CnFD4/EZq2oArgun1fKM8BS0Iz0gcleAPwRAq/7w9NW54p80aQiCzG1tBTY9m/BM5W1U2ZCqkYRORo4MfAzFj2bmCZqv53GKryRSYFcIJYB7w6lv08sHBQGz+CiLwZ28eIny9sB0ZV9SdBiMoRI+0ecMe3YyQbfw+wYtAbH0BVH8aWiXti2YcAq90Po9JoqQAiMgKsxA524rhUVe/tG1Ulg6reBXzIy54JfFtEJABJuaFdD3AFdrIWxzdV9bo+0VNaqOpN2H5AHKdhh16VRdM5gDvV20Ry7HsAOEtVdxZAW+ngfu2rsJPFCNuA41X1+TBU9YZWPcCVJBt/K/DXw9r4AGq/lg8Df4xlHw5cFYai3pGqACIyn8au7ZOq+pv+k1RuqOpm4Gov+yIROSUEPb0idQgQkTGS3dwGzGpmT8PDQwgRmQb8HDg+lv1j4K2adWOlJGjoAZwN3zIv+2N14++HGwY/6GWfDlwQgJye0NADiMhakgac96vqaJFEVQUi8h/AiljW46p6fLPny4iEAjjT7f/0nlmow2452wRNVkqnq+raQCR1DH8IuND7fkfd+M2hqpPAd73sSg0D+3oAt+W7jeSljRNUdWMIwqoCEVmCHZJFeAF4rVbkOlq8B1hKsvHX142fCf8LPBP7/irsnmMlEFeAc73/3VkkIVWFqu4FbvOyKzMMiKpGt3S3kbyo+Sbt86WNQYGInIhZQEfYA8xW1V8HIikzoh5glGTjb6kbPztUdQPw/7GsKcDfBSKnI0QK4I9Zq4omZADwbe/7wiBUdIhmClCP/53DX/v7NhSlhABzMePHCM9jdv27g1BUUYjIodgSMMJO4OCyb6GPYHfq45ioG79zqOqLJJeD07Brc6XGCOZ4KY7JtAdrZMKj3vfSDwO1AuSLgVCArSEIGRD4CnBiECo6wFQa5wC59QAiMgf4PHYfH+B+zLZgc151FElPBj+Gr/NeWSoi15D0cfSMqj7ZCx9544ckrz6N5nS1ag7Nr1zPKfoKVDf0AAcAS4CvAVtS3u02bXFlLgEOKFoWHo9s9Ig7LqeCV7YQwMoAjGaiB/N2ssI9n6YweacXXF0rgBkhFOD3HkHTcyp4sgXTkwEYbUkPcB5wD+YnqN+N3iztcDScV5RcBPgDMJ39eKWqvkSPEJFJzHdfGraqqj/57Cva0LML6+7bIasfw1leOiL2+STgsAx1PQhcrqprMjzbEzaR1MJji+xyC+wBWtHTKj0FfBU4i3z8GE7FfCJeTzY/hmPA/D7Khf/zKnxbTgXPoRqTwLQ0gV32eGMBdJ0KfAYzM29Gz27gFmBWPxTgdq+yFTkLfSX7u8eVIRrf0TICfMUJs5mgQ/sxnJfSHvG0HfPFmJu/IoDrvEoGxtVLjMmq+TFc4GhqRu9qcloxjGCBFuJoNlGqJNwd/rU03nIGu/G0TFVHtUTWz6q6Tu0uxjKMRh9nA2vz8E8wQuPW78AogHNrs47GPfmtwD9h192+VzhhGeFoOxmj1W+n+cA6x2NPeBfJ7uV/QneBOXWjg+bHcKaj3ednF3BxD+VyglfgS8ArQjPcA0OD7MdwmuMhjbcb6GKZGhXs73O/MzSzPQhpGPwYXkL6auaGbhXgRq+g60Mz2aVghsmP4RLHm89vR8NBVNi7vUKeCM1gFwJZnDLmbyKnnc0yJuBYGndydwGLs5YRXQw5EPP6Hb/lepKqxi87lBZD7sfwWOAhkucLz2H7Gr9q9/4IgKq+jN1xi+OcvIjsJ2o/hroJO0qOWx+/GhhzsmmJ+N1Afz1cegWo/RgaHK+XetnzgZVORi1fjsaTWSTHkr2UPJoWti/esNQLTVdAeaQtET/d8h2vgAe8l8dCM9WC2Vk0Bqj6ERVe5+cgk2k0bhZtp8Upol/AO1I0aGFoxpowe4tH5yQV3OHrg1xm0mj9dEsmBXAFjHsv/yAQI4dgy9MvYOP8D7GDkQ3AT90QFafzA13UMYeSHFc7el6XBz1YvCZ/IyzVqCTt5TNSeoFFBQrhbGxF0olt3no6DFBF+QxWZpMegKtjerDr6euzDOfNCvDPztcUIIBRbD2btdHjqePQdFTLZK1jerBVnF/OmVkV4A0pXex7+sj85dg6tpvGH++yzkpZLXdZ5rhXztpMCuBe9k2Tfgu8vg+M++cQ8fQMZib9ReD9wEdTnunKkmdIFGBBSlkJk/NWL8/D7rjHX36YHI+KsWtV/i9/N/Ad4JSU5+/xnr29h7oHegiIlev/kO/JpADu5Q+mENN0SdEFcYdjrtejsp8lZZxyz86gcWLYtQEnAzwJ9Mqd55W3g5g9YZYC/j2FqI6XXC3K/wcsTu/XMc9azZ5b4dEwkUPdcxjAZWBKuROe7PZZfmd5+WDXQPEC/kQBNvMeHX4XeVWohqpawu44pA4pWcPGHQP8hKQruc3YufMTbQvoEbUfw94gIm/E2i/Ci8Dhqrqrbdg4AFX9JdZVx7VlDvCgiLwpN0qbY5Taj2HXcLLaEss6FJNp+7iBsULGgM962TOBcRF5d480tkPtx7B3+DJbDh0ogMOngG94eYcAq0TEdzWfJ2o/hr3Dl5nJtMtJxRWkr1ev7sMEZq5Xx3PkcEt32BJmLu8bkc7ttAeIlOYq7LaK70/wEyLyXRHx/Q71gtqPYQ5wMpvwso/sSgFcgd/EupHt3r/+CtgoIpe52XuvqN3Y5QdfdrO6VgAAVb0bM8fe5v1rOnaO/zMRGe2lDmoFyBP5KgCAWnTt0zEjDR/zgftE5DYR6fbSae3HMD/4sutdAWDfPsEC4CJsouHjfcDjIvIvIrKow4jbffNjOITwZdf9HMCHqu5V1W8Ax2FLxb3eI9OxieM48ISIXCUix2Uouh4C8kPDEJBpK7gbuO3HG2gfOOEh7MBpDRZ48WWvnI0kQ7Qer6qP50nrsMD94B6LZT3WNwVwFQoWhPoKbD3fDnuBJ4FfxNL1JK+s5eLGbhghItMxt4AR/tBXBYhVLMBbsfOE80nu63eKQhVARJZjt44fAb6kPUZQF5HDgI9gsQS+pgW6pklTgBA7UgdiSjBGo8VRlpSLK9uMtP4F5jAjqnsLcGoP5Z2CRWeJynuaAi+yYPOzuCw35jYJzApVfVlV71DV92ATvA9jZksTmLVKOxTpYfRg4KDY99nAAyLyZRc3OBNE5AgR+QIWYn5u7F+vxQJNFoWGCXUhQ0BWiMgU4CjMbU2UzgH+MvbY36vqdwqk6VbMINXHDmzvY72XwOIExNNC4BUpZfybql6QM8lNISLvIxnk8rYgBxMddlvXkOy2Liu4fgE+R+dDVbv0JXJ0+JiRl8s8Gq4pfAjoAv7atVA3dmr4OPA3JKOrdYvNWC92qVrY2SLhy26yigpQqJfxCKp6B7YfcTHQ1vNGCjYCF2Iuawobwjw0zAGmBiGjM5RCAQBUdRdwE3CTs5N8B2ZaNRt4jUtg5u3PYt7A78Mu2PbddjIDyj0JTIOL0xMXXh3YsguIyFTgNyR9CR1V+iFALcDS07Gsw9gf9KlGdiwi2fhPq+qTpVcAB9+g8dwgVFQbvsxWQedGoaGQatFaoyOkWlaXfg4A9cWQXtHzxZDQcLPv73vZ9TCQHb6svu9kWpkhABrt2msFyA5fVvtkWYkhAPZ5BN2GuUKLcIKqbgxEUiUgIvMwu4oIO7Hu//dQoR7AETzuZX8mAClVgy+j8ajxoUIK4HCz9/18EVkQhJIKwMnmfC87IcPKDAERRGQtcFos6361AEs1PIjIOMlNswdV9S3xZ6rWA4B5FItjkYiU3rF10XAy8XdMfdlVrwcAEJExLKRahA2YY+s9TV4ZKjjDmkcwY5QIdzkrrASq2AMAfIykf/wTgcIsayqAC0g2/h5MZg2opAKo6qPArV721SIyMwQ9ZYKTwdVe9q1OZo3PV3EIAHBGmZtI3hl4ADhLVXeGoSosRGQa5lT7jFj2HzEjlNQbVZXsAQAcQ9d62WdgnkeHFTeSbHyAa5s1PtCdh5CyJEyB04JCD0yMwA5kcUmKHFbTxvC0skNABLdFvJZk3KA9wFIdkrhBIrIEOyybEst+FHiLxnb9Ut+tugJAHTaOXsPGVR2O0feS9Fl0GHC3E9BAwvF2N8nG3w28N0vjw4AoAICq3odduozjGOAh10UOFBxPD2E8xvERJ4tsCD156cNkqA4e3UlZoZnpg3Dq8PHDrAAxYV1MYzBpxeLqVS68HOaW148JqI7HjiKGD4UCOKEtJj0IwyQWWq2jSGOBeJjiaE0LKfM7OogUPnQK4AR4NHZamNZtrqeLiGMF0n4OjeHforQBOLrnOkIzWZAgZ5C+YxilcboMPtUnehfQGPHL3+GbkUtdoZktUKgjWLBpP95wPN1OD3GIcqBxHo1BnuJpu+MhN78CwRsmgJBnYXGH05ZRUZrAwqz0PSwOcCpmuPnzFvTsdjQ3DQJdK0Dngp+POapqJvQoPQV8FTiLHNzUY8vUt2Pu757KUP8YTeL+5pEG4iygF4jImdix8mntnsXOFybYH9Vra+xzlMB6mXg6Ivb5JJJbt83wIHC5qq7Jyks3GHoFiCAi52EePEZJXj4pEjuxyd/NqvpfRVRYK4AHd7y8FLtOtZTenFpmwYvYUe6d2J29lse3eaNWgBZwt5JHsavVyzFXMHngaex69irsps6unMrtGLUCdADnruZIkuO7/x2Sc4Jn/O9qXk9KgT8DE0TnMDEQQ54AAAAASUVORK5CYII=`;
+const blockIconURI = menuIconURI;
+
+let theLocale = null;
+
+class textSentiment {
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+
+        this.text = '';
+        this.confidence = 0; // 正面機率 0~1（沿用舊版積木的意義）
+        this.result = null; // {language, label, score, confidence}
+        this.lastLanguage = null; // 最近一次分析/載入的語言，用來顯示模型狀態
+        this._requestId = 0;
+
+        this.analyzer = new SentimentAnalyzer();
+    }
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'textSentimentTF',
+            name: msg.title[theLocale],
+            color1: '#3AACFD',
+            color2: '#3AACFD',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'preloadModel',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            menu: 'modelMenu',
+                            defaultValue: 'all'
+                        }
+                    },
+                    text: msg.preloadModel[theLocale]
+                },
+                {
+                    opcode: 'isModelReady',
+                    blockType: BlockType.BOOLEAN,
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            menu: 'modelMenu',
+                            defaultValue: 'all'
+                        }
+                    },
+                    text: msg.modelReady[theLocale]
+                },
+                {
+                    opcode: 'getModelStatus',
+                    blockType: BlockType.REPORTER,
+                    text: msg.modelStatus[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'inputText',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        defaultText: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.defaultText[theLocale]
+                        }
+                    },
+                    text: msg.inputText[theLocale]
+                },
+                {
+                    opcode: 'startTextSentiment',
+                    blockType: BlockType.COMMAND,
+                    text: msg.startTextSentiment[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'getSentiment',
+                    blockType: BlockType.REPORTER,
+                    text: msg.sentiment[theLocale]
+                },
+                {
+                    opcode: 'getConfidence',
+                    blockType: BlockType.REPORTER,
+                    text: msg.confidence[theLocale]
+                },
+                {
+                    opcode: 'getLanguage',
+                    blockType: BlockType.REPORTER,
+                    text: msg.language[theLocale]
+                }
+            ],
+            menus: {
+                modelMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: msg.menuAll[theLocale], value: 'all'},
+                        {text: msg.langZh[theLocale], value: 'zh'},
+                        {text: msg.langEn[theLocale], value: 'en'}
+                    ]
+                }
+            }
+        };
+    }
+
+    /** 設定要分析的文字（不再需要翻譯） */
+    inputText (args) {
+        this.text = String(args.defaultText);
+    }
+
+    /** 分析目前的文字；回傳 Promise，Scratch 會等分析完成才執行下一個積木 */
+    startTextSentiment () {
+        const requestId = ++this._requestId;
+        return this.analyzer.analyze(this.text)
+            .then(result => {
+                if (result.language) this.lastLanguage = result.language;
+                // 只採用最新一次請求的結果，避免較慢的舊請求覆蓋新結果
+                if (requestId !== this._requestId) return;
+                this.result = result;
+                this.confidence = result.score;
+            })
+            .catch(err => {
+                // eslint-disable-next-line no-console
+                console.error('[textSentiment] analyze failed:', err);
+            });
+    }
+
+    preloadModel (args) {
+        const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
+        this.lastLanguage = langs.length === 1 ? langs[0] : null; // 全部 → 狀態顯示兩種語言
+        return Promise.all(langs.map(lang => this.analyzer.load(lang).catch(err => {
+            // eslint-disable-next-line no-console
+            console.error(`[textSentiment] load ${lang} model failed:`, err);
+        })));
+    }
+
+    /** 模型是否已可使用（只查詢，不會開始載入）；可搭配「等待直到」 */
+    isModelReady (args) {
+        const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
+        return this.analyzer.isReady(langs);
+    }
+
+    getConfidence () {
+        return Number(this.confidence.toFixed(2));
+    }
+
+    getSentiment () {
+        if (!this.result) return '';
+        const key = {positive: 'positive', negative: 'negative', neutral: 'neutral'}[this.result.label];
+        return msg[key][theLocale];
+    }
+
+    getLanguage () {
+        if (!this.result || !this.result.language) return '';
+        return this.result.language === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
+    }
+
+    getModelStatus () {
+        const order = this.lastLanguage ? [this.lastLanguage] : ['zh', 'en'];
+        const parts = order.map(lang => {
+            const s = this.analyzer.status[lang];
+            const name = lang === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
+            let state;
+            switch (s.state) {
+            case 'loading':
+                state = `${msg.statusLoading[theLocale]} ${s.progress}%`;
+                break;
+            case 'initializing':
+                state = msg.statusInitializing[theLocale];
+                break;
+            case 'ready':
+                state = msg.statusReady[theLocale];
+                break;
+            case 'error':
+                state = msg.statusError[theLocale];
+                break;
+            default:
+                state = msg.statusIdle[theLocale];
+            }
+            return `${name}:${state}`;
+        });
+        return parts.join(' / ');
+    }
+}
+
+module.exports = textSentiment;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/sentiment-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 文字情緒辨識核心（與 Scratch 無關，可在 Node 中單獨測試）
+ *
+ * - 自動判斷語言：含中文字 → 中文模型；英文 → 英文模型
+ * - 模型以 transformers.js 在瀏覽器端執行（ONNX / WASM），不需翻譯 API
+ * - transformers.js 於執行期由 CDN 載入，不需要修改專案的 package.json
+ */
+const {toSimplified} = __webpack_require__(/*! ./t2s */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/t2s.js");
+
+const TRANSFORMERS_VERSION = '4.3.2';
+const TRANSFORMERS_URL =
+    `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}/dist/transformers.min.js`;
+
+const MODELS = {
+    zh: {
+        // IDEA-CCNL Erlangshen-Roberta-110M-Sentiment（8 個中文情緒資料集、約 22 萬筆訓練）
+        id: 'onnx-community/Erlangshen-Roberta-110M-Sentiment-ONNX',
+        dtype: 'q8', // int8 量化，約 103 MB
+        // 模型以簡體語料訓練，繁體先逐字轉簡體可再提升一點準確度
+        preprocess: toSimplified
+    },
+    en: {
+        // DistilBERT fine-tuned on SST-2
+        id: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english',
+        dtype: 'q8', // 約 67 MB
+        preprocess: text => text
+    }
+};
+
+const MAX_CHARS = 500; // 模型上限 512 tokens，過長的輸入先截斷
+const LARGE_FILE_BYTES = 5 * 1024 * 1024; // 超過此大小視為模型權重檔
+
+const CJK_RE = /[㐀-䶿一-鿿豈-﫿]/g;
+const LATIN_WORD_RE = /[A-Za-z]+/g;
+
+/**
+ * 判斷文字語言。
+ * @param {string} text 輸入文字
+ * @returns {'zh'|'en'|null} 沒有中文字也沒有英文字時回傳 null
+ */
+const detectLanguage = text => {
+    const s = String(text === null || typeof text === 'undefined' ? '' : text);
+    const cjk = (s.match(CJK_RE) || []).length;
+    const latin = (s.match(LATIN_WORD_RE) || []).length;
+    if (cjk === 0 && latin === 0) return null;
+    // 中英夾雜時，以中文字數與英文單字數比較
+    return cjk >= latin ? 'zh' : 'en';
+};
+
+/** 把模型輸出（所有類別分數）換算成「正面機率」 */
+const positiveProbability = outputs => {
+    let pos = 0;
+    let neg = 0;
+    for (const o of outputs) {
+        if (/pos/i.test(o.label)) pos += o.score;
+        else if (/neg/i.test(o.label)) neg += o.score;
+    }
+    const total = pos + neg;
+    return total > 0 ? pos / total : 0.5;
+};
+
+/** 瀏覽器預設：從 CDN 動態載入 transformers.js（避開 webpack 4 的打包） */
+// 注意：本檔不使用 async/await —— 專案的 babel 設定會把它轉成需要
+// regeneratorRuntime 的程式碼，而 GUI 沒有載入它，會導致插件無法載入。
+const defaultPipelineFactory = () => {
+    // eslint-disable-next-line no-new-func
+    const dynamicImport = new Function('url', 'return import(url)');
+    return dynamicImport(TRANSFORMERS_URL).then(mod => {
+        // 不要向網站本身的 /models/ 路徑找模型（避免一連串 404）
+        mod.env.allowLocalModels = false;
+        return mod.pipeline;
+    });
+};
+
+class SentimentAnalyzer {
+    /**
+     * @param {object} [options]
+     * @param {Function} [options.pipelineFactory] async () => transformers.js 的 pipeline 函式
+     * @param {object} [options.models] 覆寫模型設定（測試用）
+     * @param {Function} [options.onStatus] (lang, status) => void
+     */
+    constructor (options = {}) {
+        this.pipelineFactory = options.pipelineFactory || defaultPipelineFactory;
+        this.models = options.models || MODELS;
+        this.onStatus = options.onStatus || (() => {});
+        this._pipelineFnPromise = null;
+        this._classifiers = {}; // lang -> Promise<classifier>
+        this.status = {};
+        for (const lang of Object.keys(this.models)) {
+            this.status[lang] = {state: 'idle', progress: 0, error: null};
+        }
+    }
+
+    _setStatus (lang, patch) {
+        this.status[lang] = Object.assign({}, this.status[lang], patch);
+        this.onStatus(lang, this.status[lang]);
+    }
+
+    _getPipelineFn () {
+        if (!this._pipelineFnPromise) {
+            this._pipelineFnPromise = Promise.resolve()
+                .then(() => this.pipelineFactory())
+                .catch(err => {
+                    this._pipelineFnPromise = null; // 允許下次重試
+                    throw err;
+                });
+        }
+        return this._pipelineFnPromise;
+    }
+
+    /**
+     * 指定語言的模型是否都已可用（不會觸發載入）。
+     * @param {string[]} langs 語言列表
+     * @returns {boolean} 全部就緒才回傳 true
+     */
+    isReady (langs) {
+        return langs.every(lang => this.status[lang] && this.status[lang].state === 'ready');
+    }
+
+    /**
+     * 載入（或取得已載入的）某語言模型。同一語言只會下載一次。
+     * @param {'zh'|'en'} lang 語言
+     * @returns {Promise<Function>} classifier
+     */
+    load (lang) {
+        const cfg = this.models[lang];
+        if (!cfg) return Promise.reject(new Error(`Unsupported language: ${lang}`));
+        if (this._classifiers[lang]) return this._classifiers[lang];
+
+        // 模型由多個檔案組成（設定檔、tokenizer、ONNX 權重），會陸續開始下載。
+        // 若只用「目前已知的檔案」計算，小檔先下載完時會短暫顯示 99%，
+        // 之後大檔出現又掉回去。因此：
+        //   1. 在大檔（模型權重）出現前不顯示百分比
+        //   2. 百分比只增不減
+        //   3. 所有檔案下載完後改顯示「初始化中」，直到模型真的可用
+        const files = {}; // file -> {loaded, total}
+        let sawLargeFile = false;
+        const onProgress = p => {
+            if (!p || !p.file || p.status !== 'progress' || !p.total) return;
+            if (this.status[lang].state === 'ready' || this.status[lang].state === 'error') return;
+            files[p.file] = {loaded: p.loaded, total: p.total};
+            if (p.total >= LARGE_FILE_BYTES) sawLargeFile = true;
+            if (!sawLargeFile) return;
+            let loaded = 0;
+            let total = 0;
+            for (const f of Object.values(files)) {
+                loaded += Math.min(f.loaded, f.total);
+                total += f.total;
+            }
+            if (loaded >= total) {
+                this._setStatus(lang, {state: 'initializing', progress: 100});
+                return;
+            }
+            const pct = Math.min(99, Math.floor((100 * loaded) / total));
+            if (pct > this.status[lang].progress) this._setStatus(lang, {progress: pct});
+        };
+
+        this._setStatus(lang, {state: 'loading', progress: 0, error: null});
+        this._classifiers[lang] = this._getPipelineFn()
+            .then(pipeline => pipeline('text-classification', cfg.id, {
+                dtype: cfg.dtype,
+                progress_callback: onProgress
+            }))
+            .then(classifier => {
+                this._setStatus(lang, {state: 'ready', progress: 100});
+                return classifier;
+            })
+            .catch(err => {
+                delete this._classifiers[lang]; // 允許下次重試
+                this._setStatus(lang, {state: 'error', error: err});
+                throw err;
+            });
+        return this._classifiers[lang];
+    }
+
+    /**
+     * 分析一段文字。
+     * @param {string} text 輸入文字
+     * @returns {Promise<{language: ?string, label: string, score: number, confidence: number}>}
+     *   score = 正面機率 (0~1)；confidence = 對結果的把握度 (0.5~1)
+     */
+    analyze (text) {
+        const raw = String(text === null || typeof text === 'undefined' ? '' : text).trim();
+        const language = detectLanguage(raw);
+        if (!language) {
+            return Promise.resolve({language: null, label: 'neutral', score: 0.5, confidence: 0});
+        }
+        const cfg = this.models[language];
+        return this.load(language)
+            .then(classifier => classifier(cfg.preprocess(raw).slice(0, MAX_CHARS), {top_k: null}))
+            .then(outputs => {
+                const score = positiveProbability(Array.isArray(outputs) ? outputs : [outputs]);
+                return {
+                    language,
+                    label: score >= 0.5 ? 'positive' : 'negative',
+                    score,
+                    confidence: Math.max(score, 1 - score)
+                };
+            });
+    }
+}
+
+module.exports = {
+    SentimentAnalyzer,
+    detectLanguage,
+    positiveProbability,
+    MODELS,
+    TRANSFORMERS_URL
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/t2s.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 對照表資料由 OpenCC 字典產生，依 OpenCC 的授權
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * 繁體 → 簡體「單字」對照表（僅供情緒模型前處理使用）
+ * 由 OpenCC 字典 TSCharacters + TWVariantsRev 自動產生（opencc-js 1.4.2）
+ * OpenCC: Apache License 2.0, https://github.com/BYVoid/OpenCC
+ * 共 3228 字
+ */
+const FROM = "㑯㑳㑶㓨㗲㘚㜄㜏㜢㠏㠣㥮㩜㩳㩵㺏䁪䁻䃮䊷䋙䋚䋹䋻䍦䎱䓣䙡䜀䝼䡵䥇䥑䥕䥱䦛䦟䧢䮄䯀䰾䱷䱽䲁䲘䴉丟並乾亂亙亞佇佈佔併來侖侶侷俁係俔俠俥俬倀倆倈倉個們倖倫倲偉偑側偵偽傌傑傖傘備傢傭傯傳傴債傷傾僂僅僉僑僕僞僤僥僨僱價儀儁儂億儈儉儎儐儔儕儘償優儲儷儸儺儻儼兇兌兒兗內兩冊冑冪凈凍凜凱別刪剄則剋剎剗剛剝剮剴創剷劃劄劇劉劊劌劍劏劑劚勁動務勛勝勞勢勣勩勱勳勵勸勻匭匯匱區協卹卻卽厙厠厤厭厲厴參叄叢吒吳吶呂咼員唄唸問啓啞啟啢喎喚喪喫喬單喲嗆嗇嗊嗎嗚嗩嗰嗶嘆嘍嘓嘔嘖嘗嘜嘩嘮嘯嘰嘵嘸嘽噁噓噚噝噠噥噦噯噲噴噸噹嚀嚇嚌嚐嚕嚙嚥嚦嚧嚨嚮嚲嚳嚴嚶囀囁囂囅囈囉囌囑囪圇國圍園圓圖團垻埡埨埰執堅堊堖堝堯報場塊塋塏塒塗塚塢塤塵塸塹塿墊墜墠墮墰墳墶墻墾壇壋壎壓壗壘壙壚壜壞壟壠壢壩壪壯壺壼壽夠夢夥夾奐奧奩奪奬奮奼妝姍姦娙娛婁婦婭媧媯媰媼媽嫋嫗嫵嫺嫻嫿嬀嬃嬈嬋嬌嬙嬡嬤嬪嬰嬸孃孋孌孫學孻孿宮寀寢實寧審寫寬寵寶將專尋對導尷屆屍屓屜屢層屨屬岡峯峴島峽崍崑崗崙崢崬嵐嵗嵽嵾嶁嶄嶇嶔嶗嶠嶢嶧嶨嶮嶸嶺嶼嶽巋巒巔巖巘巰巹帥師帳帶幀幃幓幗幘幟幣幫幬幷幹幾庫廁廂廄廈廎廕廚廝廞廟廠廡廢廣廩廬廳弒弔弳張強彄彆彈彌彎彔彙彠彥彫彲彿後徑從徠復徵徹恆恥悅悞悵悶悽惡惱惲惻愛愜愨愴愷愾慄態慍慘慚慟慣慤慪慫慮慳慶慺慼慾憂憊憐憑憒憖憚憤憫憮憲憶懇應懌懍懞懟懣懤懨懲懶懷懸懺懼懾戀戇戔戧戩戰戱戲戶扞拋拚挩挱挾捨捫捱捲掃掄掆掗掙掛採揀揚換揮揯損搖搗搧搵搶摑摜摟摯摳摶摺摻撈撏撐撓撝撟撣撥撫撲撳撻撾撿擁擄擇擊擋擓擔據擠擡擣擬擯擰擱擲擴擷擺擻擼擽擾攄攆攏攔攖攙攛攜攝攢攣攤攪攬敎敓敗敘敵數斂斃斆斕斬斷於旂旣昇時晉晛晝暈暉暐暘暢暫曄曆曇曉曏曖曠曥曨曬書會朥朧朮東枴柵柺査桱桿梔梘梜條梟梲棄棊棖棗棟棡棧棲棶椏椲楊楓楨業極榘榦榪榮榲榿構槍槓槤槧槨槮槳槶槼樁樂樅樑樓標樞樢樣樧樫樳樸樹樺樿橈橋機橢橫橯檁檉檔檜檟檢檣檮檯檳檸檻櫃櫍櫓櫚櫛櫝櫞櫟櫥櫧櫨櫪櫫櫬櫱櫳櫸櫻欄欅權欏欒欓欖欞欽歎歐歟歡歲歷歸歿殘殞殤殨殫殭殮殯殰殲殺殻殼毀毆毿氂氈氌氣氫氬氳氾汎汙決沒沖況泝洩洶浹浿涇涗涼淒淚淥淨淩淪淵淶淺渙減渢渦測渾湊湋湞湧湯溈準溝溫溮溳溼滄滅滌滎滙滬滯滲滷滸滻滾滿漁漊漍漚漢漣漬漲漵漸漿潁潑潔潕潙潚潛潤潯潰潷潿澀澆澇澐澗澠澤澦澩澫澮澱澾濁濃濄濆濕濘濚濛濜濟濤濧濫濰濱濺濼濾瀂瀅瀆瀇瀉瀋瀏瀕瀘瀝瀟瀠瀦瀧瀨瀰瀲瀾灃灄灑灒灕灘灙灝灡灣灤灧灩災為烏烴無煉煒煙煢煥煩煬煱熅熒熗熰熱熲熾燀燁燈燉燒燖燙燜營燦燬燭燴燶燻燼燾爍爐爛爭爲爺爾牀牆牘牴牽犖犛犢犧狀狹狽猙猶猻獁獃獄獅獎獨獪獫獮獰獱獲獵獷獸獺獻獼玀現琱琺琿瑋瑒瑣瑤瑩瑪瑲璉璊璕璗璡璣璦璫璯環璵璸璽璿瓅瓊瓏瓔瓚瓛甌甕產産畝畢畫異畵當疇疊痙痠痾瘂瘋瘍瘓瘞瘡瘧瘮瘲瘺瘻療癆癇癉癒癘癟癡癢癤癥癧癩癬癭癮癰癱癲發皁皚皰皸皺盃盜盞盡監盤盧盪眞眥眾睍睏睜睞瞘瞜瞞瞶瞼矇矓矚矯硃硜硤硨硯碕碩碭碸確碼碽磑磚磠磣磧磯磽磾礄礎礐礙礦礪礫礬礱祕祿禍禎禕禡禦禪禮禰禱禿秈稅稈稏稜稟種稱穀穇穌積穎穠穡穢穩穫穭窩窪窮窯窵窶窺竄竅竇竈竊竪競筆筍筧筴箇箋箏箚節範築篋篔篠篢篤篩篳篸簀簍簑簞簡簣簫簹簽簾籃籅籌籔籙籛籜籟籠籤籩籪籬籮籲粵糉糝糞糧糰糲糴糶糹糾紀紂紃約紅紆紇紈紉紋納紐紓純紕紖紗紘紙級紛紜紝紞紡紬紮細紱紲紳紵紹紺紼紿絀終絃組絅絆絎結絕絛絝絞絡絢給絨絪絰統絲絳絶絹絺綁綃綄綆綈綉綌綎綏綐綑經綖綜綝綞綠綡綢綣綧綪綫綬維綯綰綱網綳綴綵綸綹綺綻綽綾綿緄緇緊緋緑緒緓緔緗緘緙線緝緞締緡緣緦編緩緬緯緱緲練緶緹緻緼縈縉縊縋縐縑縕縗縛縝縞縟縣縧縫縭縮縯縱縲縳縴縵縶縷縹總績繃繅繆繒織繕繚繞繡繢繩繪繫繭繮繯繰繳繶繸繹繻繼繽繾繿纁纆纇纈纊續纍纏纓纔纕纖纘纜缽罃罈罌罎罰罵罷羅羆羈羋羣羥羨義羶習翫翬翹翽耬耮聖聞聯聰聲聳聵聶職聹聽聾肅脅脈脛脣脩脫脹腎腖腡腦腫腳腸膃膕膚膞膠膢膩膽膾膿臉臍臏臘臚臟臠臢臥臨臺與興舉舊舖舘艙艤艦艫艱艷芻苧茲荊莊莖莢莧華菴菸萇萊萬萴萵葉葒葤葦葯葷蒍蒐蒓蒔蒕蒞蒼蓀蓆蓋蓮蓯蓴蓽蔄蔔蔘蔞蔣蔥蔦蔭蔯蔿蕁蕆蕎蕒蕓蕕蕘蕢蕩蕪蕭蕷薀薈薊薌薑薔薘薟薦薩薳薴薵薹薺藍藎藝藥藪藭藴藶藹藺蘀蘄蘆蘇蘊蘋蘚蘞蘟蘢蘭蘺蘿虆虉處虛虜號虧虯蛺蛻蜆蝀蝕蝟蝦蝨蝸螄螞螢螮螻螿蟄蟈蟎蟣蟬蟯蟲蟳蟶蟻蠁蠅蠆蠍蠐蠑蠔蠟蠣蠨蠱蠶蠻衆衊術衕衚衛衝袞袷裊裏補裝裡製複褌褘褲褳褸褻襀襇襉襏襖襝襠襤襪襬襯襲襴覈見覎規覓視覘覡覥覦親覬覯覲覷覺覽覿觀觴觶觸訁訂訃計訊訌討訏訐訒訓訕訖託記訛訝訟訢訣訥訩訪設許訴訶診註証詀詁詆詎詐詒詔評詖詗詘詛詝詞詠詡詢詣試詩詪詫詬詭詮詰話該詳詵詷詼詿誄誅誆誇誌認誑誒誕誘誚語誠誡誣誤誥誦誨說説誰課誶誹誼誾調諂諄談諉請諍諏諑諒諓論諗諛諜諝諞諟諡諢諤諦諧諫諭諮諱諲諳諴諶諷諸諺諼諾謀謁謂謄謅謊謎謏謐謔謖謗謙謚講謝謠謡謨謫謬謭謳謹謾譁證譎譏譓譖識譙譚譜譞譟譫譭譯議譴護譸譽譾讀讅變讋讌讎讒讓讕讖讚讜讞谿豈豎豐豔豬豶貍貓貙貝貞貟負財貢貧貨販貪貫責貯貰貲貳貴貶買貸貺費貼貽貿賀賁賂賃賄賅資賈賊賑賒賓賕賙賚賜賞賠賡賢賣賤賦賧質賫賬賭賰賴賵賺賻購賽賾贄贅贇贈贊贋贍贏贐贓贔贖贗贛贜赬趕趙趨趲跡踐踰踴蹌蹕蹟蹠蹣蹤蹺躂躉躊躋躍躎躑躒躓躕躚躡躥躦躪軀車軋軌軍軏軑軒軔軛軝軟軤軫軲軸軹軺軻軼軾較輄輅輇輈載輊輋輒輓輔輕輗輛輜輝輞輟輥輦輩輪輬輮輯輳輶輸輻輼輾輿轀轂轄轅轆轉轍轎轔轟轡轢轤辦辭辮辯農迴逕這連週進遊運過達違遙遜遞遠遡適遲遶遷選遺遼邁還邇邊邏邐郟郵鄆鄉鄒鄔鄖鄧鄩鄭鄰鄲鄳鄴鄶鄺酇酈醃醖醜醞醟醣醫醬醱醲釀釁釃釅釋釐釒釓釔釕釗釘釙針釣釤釦釧釩釴釵釷釹釺釾釿鈀鈁鈃鈄鈅鈇鈈鈉鈍鈎鈐鈑鈒鈔鈕鈞鈡鈣鈥鈦鈧鈮鈰鈳鈴鈷鈸鈹鈺鈽鈾鈿鉀鉅鉆鉈鉉鉊鉋鉍鉑鉕鉗鉚鉛鉝鉞鉢鉤鉥鉦鉧鉬鉭鉮鉳鉶鉷鉸鉺鉻鉿銀銃銅銈銍銑銓銖銘銚銛銜銠銣銥銦銨銩銪銫銬銱銳銶銷銹銻銼鋁鋃鋅鋇鋌鋏鋐鋒鋗鋙鋝鋟鋣鋤鋥鋦鋨鋩鋪鋭鋮鋯鋰鋱鋶鋸鋹鋼錀錁錄錆錇錈錏錐錒錕錘錙錚錛錞錟錠錡錢錤錦錨錩錫錮錯録錳錶錸錼鍀鍁鍃鍅鍆鍇鍈鍊鍋鍍鍔鍘鍚鍛鍠鍤鍥鍩鍬鍭鍰鍵鍶鍺鍼鍾鎂鎄鎇鎊鎌鎓鎔鎖鎘鎚鎛鎝鎡鎢鎣鎦鎧鎩鎪鎬鎭鎮鎰鎲鎳鎵鎶鎸鎿鏃鏇鏈鏌鏍鏏鏐鏑鏗鏘鏜鏝鏞鏟鏡鏢鏤鏨鏰鏵鏷鏹鏺鏻鏽鐃鐄鐇鐋鐍鐏鐐鐒鐓鐔鐘鐙鐝鐠鐥鐦鐧鐨鐩鐫鐮鐯鐲鐳鐵鐶鐸鐺鐽鐿鑄鑊鑌鑑鑒鑔鑕鑞鑠鑣鑥鑪鑭鑰鑱鑲鑷鑹鑼鑽鑾鑿钁钂長門閂閃閆閈閉開閌閎閏閑閒間閔閘閡閣閤閥閨閩閫閬閭閱閲閶閹閻閼閽閾閿闃闆闇闈闉闊闋闌闍闐闑闒闓闔闕闖關闞闠闡闢闤闥陘陝陞陣陰陳陸陽隉隊階隑隕際隤隨險隮隯隱隴隸隻雋雖雙雛雜雞離難雲電霑霢霧霽靂靄靆靈靉靚靜靝靦靨鞏鞝鞦鞽韁韃韆韉韋韌韍韓韙韜韝韞韻響頁頂頃項順頇須頊頌頍頎頏預頑頒頓頔頗領頜頠頡頤頦頫頭頮頰頲頴頵頷頸頹頻頽顆題額顎顏顒顓顔顗願顙顛類顢顥顧顫顬顯顰顱顳顴風颭颮颯颱颳颶颸颺颻颼飀飄飆飈飛飠飢飣飥飩飪飫飭飯飱飲飴飼飽飾飿餃餄餅餈餉養餌餎餏餑餒餓餕餖餗餘餚餛餜餞餡館餬餱餳餵餶餷餸餺餼餾餿饁饃饅饈饉饊饋饌饑饒饗饘饜饞饢馬馭馮馱馳馴馹馼駁駃駉駐駑駒駓駔駕駘駙駛駝駟駡駢駪駭駰駱駸駼駿騁騂騄騅騊騌騍騎騏騑騖騙騞騠騤騧騫騭騮騰騱騵騶騷騸騾驀驁驂驃驄驅驊驌驍驎驏驕驗驚驛驟驢驤驥驦驪驫骯髏髒體髕髖髮鬆鬍鬚鬢鬥鬧鬨鬩鬮鬱鬹魎魘魚魛魟魢魨魯魴魷魺鮀鮁鮃鮆鮈鮊鮋鮍鮎鮐鮑鮒鮓鮚鮜鮝鮞鮟鮠鮡鮣鮦鮪鮫鮭鮮鮳鮶鮸鮺鯀鯁鯇鯉鯊鯒鯔鯕鯖鯗鯛鯝鯡鯢鯤鯧鯨鯪鯫鯰鯴鯷鯻鯽鯿鰁鰂鰃鰆鰈鰉鰊鰌鰍鰏鰐鰒鰓鰛鰜鰟鰠鰣鰤鰥鰧鰨鰩鰭鰮鰱鰲鰳鰵鰶鰷鰹鰺鰻鰼鰾鱀鱂鱅鱇鱈鱉鱒鱔鱖鱗鱘鱚鱝鱟鱠鱣鱤鱧鱨鱭鱯鱲鱷鱸鱺鳥鳧鳩鳬鳲鳳鳴鳶鳾鴆鴇鴉鴒鴕鴛鴝鴞鴟鴣鴦鴨鴯鴰鴴鴷鴻鴿鵁鵂鵃鵏鵐鵑鵒鵓鵜鵝鵟鵠鵡鵪鵬鵮鵯鵰鵲鵷鵾鶄鶇鶉鶊鶓鶖鶘鶚鶠鶡鶥鶩鶪鶬鶯鶱鶲鶴鶹鶺鶻鶼鶿鷀鷁鷂鷄鷉鷊鷓鷖鷗鷙鷚鷟鷥鷦鷫鷭鷯鷲鷳鷴鷸鷹鷺鷽鸂鸇鸊鸌鸏鸑鸕鸘鸚鸛鸝鸞鹵鹹鹺鹼鹽麗麥麩麪麫麬麯麳麴麵麼麽黃黌點黨黲黴黶黷黽黿鼂鼉鼕鼴齊齋齎齏齒齔齕齗齘齙齜齟齠齡齣齦齧齪齬齮齯齲齶齷齼龍龎龐龑龔龕龜鿁鿓𠁞𠗣𡃕𡅏𡑍𡑭𡓾𡔖𡞵𡠹𡢃𡮉𡮣𡳳𡻕𡾱𢣚𢶫𢹿𣈶𣙎𣞻𣠩𣠲𣯶𣾷𤁣𤅶𤓩𤪺𤫩𤳸𥊝𥌃𥕥𥖅𥗽𥢢𥸠𥼽𦘧𦣎𦪙𧜗𧜵𧝞𧟀𧩙𧵳𧶧𨊰𨊸𨋢𨤻𨦫𨧀𨧜𨨏𨭆𨭎𨯅𩞯𩠴𩣑𩶘𰻞么潀痺睪簷著";
+const TO = "㑔㑇㐹刾𠵾㘎㚯㛣𡞱㟆𫵷㤘㨫㧐擜𤠋𥇢䀥鿎䌶䌺䌻䌿䌾䍠䎬𬜯䙌䜧䞍𫟦䦂鿏𬭯䥾䦶䦷𨸟𫠊䯅鲃䲣䲝鳚鳤鹮丢并干乱亘亚伫布占并来仑侣局俣系伣侠伡私伥俩俫仓个们幸伦㑈伟㐽侧侦伪㐷杰伧伞备家佣偬传伛债伤倾偻仅佥侨仆伪𫢸侥偾雇价仪俊侬亿侩俭傤傧俦侪尽偿优储俪㑩傩傥俨凶兑儿兖内两册胄幂净冻凛凯别删刭则克刹刬刚剥剐剀创铲划札剧刘刽刿剑㓥剂㔉劲动务勋胜劳势𪟝勚劢勋励劝匀匦汇匮区协恤却即厍厕历厌厉厣参叁丛咤吴呐吕呙员呗念问启哑启唡㖞唤丧吃乔单哟呛啬唝吗呜唢𠮶哔叹喽啯呕啧尝唛哗唠啸叽哓呒啴恶嘘㖊咝哒哝哕嗳哙喷吨当咛吓哜尝噜啮咽呖𠰷咙向亸喾严嘤啭嗫嚣冁呓啰苏嘱囱囵国围园圆图团坝垭𫭢采执坚垩垴埚尧报场块茔垲埘涂冢坞埙尘𫭟堑𪣻垫坠𫮃堕坛坟垯墙垦坛垱埙压𡋤垒圹垆坛坏垄垅坜坝塆壮壶壸寿够梦伙夹奂奥奁夺奖奋姹妆姗奸𫰛娱娄妇娅娲妫㛀媪妈袅妪妩娴娴婳妫媭娆婵娇嫱嫒嬷嫔婴婶娘㛤娈孙学𡥧孪宫采寝实宁审写宽宠宝将专寻对导尴届尸屃屉屡层屦属冈峰岘岛峡崃昆岗仑峥岽岚岁𫶇㟥嵝崭岖嵚崂峤峣峄峃崄嵘岭屿岳岿峦巅岩𪩘巯卺帅师帐带帧帏㡎帼帻帜币帮帱并干几库厕厢厩厦庼荫厨厮𫷷庙厂庑废广廪庐厅弑吊弪张强𫸩别弹弥弯录汇彟彦雕彨佛后径从徕复征彻恒耻悦悮怅闷凄恶恼恽恻爱惬悫怆恺忾栗态愠惨惭恸惯悫怄怂虑悭庆㥪戚欲忧惫怜凭愦慭惮愤悯怃宪忆恳应怿懔蒙怼懑㤽恹惩懒怀悬忏惧慑恋戆戋戗戬战戯戏户捍抛拼捝挲挟舍扪挨卷扫抡㧏挜挣挂采拣扬换挥搄损摇捣扇揾抢掴掼搂挚抠抟折掺捞挦撑挠㧑挢掸拨抚扑揿挞挝捡拥掳择击挡㧟担据挤抬捣拟摈拧搁掷扩撷摆擞撸㧰扰摅撵拢拦撄搀撺携摄攒挛摊搅揽教敚败叙敌数敛毙敩斓斩断于旗既升时晋𬀪昼晕晖𬀩旸畅暂晔历昙晓向暧旷𣆐昽晒书会𦛨胧术东拐栅拐查𣐕杆栀枧𬂩条枭棁弃棋枨枣栋㭎栈栖梾桠㭏杨枫桢业极矩干杩荣榅桤构枪杠梿椠椁椮桨椢椝桩乐枞梁楼标枢㭤样榝㭴桪朴树桦椫桡桥机椭横𣓿檩柽档桧槚检樯梼台槟柠槛柜𬃊橹榈栉椟橼栎橱槠栌枥橥榇蘖栊榉樱栏榉权椤栾𣗋榄棂钦叹欧欤欢岁历归殁残殒殇㱮殚僵殓殡㱩歼杀壳壳毁殴毵牦毡氇气氢氩氲泛泛污决没冲况溯泄汹浃𬇙泾涚凉凄泪渌净凌沦渊涞浅涣减沨涡测浑凑𣲗浈涌汤沩准沟温浉涢湿沧灭涤荥汇沪滞渗卤浒浐滚满渔溇𬇹沤汉涟渍涨溆渐浆颍泼洁𣲘沩㴋潜润浔溃滗涠涩浇涝沄涧渑泽滪泶𬇕浍淀㳠浊浓㳡𣸣湿泞溁蒙浕济涛㳔滥潍滨溅泺滤澛滢渎㲿泻沈浏濒泸沥潇潆潴泷濑弥潋澜沣滠洒𪷽漓滩𣺼灏㳕湾滦滟滟灾为乌烃无炼炜烟茕焕烦炀㶽煴荧炝𬉼热颎炽𬊤烨灯炖烧𬊈烫焖营灿毁烛烩㶶熏烬焘烁炉烂争为爷尔床墙牍抵牵荦牦犊牺状狭狈狰犹狲犸呆狱狮奖独狯猃狝狞㺍获猎犷兽獭献猕猡现雕珐珲玮玚琐瑶莹玛玱琏𫞩𬍤𬍡琎玑瑷珰㻅环玙瑸玺璇𬍛琼珑璎瓒𤩽瓯瓮产产亩毕画异画当畴叠痉酸疴痖疯疡痪瘗疮疟瘆疭瘘瘘疗痨痫瘅愈疠瘪痴痒疖症疬癞癣瘿瘾痈瘫癫发皂皑疱皲皱杯盗盏尽监盘卢荡真眦众𪾢困睁睐眍䁖瞒瞆睑蒙眬瞩矫朱硁硖砗砚埼硕砀砜确码䂵硙砖硵碜碛矶硗䃅硚础𬒈碍矿砺砾矾砻秘禄祸祯祎祃御禅礼祢祷秃籼税秆䅉棱禀种称谷䅟稣积颖秾穑秽稳获穞窝洼穷窑窎窭窥窜窍窦灶窃竖竞笔笋笕䇲个笺筝札节范筑箧筼筿𬕂笃筛筚𥮾箦篓蓑箪简篑箫筜签帘篮𥫣筹䉤箓篯箨籁笼签笾簖篱箩吁粤粽糁粪粮团粝籴粜纟纠纪纣𬘓约红纡纥纨纫纹纳纽纾纯纰纼纱纮纸级纷纭纴𬘘纺䌷扎细绂绁绅纻绍绀绋绐绌终弦组䌹绊绗结绝绦绔绞络绚给绒𬘡绖统丝绛绝绢𫄨绑绡𬘫绠绨绣绤𬘩绥䌼捆经𫄧综𬘭缍绿𫟅绸绻𬘯𬘬线绶维绹绾纲网绷缀彩纶绺绮绽绰绫绵绲缁紧绯绿绪绬绱缃缄缂线缉缎缔缗缘缌编缓缅纬缑缈练缏缇致缊萦缙缢缒绉缣缊缞缚缜缟缛县绦缝缡缩𬙂纵缧䌸纤缦絷缕缥总绩绷缫缪缯织缮缭绕绣缋绳绘系茧缰缳缲缴𫄷䍁绎𦈡继缤缱䍀𫄸𬙊颣缬纩续累缠缨才𬙋纤缵缆钵䓨坛罂坛罚骂罢罗罴羁芈群羟羡义膻习玩翚翘翙耧耢圣闻联聪声耸聩聂职聍听聋肃胁脉胫唇修脱胀肾胨脶脑肿脚肠腽腘肤䏝胶𦝼腻胆脍脓脸脐膑腊胪脏脔臜卧临台与兴举旧铺馆舱舣舰舻艰艳刍苎兹荆庄茎荚苋华庵烟苌莱万荝莴叶荭荮苇药荤𫇭搜莼莳蒀莅苍荪席盖莲苁莼荜𬜬卜参蒌蒋葱茑荫𫈟𫇭荨蒇荞荬芸莸荛蒉荡芜萧蓣蕰荟蓟芗姜蔷荙莶荐萨䓕苧䓓苔荠蓝荩艺药薮䓖蕴苈蔼蔺萚蕲芦苏蕴苹藓蔹𦻕茏兰蓠萝蔂𬟁处虚虏号亏虬蛱蜕蚬𬟽蚀猬虾虱蜗蛳蚂萤䗖蝼螀蛰蝈螨虮蝉蛲虫𫊻蛏蚁蚃蝇虿蝎蛴蝾蚝蜡蛎蟏蛊蚕蛮众蔑术同胡卫冲衮夹袅里补装里制复裈袆裤裢褛亵𫌀裥裥袯袄裣裆褴袜摆衬袭襕核见觃规觅视觇觋觍觎亲觊觏觐觑觉览觌观觞觯触讠订讣计讯讧讨𬣙讦讱训讪讫托记讹讶讼䜣诀讷讻访设许诉诃诊注证𧮪诂诋讵诈诒诏评诐诇诎诅𬣞词咏诩询诣试诗𬣳诧诟诡诠诘话该详诜𫍣诙诖诔诛诓夸志认诳诶诞诱诮语诚诫诬误诰诵诲说说谁课谇诽谊訚调谄谆谈诿请诤诹诼谅𬣡论谂谀谍谞谝𬤊谥诨谔谛谐谏谕咨讳𬤇谙𫍯谌讽诸谚谖诺谋谒谓誊诌谎谜𫍲谧谑谡谤谦谥讲谢谣谣谟谪谬谫讴谨谩哗证谲讥𬤝谮识谯谭谱𫍽噪谵毁译议谴护诪誉谫读谉变詟䜩雠谗让谰谶赞谠谳溪岂竖丰艳猪豮狸猫䝙贝贞贠负财贡贫货贩贪贯责贮贳赀贰贵贬买贷贶费贴贻贸贺贲赂赁贿赅资贾贼赈赊宾赇赒赉赐赏赔赓贤卖贱赋赕质赍账赌䞐赖赗赚赙购赛赜贽赘赟赠赞赝赡赢赆赃赑赎赝赣赃赪赶赵趋趱迹践逾踊跄跸迹跖蹒踪跷跶趸踌跻跃䟢踯跞踬蹰跹蹑蹿躜躏躯车轧轨军𫐄轪轩轫轭𬨂软轷轸轱轴轵轺轲轶轼较𨐈辂辁辀载轾𪨶辄挽辅轻𫐐辆辎辉辋辍辊辇辈轮辌𫐓辑辏𬨎输辐辒辗舆辒毂辖辕辘转辙轿辚轰辔轹轳办辞辫辩农回径这连周进游运过达违遥逊递远溯适迟绕迁选遗辽迈还迩边逻逦郏邮郓乡邹邬郧邓𬩽郑邻郸𫑡邺郐邝酂郦腌酝丑酝蒏糖医酱酦𬪩酿衅酾酽释厘钅钆钇钌钊钉钋针钓钐扣钏钒𬬩钗钍钕钎䥺𬬱钯钫钘钭钥𫓧钚钠钝钩钤钣钑钞钮钧钟钙钬钛钪铌铈钶铃钴钹铍钰钸铀钿钾巨钻铊铉𬬿铇铋铂钷钳铆铅𫟷钺钵钩𬬸钲𬭁钼钽𬬹锫铏𫟹铰铒铬铪银铳铜𫓯铚铣铨铢铭铫铦衔铑铷铱铟铵铥铕铯铐铞锐𨱇销锈锑锉铝锒锌钡铤铗𬭎锋𫓶铻锊锓铘锄锃锔锇铓铺锐铖锆锂铽锍锯𬬮钢𬬭锞录锖锫锩铔锥锕锟锤锱铮锛𬭚锬锭锜钱𫓹锦锚锠锡锢错录锰表铼镎锝锨锪钫钔锴锳炼锅镀锷铡钖锻锽锸锲锘锹𬭤锾键锶锗针钟镁锿镅镑镰𬭩镕锁镉锤镈𨱏镃钨蓥镏铠铩锼镐镇镇镒镋镍镓鿔镌镎镞旋链镆镙𬭬镠镝铿锵镗镘镛铲镜镖镂錾镚铧镤镪䥽𬭸锈铙𨱑𫔍铴𫔎𨱔镣铹镦镡钟镫镢镨䦅锎锏镄𬭼镌镰䦃镯镭铁镮铎铛𫟼镱铸镬镔鉴鉴镲锧镴铄镳镥𬬻镧钥镵镶镊镩锣钻銮凿镢镋长门闩闪闫闬闭开闶闳闰闲闲间闵闸阂阁合阀闺闽阃阆闾阅阅阊阉阎阏阍阈阌阒板暗闱𬮱阔阕阑阇阗𫔶阘闿阖阙闯关阚阓阐辟阛闼陉陕升阵阴陈陆阳陧队阶𬮿陨际𬯎随险𬯀陦隐陇隶只隽虽双雏杂鸡离难云电沾霡雾霁雳霭叇灵叆靓静靔腼靥巩绱秋鞒缰鞑千鞯韦韧韨韩韪韬鞲韫韵响页顶顷项顺顸须顼颂𫠆颀颃预顽颁顿𬱖颇领颌𬱟颉颐颏𫖯头颒颊颋颕𫖳颔颈颓频颓颗题额颚颜颙颛颜𫖮愿颡颠类颟颢顾颤颥显颦颅颞颧风飐飑飒台刮飓飔飏飖飕飗飘飙飚飞饣饥饤饦饨饪饫饬饭飧饮饴饲饱饰饳饺饸饼糍饷养饵饹饻饽馁饿馂饾𫗧余肴馄馃饯馅馆糊糇饧喂馉馇𩠌馎饩馏馊馌馍馒馐馑馓馈馔饥饶飨𫗴餍馋馕马驭冯驮驰驯驲𫘜驳𫘝𬳶驻驽驹𬳵驵驾骀驸驶驼驷骂骈𬳽骇骃骆骎𬳿骏骋骍𫘧骓𫘦骔骒骑骐𬴂骛骗𬴃𫘨骙䯄骞骘骝腾𫘬𫘪驺骚骟骡蓦骜骖骠骢驱骅骕骁𬴊骣骄验惊驿骤驴骧骥骦骊骉肮髅脏体髌髋发松胡须鬓斗闹哄阋阄郁鬶魉魇鱼鱽𫚉鱾鲀鲁鲂鱿鲄𬶍鲅鲆𫚖𬶋鲌鲉鲏鲇鲐鲍鲋鲊鲒鲘鲞鲕𩽾𬶏𬶐䲟鲖鲔鲛鲑鲜鲓鲪𩾃鲝鲧鲠鲩鲤鲨鲬鲻鲯鲭鲞鲷鲴鲱鲵鲲鲳鲸鲮鲰鲶鲺鳀𬶟鲫鳊鳈鲗鳂䲠鲽鳇𬶠䲡鳅鲾鳄鳆鳃鳁鳒鳑鳋鲥𫚕鳏䲢鳎鳐鳍鳁鲢鳌鳓鳘𬶭鲦鲣鲹鳗鳛鳔𬶨鳉鳙𩾌鳕鳖鳟鳝鳜鳞鲟𬶮鲼鲎鲙鳣鳡鳢鲿鲚鳠𫚭鳄鲈鲡鸟凫鸠凫鸤凤鸣鸢䴓鸩鸨鸦鸰鸵鸳鸲鸮鸱鸪鸯鸭鸸鸹鸻䴕鸿鸽䴔鸺鸼𬷕鹀鹃鹆鹁鹈鹅𫛭鹄鹉鹌鹏鹐鹎雕鹊鹓鹍䴖鸫鹑鹒鹋鹙鹕鹗𬸘鹖鹛鹜䴗鸧莺𬸣鹟鹤鹠鹡鹘鹣鹚鹚鹢鹞鸡䴘鹝鹧鹥鸥鸷鹨𬸦鸶鹪鹔𬸪鹩鹫鹇鹇鹬鹰鹭鸴㶉鹯䴙鹱鹲𬸚鸬鹴鹦鹳鹂鸾卤咸鹾碱盐丽麦麸面面𤿲曲𪎌曲面么么黄黉点党黪霉黡黩黾鼋鼌鼍冬鼹齐斋赍齑齿龀龁龂𬹼龅龇龃龆龄出龈啮龊龉𬺈𫠜龋腭龌𬺓龙厐庞䶮龚龛龟䜤鿒𠀾㓆𠴛𠲥𫭼𡋗𡋀𡍣㛟㛿㛠𡭜𡭬𡳃岁㟜𢘝𢫞𢬦暅㭣𣘓𣞎𣑶毶㳢𣺽𣷷𤊰㻘㻏𤳄𥅿𥅘𥐰𥐯𬒗䅪𥮋𥹥𡳒𦟗䑽䘞䙊䘛𧝧䜥䞌䞎䢀䢁䢂𨤰䦀𬭊䦁𬭛𬭶𬭳䥿䭪𩠠䯃䲞𰻝幺潨痹睾檐着";
+
+let table = null;
+const buildTable = () => {
+    table = new Map();
+    const f = Array.from(FROM);
+    const t = Array.from(TO);
+    for (let i = 0; i < f.length; i++) table.set(f[i], t[i]);
+};
+
+const toSimplified = text => {
+    if (!table) buildTable();
+    let out = '';
+    for (const ch of String(text)) out += table.get(ch) || ch;
+    return out;
+};
+
+module.exports = {toSimplified};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentimentTF/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始插件：estea8968/osep_web_serial 的 textSentiment（TYiC）；2026 年由 Andrew Yang 改寫
+// SPDX-License-Identifier: BSD-3-Clause
+exports.title = {
+    'en': 'Text Sentiment',
+    'zh-tw': '文字情緒辨識'
+};
+
+exports.inputText = {
+    'en': 'Enter text sentiment[defaultText]',
+    'zh-tw': '輸入文字情緒[defaultText]'
+};
+
+exports.defaultText = {
+    'en': 'Please enter text',
+    'zh-tw': '請輸入文字'
+};
+
+exports.startTextSentiment = {
+    'en': 'Start Text Emotion Recognition',
+    'zh-tw': '開始文字情緒辨識'
+};
+
+exports.confidence = {
+    'en': 'Text Emotion Confidence',
+    'zh-tw': '文字情緒置信度'
+};
+
+exports.sentiment = {
+    'en': 'Sentiment result',
+    'zh-tw': '情緒結果'
+};
+
+exports.language = {
+    'en': 'Detected language',
+    'zh-tw': '偵測到的語言'
+};
+
+exports.preloadModel = {
+    'en': 'Preload [LANG] model',
+    'zh-tw': '預先載入[LANG]模型'
+};
+
+exports.modelReady = {
+    'en': '[LANG] model ready?',
+    'zh-tw': '[LANG]模型已就緒？'
+};
+
+exports.modelStatus = {
+    'en': 'Model status',
+    'zh-tw': '模型狀態'
+};
+
+exports.menuAll = {
+    'en': 'all',
+    'zh-tw': '全部'
+};
+
+exports.langZh = {
+    'en': 'Chinese',
+    'zh-tw': '中文'
+};
+
+exports.langEn = {
+    'en': 'English',
+    'zh-tw': '英文'
+};
+
+exports.positive = {
+    'en': 'positive',
+    'zh-tw': '正面'
+};
+
+exports.negative = {
+    'en': 'negative',
+    'zh-tw': '負面'
+};
+
+exports.neutral = {
+    'en': 'neutral',
+    'zh-tw': '中性'
+};
+
+exports.statusIdle = {
+    'en': 'not loaded',
+    'zh-tw': '未載入'
+};
+
+exports.statusLoading = {
+    'en': 'loading',
+    'zh-tw': '載入中'
+};
+
+exports.statusInitializing = {
+    'en': 'initializing',
+    'zh-tw': '初始化中'
+};
+
+exports.statusReady = {
+    'en': 'ready',
+    'zh-tw': '就緒'
+};
+
+exports.statusError = {
+    'en': 'failed',
+    'zh-tw': '載入失敗'
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_lassAirbox/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_lassAirbox/translation.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+// const ml5 = require('ml5');  // new/ 注入版不需要
+const menuIconURI = null;
+const blockIconURI = null;
+
+// LASS（pm25.lass-net.org）的空氣盒子資料 2026-09-01 起停止更新，
+// 改用 OSEP 的中繼程式（Google Apps Script，程式在 gas/Code.gs）轉存 Edimax 空氣盒子網站的資料，格式和 LASS 相同
+// 原本：https://pm25.lass-net.org/data/last.php?device_id=
+const AIRBOX_RELAY_URL = 'https://script.google.com/macros/s/AKfycbxT8a0laP6bOTx7q0skV8eOCgNOjrmiJ04kmdwlt7fGVu0qHxaHslPb7rL7Vi5CvcLw/exec';
+const LASS_URI = AIRBOX_RELAY_URL + '?device_id=';
+// 空氣盒子設備編號查詢網站（repo 的 airbox/index.html，由 myfork 的 GitHub Pages 提供）
+const AIRBOX_FINDER_URL = 'https://andrewyang92.github.io/osep_web_serial/airbox/';
+const AQI_URI = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=0ef90d4c-45c1-4b11-b8cc-b9a28b142096';
+const WERTHER_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?format=JSON&Authorization=';
+
+let theLocale = null;
+
+// 比對地點名稱用：去掉空白、英文不分大小寫、「臺」「台」視為相同
+function normalizeName(s) {
+    return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
+}
+
+class gasoLASS {
+    constructor(runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.comm = runtime.ioDevices.comm;
+        this.session = null;
+        this.runtime.registerPeripheralExtension('lassAirbox', this);
+        this.reporter = null;
+        this.onmessage = this.onmessage.bind(this);
+        this.onclose = this.onclose.bind(this);
+        this.write = this.write.bind(this);
+
+        this.decoder = new TextDecoder();
+        this.lineBuffer = '';
+
+        this.LASSData = {};
+        this.fetched = false;
+
+        this.getEPAStation();
+        this.siteName = ["基隆"];
+        this.EPAData = {};
+
+        this.weatherData = {};
+    }
+
+
+    onclose() {
+        this.session = null;
+    }
+
+    write(data, parser = null) {
+        if (this.session) {
+            return new Promise(resolve => {
+                if (parser) {
+                    this.reporter = {
+                        parser,
+                        resolve
+                    };
+                }
+                this.session.write(data);
+            });
+        }
+    }
+
+    onmessage(data) {
+        const dataStr = this.decoder.decode(data);
+        this.lineBuffer += dataStr;
+        if (this.lineBuffer.indexOf('\n') !== -1) {
+            const lines = this.lineBuffer.split('\n');
+            this.lineBuffer = lines.pop();
+            for (const l of lines) {
+                if (this.reporter) {
+                    const { parser, resolve } = this.reporter;
+                    resolve(parser(l));
+                }
+            }
+        }
+    }
+
+    scan() {
+        this.comm.getDeviceList().then(result => {
+            this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
+        });
+    }
+
+    _setLocale() {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+            case 'zh-tw':
+                nowLocale = 'zh-tw';
+                break;
+            default:
+                nowLocale = 'en';
+                break;
+        }
+        return nowLocale;
+    }
+
+    getInfo() {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'lassAirbox',
+            name: 'LASS AirBox',
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'openEdiGreen',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openEdiGreen[theLocale]
+                },
+                {
+                    opcode: 'openAirBoxDeviceData',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirBoxDeviceData[theLocale]
+                },
+                {
+                    opcode: 'openAirboxFinder',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirboxFinder[theLocale]
+                },
+                {
+                    // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
+                    // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
+                    opcode: 'searchDeviceMAC',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true,
+                    arguments: {
+                        name: {
+                            type: ArgumentType.STRING,
+                            defaultValue: '竹林國小'
+                        }
+                    },
+                    text: msg.searchDeviceMAC[theLocale]
+                },
+                {
+                    opcode: 'fetchLASS',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "74DA38F208E2"
+                        }
+                    },
+                    text: msg.fetchLASS[theLocale]
+                },
+                {
+                    opcode: 'onLASSReceived',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    arguments: {},
+                    text: msg.onLASSReceived[theLocale]
+                },
+                {
+                    opcode: 'parseAttrFromLASS',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'lassAttrs',
+                            defaultValue: 'PM2.5'
+                        }
+                    },
+                    text: msg.parseAttrFromLASS[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'getEPAData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        siteName: {
+                            type: ArgumentType.STRING,
+                            menu: 'sitename',
+                            defaultValue: "基隆"
+                        },
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'EPAAttrs',
+                            defaultValue: 'aqi',
+                        }
+                    },
+                    text: msg.getEPAData[theLocale]
+                },
+                {
+                    opcode: 'EPAStation',
+                    blockType: BlockType.REPORTER,
+                    text: msg.EPAStation[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'authorization',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        apiKey: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "API Key"
+                        }
+                    },
+                    text: msg.authorization[theLocale]
+                },
+                {
+                    opcode: 'getWeatherData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        locationName: {
+                            type: ArgumentType.STRING,
+                            menu: 'locationName',
+                            defaultValue: msg.taipeiCity[theLocale]
+                        },
+                        forecastTime: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'forecastTime',
+                            defaultValue: '12'
+                        },
+                        weatherAttrs: {
+                            type: ArgumentType.STRING,
+                            menu: 'weatherAttrs',
+                            defaultValue: msg.Wx[theLocale]
+                        }
+                    },
+                    text: msg.getWeatherData[theLocale]
+                },
+            ],
+            menus: {
+                lassAttrs: {
+                    acceptReporters: true,
+                    items: ["PM2.5", msg.tempc[theLocale], msg.humidity[theLocale], msg.time[theLocale]],
+                },
+                sitename: {
+                    acceptReporters: true,
+                    items: 'get_sitename_items',
+                },
+                EPAAttrs: {
+                    acceptReporters: true,
+                    items: [
+                        { text: 'AQI', value: 'aqi' },
+                        { text: 'PM2.5', value: 'pm2.5' },
+                        { text: 'PM10', value: 'pm10' },
+                        { text: 'O3', value: 'o3' },
+                        { text: msg.publishTime[theLocale], value: 'publishtime' }
+                    ]
+                },
+                locationName: {
+                    acceptReporters: true,
+                    items: [
+                        msg.taipeiCity[theLocale],
+                        msg.newTaipeiCity[theLocale],
+                        msg.taoyuanCity[theLocale],
+                        msg.taichungCity[theLocale],
+                        msg.tainanCity[theLocale],
+                        msg.kaohsiungCity[theLocale],
+                        msg.keelungCity[theLocale],
+                        msg.hsinchuCounty[theLocale],
+                        msg.hsinchuCity[theLocale],
+                        msg.miaoliCounty[theLocale],
+                        msg.changhuaCounty[theLocale],
+                        msg.nantouCounty[theLocale],
+                        msg.yunlinCounty[theLocale],
+                        msg.chiayiCounty[theLocale],
+                        msg.chiayiCity[theLocale],
+                        msg.pingtungCounty[theLocale],
+                        msg.yilanCounty[theLocale],
+                        msg.hualienCounty[theLocale],
+                        msg.taitungCounty[theLocale],
+                        msg.penghuCounty[theLocale],
+                        msg.kinmenCounty[theLocale],
+                        msg.lienchiangCounty[theLocale],
+                    ]
+                },
+                forecastTime: {
+                    acceptReporters: true,
+                    items: ['12', '24', '36']
+                },
+                weatherAttrs: {
+                    acceptReporters: true,
+                    items: [msg.Wx[theLocale], msg.MaxT[theLocale], msg.MinT[theLocale], msg.CI[theLocale], msg.PoP[theLocale]]
+                },
+            }
+        };
+    }
+
+    openEdiGreen() {
+        window.open("https://airbox.edimaxcloud.com/");
+    }
+
+    openAirBoxDeviceData() {
+        // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
+        window.open(AIRBOX_RELAY_URL);
+    }
+
+    async fetchLASS(args) {
+        const id = args.id;
+        const url = `${LASS_URI}${id}`;
+
+        await fetch(url).then(res => {
+            if (res.ok) {
+                res.json().then(json => {
+                    var jsonData = JSON.stringify(json);
+                    var feeds = JSON.parse(jsonData)["feeds"]
+                    var AirBox = feeds.length == 1 ? feeds[0]["AirBox"] : "設備不存在";
+                    this.fetched = true;
+                    this.LASSData = AirBox;
+                    this.runtime.startHats('lassAirbox_onLASSReceived', {});
+                });
+            }
+        });
+    }
+
+    // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
+    openAirboxFinder() {
+        window.open(AIRBOX_FINDER_URL);
+    }
+
+    // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
+    // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
+    // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
+    // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
+    searchDeviceMAC(args) {
+        const keyword = normalizeName(args.name);
+        if (!keyword) return '';
+        return this._loadAllAirbox()
+            .then(feeds => {
+                const hit = feeds.find(f => normalizeName(f.name) === keyword) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
+                return hit ? hit.device_id : msg.deviceNotFound[theLocale];
+            })
+            .catch(() => msg.deviceNotFound[theLocale]);
+    }
+
+    _loadAllAirbox() {
+        const now = Date.now();
+        if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
+            return Promise.resolve(this._allAirbox);
+        }
+        return fetch(AIRBOX_RELAY_URL)
+            .then(res => res.json())
+            .then(data => {
+                this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
+                this._allAirboxTime = now;
+                return this._allAirbox;
+            });
+    }
+
+    onLASSReceived() {
+        if (this.fetched) return true;
+    }
+
+    parseAttrFromLASS(args) {
+        var attr = args.attr;
+        console.log(this.LASSData);
+        if (this.fetched) {
+            if (attr == "PM2.5")
+                return this.LASSData["s_d0"];
+            if (attr == msg.tempc[theLocale])
+                return this.LASSData["s_t0"];
+            if (attr == msg.humidity[theLocale])
+                return this.LASSData["s_h0"];
+            if (attr == msg.time[theLocale]) {
+                var date = this.LASSData["timestamp"].substring(0, 10);
+                var dateTime = date + " " + this.LASSData["time"];
+                return dateTime;
+            }
+        }
+        return msg.readFromLASSErr[theLocale];
+    }
+
+    get_sitename_items() {
+        return this.siteName;
+    }
+
+    async getEPAStation() {
+        try {
+            const res = await fetch(AQI_URI);
+            if (!res.ok) return;
+
+            const data = await res.json();
+            const records = Array.isArray(data) ? data : (data.records || []);
+            for (var i = 0; i < records.length; i++) {
+                var tmpSitename = records[i]["sitename"];
+                if (tmpSitename && this.siteName.indexOf(tmpSitename) === -1) {
+                    this.siteName.push(tmpSitename);
+                }
+            }
+        } catch (e) {
+            console.warn('getEPAStation failed:', e);
+        }
+    }
+
+    EPAStation() {
+        var siteName = "";
+        for (var i = 0; i < this.siteName.length; i++)
+            siteName += this.siteName[i] + ", ";
+        return siteName;
+    }
+
+    async fetchEPAData(siteName, attr) {
+        const res = await fetch(AQI_URI);
+        if (!res.ok) return undefined;
+        const data = await res.json();
+        // 環保署 API 直接回傳陣列，不是 { records: [...] }
+        const records = Array.isArray(data) ? data : (data.records || []);
+        for (var i = 0; i < records.length; i++) {
+            if (siteName === records[i]["sitename"]) {
+                return records[i][attr];
+            }
+        }
+        return undefined;
+    }
+
+    async getEPAData(args) {
+        var siteName = args.siteName;
+        var attr = args.attr;
+        const value = await this.fetchEPAData(siteName, attr);
+        return value !== undefined ? value : '';
+    }
+
+    authorization(args) {
+        var apiKey = args.apiKey;
+        const url = `${WERTHER_URL}${apiKey}`;
+
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                this.weatherData = data;
+            });
+    }
+
+    getWeatherData(args) {
+        var locationName = args.locationName;
+        var forecastTime = args.forecastTime;
+        var weatherAttrs = args.weatherAttrs;
+
+        var locationMap = {
+            [msg.taipeiCity[theLocale]]: 5,
+            [msg.newTaipeiCity[theLocale]]: 1,
+            [msg.taoyuanCity[theLocale]]: 13,
+            [msg.taichungCity[theLocale]]: 11,
+            [msg.tainanCity[theLocale]]: 6,
+            [msg.kaohsiungCity[theLocale]]: 15,
+            [msg.keelungCity[theLocale]]: 18,
+            [msg.hsinchuCounty[theLocale]]: 3,
+            [msg.hsinchuCity[theLocale]]: 4,
+            [msg.miaoliCounty[theLocale]]: 8,
+            [msg.changhuaCounty[theLocale]]: 20,
+            [msg.nantouCounty[theLocale]]: 14,
+            [msg.yunlinCounty[theLocale]]: 9,
+            [msg.chiayiCounty[theLocale]]: 0,
+            [msg.chiayiCity[theLocale]]: 2,
+            [msg.pingtungCounty[theLocale]]: 17,
+            [msg.yilanCounty[theLocale]]: 7,
+            [msg.hualienCounty[theLocale]]: 10,
+            [msg.taitungCounty[theLocale]]: 12,
+            [msg.penghuCounty[theLocale]]: 19,
+            [msg.kinmenCounty[theLocale]]: 16,
+            [msg.lienchiangCounty[theLocale]]: 21
+        };
+
+        locationName = locationMap[locationName];
+
+        var forecastTimeMap = {
+            '12': 0,
+            '24': 1,
+            '36': 2,
+        };
+
+        forecastTime = forecastTimeMap[forecastTime];
+
+        var weatherAttrsMap = {
+            [msg.Wx[theLocale]]: 0,
+            [msg.MaxT[theLocale]]: 4,
+            [msg.MinT[theLocale]]: 2,
+            [msg.CI[theLocale]]: 3,
+            [msg.PoP[theLocale]]: 1
+        };
+
+        weatherAttrs = weatherAttrsMap[weatherAttrs];
+
+        var jsonData = JSON.stringify(this.weatherData);
+        var parseData = JSON.parse(jsonData);
+
+        var wx8 = parseData["records"]["location"][locationName]["weatherElement"][weatherAttrs]["time"][forecastTime]["parameter"]["parameterName"];
+
+        return wx8;
+    }
+}
+
+module.exports = gasoLASS;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_lassAirbox/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+exports.openEdiGreen = {
+    'en': 'Open the EdiGreen AirBox website',
+    'zh-tw': '開啟 EdiGreen 空氣盒子網站'
+};
+
+exports.openAirBoxDeviceData = {
+    'en': 'Open the AirBox device data',
+    'zh-tw': '開啟空氣盒子設備資料'
+};
+
+exports.fetchLASS = {
+    'en': 'LASS Device [id]',
+    'zh-tw': 'LASS 設備編號 [id]'
+};
+
+exports.onLASSReceived = {
+    'en': 'When data is received from LASS',
+    'zh-tw': '當收到 LASS 資料時'
+};
+
+exports.parseAttrFromLASS = {
+    'en': 'LASS read [attr]',
+    'zh-tw': 'LASS 讀取 [attr]'
+};
+
+exports.EPAStation = {
+    'en': 'EPA Station',
+    'zh-tw': '環保署測站'
+};
+
+exports.readFromLASSErr = {
+    'en': 'Error： Data does not exist',
+    'zh-tw': '錯誤： 資料不存在',
+};
+
+exports.tempc = {
+    'en': 'Temperature (°C)',
+    'zh-tw': '溫度 °C'
+};
+
+exports.humidity = {
+    'en': 'Humidity (%)',
+    'zh-tw': '濕度 %'
+};
+
+
+exports.publishTime = {
+    'en': 'Publish Time',
+    'zh-tw': '發佈時間'
+};
+
+exports.getEPAData = {
+    'en': 'LASS AQI city [siteName] read [attr]',
+    'zh-tw': '環保署測站 [siteName] 讀取 [attr]'
+};
+
+exports.time = {
+    'en': 'Date and Time',
+    'zh-tw': '日期與時間'
+}
+
+exports.authorization = {
+    'en': 'Open weather data platform authorization key[apiKey]',
+    'zh-tw': '氣象開放資料平臺的授權碼[apiKey]'
+}
+
+exports.getWeatherData = {
+    'en': 'Query the weather forecast for [locationName] in the next [forecastTime] hours with [weatherAttrs]',
+    'zh-tw': '查詢[locationName] 未來 [forecastTime] 小時 [weatherAttrs] 的天氣預報'
+}
+
+exports.taipeiCity = {
+    'en': 'Taipei City',
+    'zh-tw': '臺北市'
+};
+
+exports.kaohsiungCity = {
+    'en': 'Kaohsiung City',
+    'zh-tw': '高雄市'
+};
+
+exports.newTaipeiCity = {
+    'en': 'New Taipei City',
+    'zh-tw': '新北市'
+};
+
+exports.taichungCity = {
+    'en': 'Taichung City',
+    'zh-tw': '臺中市'
+};
+
+exports.tainanCity = {
+    'en': 'Tainan City',
+    'zh-tw': '臺南市'
+};
+
+exports.taoyuanCity = {
+    'en': 'Taoyuan City',
+    'zh-tw': '桃園市'
+};
+
+exports.keelungCity = {
+    'en': 'Keelung City',
+    'zh-tw': '基隆市'
+};
+
+exports.hsinchuCity = {
+    'en': 'Hsinchu City',
+    'zh-tw': '新竹市'
+};
+
+exports.chiayiCity = {
+    'en': 'Chiayi City',
+    'zh-tw': '嘉義市'
+};
+
+exports.yilanCounty = {
+    'en': 'Yilan County',
+    'zh-tw': '宜蘭縣'
+};
+
+exports.hsinchuCounty = {
+    'en': 'Hsinchu County',
+    'zh-tw': '新竹縣'
+};
+
+exports.miaoliCounty = {
+    'en': 'Miaoli County',
+    'zh-tw': '苗栗縣'
+};
+
+exports.changhuaCounty = {
+    'en': 'Changhua County',
+    'zh-tw': '彰化縣'
+};
+
+exports.nantouCounty = {
+    'en': 'Nantou County',
+    'zh-tw': '南投縣'
+};
+
+exports.yunlinCounty = {
+    'en': 'Yunlin County',
+    'zh-tw': '雲林縣'
+};
+
+exports.chiayiCounty = {
+    'en': 'Chiayi County',
+    'zh-tw': '嘉義縣'
+};
+
+exports.pingtungCounty = {
+    'en': 'Pingtung County',
+    'zh-tw': '屏東縣'
+};
+
+exports.taitungCounty = {
+    'en': 'Taitung County',
+    'zh-tw': '臺東縣'
+};
+
+exports.hualienCounty = {
+    'en': 'Hualien County',
+    'zh-tw': '花蓮縣'
+};
+
+exports.penghuCounty = {
+    'en': 'Penghu County',
+    'zh-tw': '澎湖縣'
+};
+
+exports.kinmenCounty = {
+    'en': 'Kinmen County',
+    'zh-tw': '金門縣'
+};
+
+exports.lienchiangCounty = {
+    'en': 'Lienchiang County',
+    'zh-tw': '連江縣'
+};
+
+exports.Wx = {
+    'en': 'Weather Phenomenon',
+    'zh-tw': '天氣現象'
+}
+
+exports.MaxT = {
+    'en': '	Maximum Temperature',
+    'zh-tw': '最高溫度'
+}
+
+exports.MinT = {
+    'en': 'Minimum Temperature',
+    'zh-tw': '最低溫度'
+}
+
+exports.CI = {
+    'en': 'Comfort',
+    'zh-tw': '舒適度'
+}
+
+exports.PoP = {
+    'en': 'Rainfall Probability',
+    'zh-tw': '降雨機率'
+}
+// 2026-11-27 Andrew Yang：用地點名稱查空氣盒子的設備編號（MAC）
+exports.searchDeviceMAC = {
+    'en': 'device ID of AirBox at [name]',
+    'zh-tw': '地點 [name] 空氣盒子的設備編號'
+};
+
+exports.deviceNotFound = {
+    'en': 'not found',
+    'zh-tw': '找不到'
+};
+
+// 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站
+exports.openAirboxFinder = {
+    'en': 'Look up AirBox device IDs',
+    'zh-tw': '空氣盒子設備編號查詢'
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// ThingSpeak 擴充功能
+// 原作者：gasolin（https://github.com/gasolin/scratch3-internet），estea8968 修改。
+// 2026-11-28 Andrew Yang 修正：寫入積木用了沒宣告的 ts_key、讀取積木用了沒宣告的 parsed（class 裡是嚴格模式，
+// 兩塊一執行就出錯）；讀取改成等資料下載完才結束；值做網址編碼；新增寫入結果、取欄位值等積木。
+// 2026-11-28：「讀取的 ThingSpeak 資料」改成輸出圖表擴充功能可以畫折線圖的格式（原作者版從來沒成功回傳過，沒有舊專案依賴原格式）。
+// 舊積木的 opcode、參數都沒改。不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）。
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/translation.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const core = __webpack_require__(/*! ./ts-core */ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/ts-core.js");
+
+const menuIconURI = null;
+const blockIconURI = null;
+
+let theLocale = null;
+
+class gasoThingSpeak {
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.writeKey = '';
+        // 要寫入的欄位：[[名稱, 值], …]，同一個欄位只留最後一次的值
+        this.writeFields = [];
+        // 最近一次寫入的結果：新資料的編號，失敗是 0；還沒寫過是空字串
+        this.writeResult = '';
+        // 最近一次讀到的 feeds（陣列）與頻道資訊（欄位名稱）
+        this.feeds = null;
+        this.channel = null;
+    }
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'thingSpeakIoT',
+            name: 'ThingSpeak IoT',
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'TS_Writekey',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Writekey[theLocale]
+                },
+                {
+                    opcode: 'TS_col',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.field[theLocale][0],
+                            menu: 'field'
+                        },
+                        VALUE: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_col[theLocale]
+                },
+                {
+                    opcode: 'Write_TS',
+                    blockType: BlockType.COMMAND,
+                    text: msg.Write_TS[theLocale]
+                },
+                {
+                    opcode: 'TS_writeResult',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_writeResult[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'TS_Read',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        },
+                        CHANNEL: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Read[theLocale]
+                },
+                {
+                    opcode: 'TS_lastValue',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_lastValue[theLocale]
+                },
+                {
+                    opcode: 'TS_valueAt',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        },
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_valueAt[theLocale]
+                },
+                {
+                    opcode: 'TS_count',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_count[theLocale]
+                },
+                {
+                    opcode: 'TS_JSON',
+                    blockType: BlockType.REPORTER,
+                    text: msg.readJSON[theLocale]
+                }
+            ],
+            menus: {
+                field: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale]
+                },
+                readField: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale].map((text, i) => ({text, value: 'field' + (i + 1)}))
+                        .concat([{text: msg.timeField[theLocale], value: 'created_at'}])
+                }
+            }
+        };
+    }
+
+    // 設定寫入 key，並清掉之前填的欄位
+    TS_Writekey (args) {
+        this.writeKey = String(args.KEY).trim();
+        this.writeFields = [];
+    }
+
+    TS_col (args) {
+        const name = core.fieldName(args.COLUMN);
+        if (!name || name === 'entry_id') {
+            console.warn('ThingSpeak: 不認得的欄位', args.COLUMN);
+            return;
+        }
+        this.writeFields = this.writeFields.filter(f => f[0] !== name);
+        this.writeFields.push([name, args.VALUE]);
+    }
+
+    // 送出；等 ThingSpeak 回應才結束（免費帳號同一頻道約 15 秒才能寫一次，太快會回 0）
+    Write_TS () {
+        if (!this.writeKey || this.writeFields.length === 0) {
+            console.warn('ThingSpeak: 沒有寫入 key 或沒有欄位');
+            this.writeResult = 0;
+            return;
+        }
+        const url = core.updateUrl(this.writeKey, this.writeFields);
+        return fetch(url)
+            .then(res => res.text())
+            .then(text => {
+                this.writeResult = core.parseUpdate(text);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.writeResult = 0;
+            });
+    }
+
+    TS_writeResult () {
+        return this.writeResult;
+    }
+
+    // 讀取頻道資料（最多 100 筆）；等資料下載完才結束
+    TS_Read (args) {
+        const url = core.feedsUrl(args.CHANNEL, args.KEY);
+        if (!url) {
+            console.warn('ThingSpeak: 頻道 ID 要是數字', args.CHANNEL);
+            this.feeds = null;
+            this.channel = null;
+            return;
+        }
+        return fetch(url)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(json => {
+                this.feeds = core.parseFeeds(json);
+                this.channel = this.feeds && json.channel ? json.channel : null;
+                if (!this.feeds) console.warn('ThingSpeak: 讀不到資料（私人頻道要填讀取 key）', json);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.feeds = null;
+                this.channel = null;
+            });
+    }
+
+    TS_lastValue (args) {
+        return this.feeds ? core.valueAt(this.feeds, this.feeds.length, args.COLUMN) : '';
+    }
+
+    TS_valueAt (args) {
+        return core.valueAt(this.feeds, args.N, args.COLUMN);
+    }
+
+    TS_count () {
+        return this.feeds ? this.feeds.length : 0;
+    }
+
+    // 圖表擴充功能可以用的 JSON 文字：[{"時間":"11-28 10:32","Light":"240"}, …]
+    TS_JSON () {
+        if (this.feeds) return JSON.stringify(core.chartRows(this.feeds, this.channel, theLocale));
+        return msg.readJSONErr[theLocale];
+    }
+}
+
+module.exports = gasoThingSpeak;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/ts-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// ThingSpeak 擴充功能的計算部分（不依賴 Scratch，可以用 node 測）。
+// 插件原作者：gasolin（https://github.com/gasolin/scratch3-internet），estea8968 修改；2026-11-28 改寫修正。
+
+const API = 'https://api.thingspeak.com';
+
+// 寫入時可用的欄位：field1～field8，以及 ThingSpeak update API 的其他參數
+const EXTRA_PARAMS = ['lat', 'long', 'elevation', 'status', 'created_at'];
+
+/**
+ * 把使用者給的欄位名稱轉成 ThingSpeak 的名稱。
+ * 接受「欄位1」「field1」「Field 1」「1」；時間 → created_at、編號 → entry_id。
+ * @param {*} column 欄位
+ * @returns {string|null} 名稱；不認得時回傳 null
+ */
+const fieldName = function (column) {
+    const s = String(column === undefined || column === null ? '' : column).trim();
+    if (!s) return null;
+    let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
+    if (m) return 'field' + m[1];
+    if (s === '時間' || /^time$/i.test(s)) return 'created_at';
+    if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
+    const lower = s.toLowerCase();
+    if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
+    return null;
+};
+
+/**
+ * 寫入網址：https://api.thingspeak.com/update?api_key=…&field1=…
+ * @param {string} key 寫入 API Key
+ * @param {Array<Array<string>>} fields [[名稱, 值], …]
+ * @returns {string} 網址
+ */
+const updateUrl = function (key, fields) {
+    let url = API + '/update?api_key=' + encodeURIComponent(String(key).trim());
+    fields.forEach(f => {
+        url += '&' + f[0] + '=' + encodeURIComponent(String(f[1]).trim());
+    });
+    return url;
+};
+
+/**
+ * 讀取網址：https://api.thingspeak.com/channels/<頻道>/feeds.json[?api_key=…]
+ * 讀取 key 空白時不帶（公開頻道不需要 key）。
+ * @param {string} channel 頻道 ID
+ * @param {string} key 讀取 API Key
+ * @returns {string|null} 網址；頻道 ID 不是數字時回傳 null
+ */
+const feedsUrl = function (channel, key) {
+    const ch = String(channel === undefined || channel === null ? '' : channel).trim();
+    if (!/^\d+$/.test(ch)) return null;
+    const k = String(key === undefined || key === null ? '' : key).trim();
+    return API + '/channels/' + ch + '/feeds.json' + (k ? '?api_key=' + encodeURIComponent(k) : '');
+};
+
+/**
+ * update API 的回應：成功是新資料的編號（1、2、3…），失敗是 0。
+ * @param {string} text 回應文字
+ * @returns {number} 編號或 0
+ */
+const parseUpdate = function (text) {
+    const n = parseInt(String(text).trim(), 10);
+    return isNaN(n) || n < 0 ? 0 : n;
+};
+
+/**
+ * 從 feeds.json 的回應取出資料陣列。
+ * 私人頻道 key 錯誤時 ThingSpeak 回傳 -1。
+ * @param {*} json 回應
+ * @returns {Array|null} feeds；格式不對時回傳 null
+ */
+const parseFeeds = function (json) {
+    if (!json || typeof json !== 'object' || !Array.isArray(json.feeds)) return null;
+    return json.feeds;
+};
+
+const pad = function (n) {
+    return (n < 10 ? '0' : '') + n;
+};
+
+/**
+ * ThingSpeak 的時間是 UTC（2026-11-28T02:32:25Z），轉成電腦所在時區的「YYYY-MM-DD HH:MM:SS」。
+ * @param {string} s 時間
+ * @returns {string} 本地時間；看不懂時原樣回傳
+ */
+const localTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+};
+
+/**
+ * 取第 n 筆（1 = 最舊；n = 筆數 = 最新）的某個欄位。
+ * @param {Array} feeds 資料
+ * @param {number} n 第幾筆
+ * @param {*} column 欄位
+ * @returns {string} 值；沒有資料、超出範圍或欄位是空的時回傳空字串
+ */
+const valueAt = function (feeds, n, column) {
+    if (!Array.isArray(feeds)) return '';
+    const i = Math.round(Number(n)) - 1;
+    if (!(i >= 0 && i < feeds.length)) return '';
+    const name = fieldName(column);
+    if (!name) return '';
+    const v = feeds[i][name];
+    if (v === undefined || v === null) return '';
+    return name === 'created_at' ? localTime(v) : String(v);
+};
+
+const FIELDS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'];
+
+/**
+ * 圖表上的時間：電腦所在時區的「MM-DD HH:MM」（100 筆時 X 軸才放得下）。
+ * @param {string} s ThingSpeak 的時間（UTC）
+ * @returns {string} 時間；看不懂時原樣回傳
+ */
+const shortTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return String(s);
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+};
+
+// 圖表擴充功能把名稱直接寫進 JavaScript 字串，引號、反斜線、換行會讓圖表壞掉
+const cleanLabel = function (s) {
+    return String(s).replace(/['"`\\\r\n]/g, '')
+        .trim();
+};
+
+/**
+ * 轉成圖表擴充功能「讀取資料 [data] 顯示 [折線圖]」可以用的資料：
+ * [{"時間":"11-28 10:32","Light":"240","Outside Temperature":"38"}, …]
+ * 第一個欄位是 X 軸（時間），後面每個欄位畫一條線；名稱用頻道設定的欄位名稱（沒有時用「欄位1」）。
+ * 只放頻道有啟用的欄位（沒有頻道資訊時，放資料裡出現過的欄位）。值一律是文字，空的欄位是 ""。
+ * @param {Array} feeds 資料
+ * @param {object} channel feeds.json 的 channel（可以沒有）
+ * @param {string} lang 'zh-tw' 或 'en'
+ * @returns {Array} 每筆一個物件
+ */
+const chartRows = function (feeds, channel, lang) {
+    if (!Array.isArray(feeds)) return [];
+    const zh = lang === 'zh-tw';
+    const timeKey = zh ? '時間' : 'time';
+    let fields = FIELDS.filter(f => channel && channel[f]);
+    if (fields.length === 0) {
+        fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
+    }
+    const used = [timeKey];
+    const labels = fields.map((f, i) => {
+        const fallback = (zh ? '欄位' : 'field') + f.slice(5);
+        let label = cleanLabel((channel && channel[f]) || '') || fallback;
+        // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
+        if (/^\d+$/.test(label)) label = fallback + ' ' + label;
+        if (used.indexOf(label) >= 0) label = label + ' (' + fallback + ')';
+        used.push(label);
+        return label;
+    });
+    return feeds.map(row => {
+        const out = {};
+        out[timeKey] = shortTime(row.created_at);
+        fields.forEach((f, i) => {
+            const v = row[f];
+            out[labels[i]] = v === undefined || v === null ? '' : String(v).trim();
+        });
+        return out;
+    });
+};
+
+module.exports = {
+    API,
+    fieldName,
+    updateUrl,
+    feedsUrl,
+    parseUpdate,
+    parseFeeds,
+    localTime,
+    valueAt,
+    shortTime,
+    chartRows
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingSpeakIoT/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+exports.name = {
+    'en': 'ThingSpeak',
+    'zh-tw': 'ThingSpeak'
+};
+
+exports.TS_Writekey = {
+    'en': 'obtain ThingSpeak write api key [KEY]',
+    'zh-tw': '取得 ThingSpeak 寫入 api key [KEY]'
+};
+
+exports.TS_col = {
+    'en': 'column name[COLUMN] value [VALUE]',
+    'zh-tw': '欄位名稱[COLUMN] 值[VALUE]'
+};
+
+exports.TS_Read = {
+    'en': 'obtain ThingSpeak read data api key [KEY] channel ID [CHANNEL]',
+    'zh-tw': '取得 ThingSpeak 讀取 api key [KEY] 頻道 ID [CHANNEL]'
+};
+
+exports.Write_TS = {
+    'en': 'send ThingSpeak data',
+    'zh-tw': '送出 ThingSpeak 的資料'
+};
+
+exports.TS_writeResult = {
+    'en': 'ThingSpeak entries written',
+    'zh-tw': 'ThingSpeak 寫入筆數'
+};
+
+exports.TS_lastValue = {
+    'en': 'latest [COLUMN] value',
+    'zh-tw': '最新一筆的 [COLUMN]'
+};
+
+exports.TS_valueAt = {
+    'en': '[COLUMN] of entry [N]',
+    'zh-tw': '第 [N] 筆的 [COLUMN]'
+};
+
+exports.TS_count = {
+    'en': 'number of ThingSpeak entries',
+    'zh-tw': 'ThingSpeak 資料筆數'
+};
+
+exports.field = {
+    'en': ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'],
+    'zh-tw': ['欄位1', '欄位2', '欄位3', '欄位4', '欄位5', '欄位6', '欄位7', '欄位8']
+};
+
+exports.timeField = {
+    'en': 'time',
+    'zh-tw': '時間'
+};
+
+exports.readJSON = {
+    'en': 'ThingSpeak data',
+    'zh-tw': '讀取的 ThingSpeak 資料'
+};
+
+exports.readJSONErr = {
+    'en': 'Error: ThingSpeak data does not exist',
+    'zh-tw': '錯誤：ThingSpeak 資料不存在'
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const TargetType = __webpack_require__(/*! ../../extension-support/target-type */ "./node_modules/scratch-vm/src/extension-support/target-type.js");
+const Cast = __webpack_require__(/*! ../../util/cast.js */ "./node_modules/scratch-vm/src/util/cast.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const Video = __webpack_require__(/*! ../../io/video */ "./node_modules/scratch-vm/src/io/video.js");
+const StageLayering = __webpack_require__(/*! ../../engine/stage-layering */ "./node_modules/scratch-vm/src/engine/stage-layering.js");
+
+const jsQR = __webpack_require__(/*! jsqr */ "./node_modules/jsqr/dist/jsQR.js"); //https://github.com/cozmo/jsQR
+const encoding = __webpack_require__(/*! encoding-japanese */ "./node_modules/encoding-japanese/src/index.js"); //https://github.com/polygonplanet/encoding.js
+// 2026-11-29 Andrew Yang 修正（原作者 Sugiura Lab，切換鏡頭積木 estea chen）：
+// 不用 async（不再 require('ml5')）、切換鏡頭改成自己取得攝影機畫面、舞台模式先重畫再讀畫面、
+// 停止時只關自己開的攝影機、選單值不分語言、補日文積木文字；相機改用高解析度（1280×960）掃描；
+// 新增「條碼數量」「第[N]個條碼內容」。輔助函式在 qr-core.js。
+const qrCore = __webpack_require__(/*! ./qr-core */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/qr-core.js");
+// 2026-11-29 改用 zxing-wasm（CDN 載入，讀得到發票這類小又密、好幾個並排的 QR Code）；載入失敗時用 jsQR
+const qrLoader = __webpack_require__(/*! ./qr-loader */ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/qr-loader.js");
+
+const blockIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDQwIDQwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjQwcHgiIGhlaWdodD0iNDBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cmVjdCB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHN0eWxlPSJmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7IiB4PSIxIiB5PSIxIi8+CiAgPGcgdHJhbnNmb3JtPSJtYXRyaXgoMC4wNjQ0NTMsIDAsIDAsIDAuMDY0NDUzLCAzLjUwMDAzMSwgMy41MDAwMzEpIj4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMCwwdjIzMy43MzloMjMzLjczOVYwSDB6IE0yMDAuMzQ4LDIwMC4zNDhIMzMuMzkxVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMjc4LjI2MSwwdjIzMy43MzlINTEyVjBIMjc4LjI2MXogTTQ3OC42MDksMjAwLjM0OEgzMTEuNjUyVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iMzQ1LjA0MyIgeT0iNjYuNzgzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBhdGggZD0iTTAsMjc4LjI2MVY1MTJoMjMzLjczOVYyNzguMjYxSDB6IE0yMDAuMzQ4LDQ3OC42MDlIMzMuMzkxVjMxMS42NTJoMTY2Ljk1N1Y0NzguNjA5eiIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjY2Ljc4MyIgeT0iMzQ1LjA0MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iMzQ1LjA0MywzMTEuNjUyIDM0NS4wNDMsMjc4LjI2MSAyNzguMjYxLDI3OC4yNjEgMjc4LjI2MSw1MTIgMzQ1LjA0Myw1MTIgMzQ1LjA0Myw0NzguNjA5IDMxMS42NTIsNDc4LjYwOSAmIzEwOyYjOTsmIzk7JiM5OzMxMS42NTIsNDExLjgyNiAzNDUuMDQzLDQxMS44MjYgMzQ1LjA0MywzNzguNDM1IDMxMS42NTIsMzc4LjQzNSAzMTEuNjUyLDMxMS42NTIgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSI0NzguNjA5IiB5PSIyNzguMjYxIiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iNDc4LjYwOSwzNTYuMTc0IDQ3OC42MDksNDc4LjYwOSA0NDUuMjE3LDQ3OC42MDkgNDQ1LjIxNyw1MTIgNTEyLDUxMiA1MTIsMzU2LjE3NCAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjI3OC4yNjEiIHdpZHRoPSI2Ni43ODMiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NDUuMjE3LDM3OC40MzUgNDQ1LjIxNywzNDUuMDQzIDM3OC40MzUsMzQ1LjA0MyAzNzguNDM1LDQ0NS4yMTcgNDQ1LjIxNyw0NDUuMjE3IDQ0NS4yMTcsNDExLjgyNiAmIzEwOyYjOTsmIzk7JiM5OzQxMS44MjYsNDExLjgyNiA0MTEuODI2LDM3OC40MzUgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSIzNzguNDM1IiB5PSI0NzguNjA5IiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogIDwvZz4KPC9zdmc+';
+
+const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDIwIDIwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjIwcHgiIGhlaWdodD0iMjBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8Zz4KICAgIDxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgc3R5bGU9InN0cm9rZS13aWR0aDogMHB4OyBmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7Ii8+CiAgICA8ZyB0cmFuc2Zvcm09Im1hdHJpeCgwLjAzNTE1NiwgMCwgMCwgMC4wMzUxNTYsIDEuMDAwMDYzLCAxLjAwMDA2MykiPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0wLDB2MjMzLjczOWgyMzMuNzM5VjBIMHogTTIwMC4zNDgsMjAwLjM0OEgzMy4zOTFWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSI2Ni43ODMiIHk9IjY2Ljc4MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNzguMjYxLDB2MjMzLjczOUg1MTJWMEgyNzguMjYxeiBNNDc4LjYwOSwyMDAuMzQ4SDMxMS42NTJWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSIzNDUuMDQzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cGF0aCBkPSJNMCwyNzguMjYxVjUxMmgyMzMuNzM5VjI3OC4yNjFIMHogTTIwMC4zNDgsNDc4LjYwOUgzMy4zOTFWMzExLjY1MmgxNjYuOTU3VjQ3OC42MDl6IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSIzNDUuMDQzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSIzNDUuMDQzLDMxMS42NTIgMzQ1LjA0MywyNzguMjYxIDI3OC4yNjEsMjc4LjI2MSAyNzguMjYxLDUxMiAzNDUuMDQzLDUxMiAzNDUuMDQzLDQ3OC42MDkgMzExLjY1Miw0NzguNjA5ICYjMTA7JiM5OyYjOTsmIzk7MzExLjY1Miw0MTEuODI2IDM0NS4wNDMsNDExLjgyNiAzNDUuMDQzLDM3OC40MzUgMzExLjY1MiwzNzguNDM1IDMxMS42NTIsMzExLjY1MiAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjQ3OC42MDkiIHk9IjI3OC4yNjEiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NzguNjA5LDM1Ni4xNzQgNDc4LjYwOSw0NzguNjA5IDQ0NS4yMTcsNDc4LjYwOSA0NDUuMjE3LDUxMiA1MTIsNTEyIDUxMiwzNTYuMTc0ICYjOTsmIzk7IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iMzc4LjQzNSIgeT0iMjc4LjI2MSIgd2lkdGg9IjY2Ljc4MyIgaGVpZ2h0PSIzMy4zOTEiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cG9seWdvbiBwb2ludHM9IjQ0NS4yMTcsMzc4LjQzNSA0NDUuMjE3LDM0NS4wNDMgMzc4LjQzNSwzNDUuMDQzIDM3OC40MzUsNDQ1LjIxNyA0NDUuMjE3LDQ0NS4yMTcgNDQ1LjIxNyw0MTEuODI2ICYjMTA7JiM5OyYjOTsmIzk7NDExLjgyNiw0MTEuODI2IDQxMS44MjYsMzc4LjQzNSAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjQ3OC42MDkiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=';
+
+const Locales = ['ja', 'ja-Hira', 'en', 'zh-tw'];
+
+const Message = {
+    qrCode : {
+        'ja': 'QRコード',
+        'ja-Hira': 'QRコード',
+        'en': 'QR Code',
+        'zh-tw': '二維條碼'
+    },
+    qrStart : {
+        'ja': '[INPUT]の読み取りを始める',
+        'ja-Hira': '[INPUT]のよみとりをはじめる',
+        'en': 'start scanning [INPUT]',
+        'zh-tw': '開始掃瞄[INPUT]'
+    },
+    qrCameraInput : {
+        'ja': 'カメラ',
+        'ja-Hira': 'カメラ',
+        'en': 'camera',
+        'zh-tw': '相機'
+    },
+    qrStageInput : {
+        'ja': 'ステージ',
+        'ja-Hira': 'ステージ',
+        'en': 'stage',
+        'zh-tw': '舞台'
+    },
+    qrStop : {
+        'ja': '読み取りを止める',
+        'ja-Hira': 'よみとりをとめる',
+        'en': 'stop scanning',
+        'zh-tw': '停止掃瞄'
+    },
+    qrScanning : {
+        'ja': '読み取り中',
+        'ja-Hira': 'よみとりちゅう',
+        'en': 'scanning?',
+        'zh-tw': '掃瞄中?'
+    },
+    qrSetInterval : {
+        'ja': '読み取りの間隔を[INTERVAL]秒にする',
+        'ja-Hira': 'よみとりのかんかくを[INTERVAL]びょうにする',
+        'en': 'set scan interval [INTERVAL] sec',
+        'zh-tw': '設定掃瞄間隔[INTERVAL]秒'
+    },
+    qrData : {
+        'ja': '読み取り結果',
+        'ja-Hira': 'よみとりけっか',
+        'en': 'data',
+        'zh-tw': '條碼內容'
+    },
+    qrASCII : {
+        'ja': '読み取り結果の[INDEX]番目の文字のASCIIコード',
+        'ja-Hira': 'よみとりけっかの[INDEX]ばんめのもじのASCIIコード',
+        'en': 'letter [INDEX] ASCII code of data',
+        'zh-tw': '文字[INDEX]的ASCII碼'
+    },
+    qrCount : {
+        'ja': '読み取ったコードの数',
+        'ja-Hira': 'よみとったコードのかず',
+        'en': 'number of codes',
+        'zh-tw': '條碼數量'
+    },
+    qrDataAt : {
+        'ja': '[INDEX]番目のコードの読み取り結果',
+        'ja-Hira': '[INDEX]ばんめのコードのよみとりけっか',
+        'en': 'data of code [INDEX]',
+        'zh-tw': '第[INDEX]個條碼內容'
+    },
+    qrReset : {
+        'ja': '読み取り結果を消す',
+        'ja-Hira': 'よみとりけっかをけす',
+        'en': 'reset data',
+        'zh-tw': '清除資料'
+    },
+    qrSetCameraTransparency : {
+        'ja': 'カメラの透明度を[TRANSPARENCY]にする',
+        'ja-Hira': 'カメラのとうめいどを[TRANSPARENCY]にする',
+        'en': 'set camera transparency to [TRANSPARENCY]',
+        'zh-tw': '相機透明度設定為[TRANSPARENCY]'
+    },
+    changeUsbWebcam:{
+        'ja': 'カメラを切り替える',
+        'ja-Hira': 'カメラをきりかえる',
+        'en': 'use another camera',
+        'zh-tw': '切換鏡頭'
+    },
+    ue_cam:{
+        'ja': '[WEBCAM]カメラを使う',
+        'ja-Hira': '[WEBCAM]カメラをつかう',
+        'en': 'use the [WEBCAM] camera',
+        'zh-tw': '使用[WEBCAM]鏡頭',
+    },
+    ue_Webcam:{
+        'ja': ['背面', '前面'],
+        'ja-Hira': ['うしろ', 'まえ'],
+        'en': ['back','front'],
+        'zh-tw':['後','前']
+    },
+    // new/ 注入版（id qrScanner）的積木分類名稱，和原作者的「二維條碼」分開
+    qrScanner : {
+        'ja': 'QRコードスキャナー',
+        'ja-Hira': 'QRコードスキャナー',
+        'en': 'QR Code Scanner',
+        'zh-tw': 'QR Code 掃描'
+    }
+};
+
+// ue_cam 選單：後鏡頭、前鏡頭對應的 facingMode
+const FacingModes = ['environment', 'user'];
+
+const DefaultInterval = 300;
+
+// 掃描相機時要求的攝影機寬度（4:3），以及送去辨識的畫面最大寬度
+const CameraWidth = 1280;
+const MaxScanWidth = 1920;
+
+// zxing-wasm 的讀取設定：QR Code（含 Micro QR），反色、旋轉、縮小都試，最多 8 個
+const ZXingOptions = {
+    formats: ['QRCode'],
+    tryHarder: true,
+    tryInvert: true,
+    tryRotate: true,
+    tryDownscale: true,
+    maxNumberOfSymbols: 8
+};
+
+const DefaultStageWidth = 480;
+const DefaultStageHeight = 360;
+
+const MakerAttributes = {
+    color4f: [0.9, 0.6, 0.2, 0.7],
+    diameter: 5
+};
+
+const Mode = {
+    CAMERA: 1,
+    STAGE: 2
+};
+
+class Scratch3QRCodeBlocks {
+    constructor (runtime) {
+        this.runtime = runtime;
+        this.locale = this._getViewerLanguageCode();
+        this._scanning = false;
+        this._waiting = false; // 開始掃描相機，正在等攝影機
+        this._timer = null;
+        this._mode = null;
+        this._interval = DefaultInterval;
+        this._data = '';
+        this._binaryData = null;
+        this._codes = []; // 最近一次讀到的所有條碼（由上到下、由左到右）：{text, bytes, corners}
+        this._scanToken = 0; // 停止或重新開始後，還沒讀完的那一次結果不要用
+        this._zxing = null; // zxing-wasm 模組（載入前用 jsQR）
+        this._zxingLoading = null;
+        this._camera = null; // 指定的鏡頭：{deviceId} 或 {facingMode}
+        this._cameraTrack = null; // 已經換成指定鏡頭的畫面
+        this._savedMirror = null; // 開始掃描相機前的鏡像設定，停止時還原
+        this._applying = false; // 正在換攝影機畫面
+        this._transparencyInited = false;
+
+        this.runtime.on('PROJECT_STOP_ALL', this.qrStop.bind(this));
+
+        this._penSkinId = this.runtime.renderer.createPenSkin();
+        this._penDrawableId = this.runtime.renderer.createDrawable(StageLayering.SPRITE_LAYER);
+        this.runtime.renderer.updateDrawableProperties(this._penDrawableId, {skinId: this._penSkinId});
+    }
+
+    getInfo () {
+        // 原作者的設定：這個擴充功能的相機預設不透明（Scratch 預設 50）。
+        // 只在第一次設定，切換語言時重新產生積木不會把使用者設的透明度改回 0
+        const stage = this.runtime.getTargetForStage();
+        if (stage && !this._transparencyInited) {
+            stage.videoTransparency = 0;
+            this._transparencyInited = true;
+        }
+
+        this.locale = this._getViewerLanguageCode();
+        return {
+            id: 'qrScanner',
+            name: Message.qrScanner[this.locale],
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            //docsURI: 'https://',
+            blocks: [
+                {
+                    opcode: 'qrStart',
+                    text: Message.qrStart[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INPUT: {
+                            type: ArgumentType.STRING,
+                            menu: 'inputMenu',
+                            defaultValue: Message.qrCameraInput[this.locale]
+                        }
+                    }
+                },
+                {
+                    opcode:'changewebcam',
+                    text:Message.changeUsbWebcam[this.locale],
+                    blockType:BlockType.COMMAND,
+                },
+                {
+                    opcode:'ue_cam',
+                    text: Message.ue_cam[this.locale],
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        WEBCAM: {
+                            menu: 'UE_WEBCAM',
+                            type: ArgumentType.STRING,
+                            defaultValue: Message.ue_Webcam[this.locale][0]
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrStop',
+                    text: Message.qrStop[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                {
+                    opcode: 'qrSetInterval',
+                    text: Message.qrSetInterval[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INTERVAL: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'intervalMenu',
+                            defaultValue: 0.3
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrScanning',
+                    text: Message.qrScanning[this.locale],
+                    blockType: BlockType.BOOLEAN
+                },
+                '---',
+                {
+                    opcode: 'qrData',
+                    text: Message.qrData[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrASCII',
+                    text: Message.qrASCII[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrCount',
+                    text: Message.qrCount[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrDataAt',
+                    text: Message.qrDataAt[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrReset',
+                    text: Message.qrReset[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'qrSetCameraTransparency',
+                    text: Message.qrSetCameraTransparency[this.locale],
+                    arguments: {
+                        TRANSPARENCY: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 0
+                        }
+                    }
+                }
+            ],
+            menus: {
+                inputMenu: {
+                    acceptReporters: false,
+                    items: [Message.qrCameraInput[this.locale], Message.qrStageInput[this.locale]]
+                },
+                intervalMenu: {
+                    acceptReporters: false,
+                    items: ['0.3', '0.5', '1']
+                },
+                UE_WEBCAM: {
+                    acceptReporters: false,
+                    items: Message.ue_Webcam[this.locale]
+                }
+            }
+        }
+    };
+
+
+    _getViewerLanguageCode () {
+        const locale = formatMessage.setup().locale;
+        if (Locales.includes(locale)) {
+            return locale;
+        }
+        return 'en';
+    }
+
+    _video () {
+        return this.runtime.ioDevices ? this.runtime.ioDevices.video : null;
+    }
+
+    /** 選單的值 → Mode（不分存檔時的語言） */
+    _inputMode (value) {
+        if (qrCore.matchText(value, Message.qrCameraInput)) return Mode.CAMERA;
+        if (qrCore.matchText(value, Message.qrStageInput)) return Mode.STAGE;
+        return null;
+    }
+
+    _schedule (fn, ms) {
+        clearTimeout(this._timer);
+        this._timer = setTimeout(fn, ms);
+    }
+
+    _scan(){
+        this._timer = null;
+        const video = this._video();
+        if(!this._scanning || (this._mode == Mode.CAMERA && !(video && video.videoReady))){
+            this._scanning = false;
+            this._clearMark();
+            return;
+        }
+
+        let image = null;
+        if(this._mode == Mode.CAMERA){
+            const provider = video.provider;
+            // 攝影機換成別的畫面（例如其他擴充功能重新開了攝影機）→ 再換回高解析度
+            if (provider && provider._track && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            image = this._grabCameraFrame(provider);
+        } else if (this._mode == Mode.STAGE){
+            image = this._grabStageFrame();
+        }
+
+        const token = this._scanToken;
+        const started = Date.now();
+        this._detect(image).then(codes => {
+            if (token !== this._scanToken || !this._scanning) return;
+            this._clearMark();
+            if (codes.length > 0) {
+                this._codes = codes;
+                this._data = codes[0].text;
+                this._binaryData = codes[0].bytes;
+                // 橘框移到最上層，免得被 QR Code 角色蓋住
+                const renderer = this.runtime.renderer;
+                if (renderer.setDrawableOrder) {
+                    renderer.setDrawableOrder(this._penDrawableId, Infinity, StageLayering.SPRITE_LAYER);
+                }
+                codes.forEach(c => this._drawMark(c.corners, image.width, image.height));
+            }
+            if (this._mode == Mode.STAGE) {
+                this.runtime.renderer.draw();
+            }
+            // 電腦比較慢、一次掃描花很久時，拉長間隔（至少是掃描時間的 2 倍），免得畫面卡住
+            const spent = Date.now() - started;
+            this._schedule(this._scan.bind(this), Math.max(this._interval, spent * 2));
+        });
+    }
+
+    /**
+     * 讀出畫面裡的條碼：有 zxing-wasm 就用它（一次可讀好幾個），否則用 jsQR（一次一個）
+     * @return {Promise<Array<{text: string, bytes: Array<number>, corners: Array<{x, y}>}>>} 條碼（已排序）
+     */
+    _detect (image) {
+        if (!image) return Promise.resolve([]);
+        if (!this._zxing) return Promise.resolve(this._detectJsQR(image));
+        let imageData = image;
+        if (typeof ImageData !== 'undefined' && !(image instanceof ImageData)) {
+            imageData = new ImageData(image.data, image.width, image.height);
+        }
+        return this._zxing.readBarcodes(imageData, ZXingOptions)
+            .then(results => {
+                const codes = results.filter(r => r.isValid !== false).map(r => {
+                    const bytes = qrCore.cutAtNull(r.bytes);
+                    const p = r.position;
+                    return {
+                        text: r.text || this._decodeBinaryData(bytes, ''),
+                        bytes: bytes,
+                        corners: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]
+                    };
+                });
+                return qrCore.orderCodes(codes);
+            })
+            .catch(err => {
+                console.warn('QR Code: zxing-wasm 讀取失敗，改用 jsQR', err);
+                return this._detectJsQR(image);
+            });
+    }
+
+    _detectJsQR (image) {
+        let code = null;
+        try {
+            // attemptBoth：白底黑碼、黑底白碼（反色）都讀得到
+            code = jsQR(image.data, image.width, image.height, {
+                inversionAttempts: 'attemptBoth',
+            });
+        } catch (e) {
+            code = null;
+        }
+        if (!code) return [];
+        const bytes = qrCore.cutAtNull(code.binaryData);
+        const l = code.location;
+        return [{
+            text: this._decodeBinaryData(bytes, code.data),
+            bytes: bytes,
+            corners: [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner]
+        }];
+    }
+
+    /**
+     * 舞台畫面（上下翻正）。
+     * 舞台的 WebGL 不保留畫面（preserveDrawingBuffer: false），畫面送出後再讀會是全黑，
+     * 所以先自己重畫一次（不畫橘框，免得框線擋住 QR Code）再立刻讀，讀完畫回有框的畫面
+     * @return {{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabStageFrame () {
+        const renderer = this.runtime.renderer;
+        const webgl = renderer.gl;
+        renderer.updateDrawableVisible(this._penDrawableId, false);
+        renderer.draw();
+        const width = webgl.drawingBufferWidth;
+        const height = webgl.drawingBufferHeight;
+        const raw = new Uint8Array(width * height * 4);
+        webgl.readPixels(0, 0, width, height, webgl.RGBA, webgl.UNSIGNED_BYTE, raw);
+        renderer.updateDrawableVisible(this._penDrawableId, true);
+        // readPixels 是由下往上，翻成由上往下
+        const data = new Uint8ClampedArray(raw.length);
+        const row = width * 4;
+        for (let y = 0; y < height; y++) {
+            data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+        }
+        return {data, width, height};
+    }
+
+    /**
+     * 用攝影機原本的解析度取一張畫面（Scratch 的 getFrame 只有 480×360，發票這類小又密的 QR Code 讀不到）。
+     * 寬度超過 MaxScanWidth 時等比例縮小。取不到時改用 getFrame。
+     * @return {?{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabCameraFrame (provider) {
+        const v = provider && provider._video;
+        if (v && v.videoWidth > 0 && v.videoHeight > 0 && typeof document !== 'undefined') {
+            const scale = Math.min(1, MaxScanWidth / v.videoWidth);
+            const width = Math.round(v.videoWidth * scale);
+            const height = Math.round(v.videoHeight * scale);
+            if (!this._grabCanvas) {
+                this._grabCanvas = document.createElement('canvas');
+                this._grabContext = this._grabCanvas.getContext('2d', {willReadFrequently: true});
+            }
+            const canvas = this._grabCanvas;
+            if (canvas.width !== width) canvas.width = width;
+            if (canvas.height !== height) canvas.height = height;
+            try {
+                this._grabContext.drawImage(v, 0, 0, width, height);
+                return this._grabContext.getImageData(0, 0, width, height);
+            } catch (e) {
+                // 改用 getFrame
+            }
+        }
+        const image = this._video().getFrame({
+            format: Video.FORMAT_IMAGE_DATA,
+            dimensions: Video.DIMENSIONS
+        });
+        return image || null;
+    }
+
+    /** 在舞台上畫出條碼的框（corners：畫面座標的四個角，由上往下） */
+    _drawMark(corners, width, height){
+        const widthScale = DefaultStageWidth / width;
+        const heightScale = DefaultStageHeight / height;
+        const pts = corners.map(p => ({
+            x: (p.x - width / 2) * widthScale,
+            y: (height / 2 - p.y) * heightScale
+        }));
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            this.runtime.renderer.penLine(this._penSkinId, MakerAttributes, a.x, a.y, b.x, b.y);
+        }
+    }
+
+    _clearMark(){
+        this.runtime.renderer.penClear(this._penSkinId);
+    }
+
+    _decodeBinaryData(binaryData, fallback){
+        let detected = false;
+        try {
+            detected = encoding.detect(binaryData);
+        } catch (e) {
+            detected = false;
+        }
+        const decoder = typeof TextDecoder === 'undefined' ? null : TextDecoder;
+        return qrCore.decodeText(binaryData, detected, fallback, decoder);
+    }
+
+    _getGlobalVideoTransparency () {
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            return stage.videoTransparency;
+        }
+        return 0;
+    }
+
+    /**
+     * 換成 this._camera 指定的鏡頭。
+     * 新版 new/ 的攝影機程式不看 window.now_webcamId，所以這裡自己用 getUserMedia 取得畫面，
+     * 換掉 GUI 攝影機（video provider）的畫面來源；攝影機還沒開時，等開始掃描相機時再換。
+     * @return {Promise<boolean>} 是否換成功
+     */
+    _applyCamera () {
+        const video = this._video();
+        const provider = video && video.provider;
+        if (this._camera) {
+            // 舊版 app/ 的攝影機程式（src/lib/video/camera.js）下次開攝影機時會用這個值
+            window.now_webcamId = this._camera.deviceId || this._camera.facingMode;
+        }
+        if (!provider || !provider.enabled || !provider._video ||
+            !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return Promise.resolve(false);
+        }
+        // Scratch 原本只開 640×480；改開高解析度（4:3，舞台上的預覽才不會變形），小又密的 QR Code 才讀得到。
+        // 攝影機做不到時瀏覽器會給最接近的解析度
+        const constraints = {
+            width: {ideal: CameraWidth},
+            height: {ideal: CameraWidth * 3 / 4},
+            aspectRatio: {ideal: 4 / 3}
+        };
+        if (this._camera && this._camera.deviceId) {
+            constraints.deviceId = {exact: this._camera.deviceId};
+        } else if (this._camera) {
+            constraints.facingMode = this._camera.facingMode;
+        } else if (provider._track && provider._track.getSettings) {
+            // 沒指定鏡頭時沿用目前這顆
+            const now = provider._track.getSettings().deviceId;
+            if (now) constraints.deviceId = {exact: now};
+        }
+        this._applying = true;
+        return navigator.mediaDevices.getUserMedia({audio: false, video: constraints}).then(stream => {
+            this._applying = false;
+            const p = video.provider;
+            if (!p || !p.enabled || !p._video) {
+                stream.getTracks().forEach(t => t.stop());
+                return false;
+            }
+            const oldTrack = p._track;
+            p._video.srcObject = stream;
+            const playing = p._video.play();
+            if (playing && playing.catch) playing.catch(() => {});
+            p._track = stream.getVideoTracks()[0];
+            this._cameraTrack = p._track;
+            if (oldTrack && oldTrack !== p._track) oldTrack.stop();
+            return true;
+        })
+            .catch(err => {
+                this._applying = false;
+                // 換不成功就繼續用原本的畫面；記住這個畫面，免得每次掃描都重試
+                const p = video.provider;
+                if (p && p._track) this._cameraTrack = p._track;
+                console.warn('QR Code: 無法切換鏡頭或解析度', err);
+                return false;
+            });
+    }
+
+    /** 開始掃描相機後，等攝影機準備好才開始讀（停止時取消） */
+    _waitCamera () {
+        this._timer = null;
+        if (!this._waiting) return;
+        const video = this._video();
+        if (!video) {
+            this._waiting = false;
+            return;
+        }
+        if (video.videoReady) {
+            this._waiting = false;
+            this._scanning = true;
+            const provider = video.provider;
+            if (provider && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            this._scan();
+        } else {
+            video.enableVideo();
+            this._schedule(this._waitCamera.bind(this), 500);
+        }
+    }
+
+    _stopScan () {
+        this._scanToken++;
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._scanning = false;
+        this._waiting = false;
+        this._clearMark();
+    }
+
+    qrStart(args, util) {
+        const mode = this._inputMode(args.INPUT);
+        if (!mode) return;
+        if (this._scanning || this._waiting) {
+            if (mode == this._mode) return;
+            // 相機 ↔ 舞台：先停掉目前的掃描
+            this.qrStop();
+        }
+        this._mode = mode;
+        // 第一次開始掃描時才下載 zxing-wasm（約 1MB）；下載好之前用 jsQR
+        if (!this._zxingLoading) {
+            this._zxingLoading = qrLoader.loadZXing().then(mod => {
+                this._zxing = mod;
+            });
+        }
+
+        if(this._mode == Mode.CAMERA){
+            const video = this._video();
+            if (!video) return;
+            if (this._savedMirror === null) this._savedMirror = video.mirror;
+            video.setPreviewGhost(this._getGlobalVideoTransparency());
+            video.mirror = false;
+            video.enableVideo();
+            this._waiting = true;
+            this._waitCamera();
+        } else if (this._mode == Mode.STAGE){
+            this._scanning = true;
+            this._scan();
+        }
+    }
+
+    qrStop(args, util) {
+        if(!this._scanning && !this._waiting){
+            return;
+        }
+        const wasCamera = this._mode == Mode.CAMERA;
+        this._stopScan();
+        // 只關掉掃描相機時開的攝影機（掃舞台時不動攝影機）
+        const video = this._video();
+        if (wasCamera && video) {
+            video.disableVideo();
+            if (this._savedMirror !== null) video.mirror = this._savedMirror;
+            this._savedMirror = null;
+        }
+    }
+
+    qrSetInterval(args, util){
+        const sec = Cast.toNumber(args.INTERVAL);
+        // 太短會讓畫面變卡，最短 0.05 秒
+        this._interval = Math.max(50, (sec > 0 ? sec : DefaultInterval / 1000) * 1000);
+    }
+
+    qrScanning(args, util){
+        return this._scanning;
+    }
+
+    qrData(args, util) {
+        return this._data;
+    }
+
+    qrASCII(args, util) {
+        if(this._data.length == 0 || !this._binaryData || this._binaryData.length == 0){
+            return 0;
+        }
+        const index = Cast.toNumber(args.INDEX) - 1;
+        if (index < 0 || index >= this._data.length) {
+            return 0;
+        }
+
+        const encoder = new TextEncoder();
+        const codes = encoder.encode(this._data.charAt(index));
+        if(codes.length != 1 && codes[0] > 127){
+            return 0;
+        }
+        return codes[0];
+    }
+
+    qrReset(args, util) {
+        this._data = '';
+        this._binaryData = null;
+        this._codes = [];
+    }
+
+    qrCount(args, util) {
+        return this._codes.length;
+    }
+
+    qrDataAt(args, util) {
+        const index = Cast.toNumber(args.INDEX) - 1;
+        const code = this._codes[index];
+        return code ? code.text : '';
+    }
+
+    qrSetCameraTransparency(args, util) {
+        const transparency = Cast.toNumber(args.TRANSPARENCY);
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            stage.videoTransparency = transparency;
+        }
+        const video = this._video();
+        if (video) video.setPreviewGhost(transparency);
+    }
+
+    /** 切換鏡頭（estea chen）：換成攝影機清單裡的下一顆 */
+    changewebcam(){
+        const video = this._video();
+        const provider = video && video.provider;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        const track = provider && provider._track;
+        const settings = track && track.getSettings ? track.getSettings() : {};
+        // 攝影機清單要在取得攝影機權限後才有 deviceId 和名稱，所以每次切換時才讀
+        return navigator.mediaDevices.enumerateDevices().then(devices => {
+            const cameras = devices.filter(d => d.kind == 'videoinput');
+            const current = settings.deviceId || (this._camera && this._camera.deviceId) || '';
+            const next = qrCore.nextCamera(cameras, current, track ? track.label : '');
+            if (!next) return false;
+            this._camera = {deviceId: next.deviceId};
+            this._cameraTrack = null;
+            return this._applyCamera();
+        })
+            .then(() => {}, err => {
+                console.warn('QR Code: 無法讀取攝影機清單', err);
+            });
+    }
+
+    /** 使用[後／前]鏡頭（estea chen）：用 facingMode 指定 */
+    ue_cam(args){
+        let facingMode = null;
+        for (let i = 0; i < FacingModes.length; i++) {
+            if (qrCore.matchText(args.WEBCAM, Message.ue_Webcam, i)) {
+                facingMode = FacingModes[i];
+                break;
+            }
+        }
+        if (!facingMode) return;
+        this._camera = {facingMode: facingMode};
+        this._cameraTrack = null;
+        return this._applyCamera().then(() => {});
+    }
+}
+
+module.exports = Scratch3QRCodeBlocks;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/qr-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+//
+// QR Code 擴充功能（原作者 Sugiura Lab，切換鏡頭積木 estea chen）的輔助函式。
+// 不依賴 Scratch，可以在 Node 測試。
+
+/**
+ * 選單的值是存檔時的語言文字（例如「相機」「camera」「カメラ」），
+ * 所以要和每個語言的文字比對，換語言開啟舊專案才不會失效。
+ * @param {*} value 選單的值
+ * @param {object} texts {語言: 文字} 或 {語言: [文字, ...]}
+ * @param {number} [index] texts 是陣列時要比對第幾個
+ * @return {boolean} 是否符合
+ */
+function matchText (value, texts, index) {
+    const v = String(value).trim()
+        .toLowerCase();
+    return Object.keys(texts).some(lang => {
+        const t = typeof index === 'number' ? texts[lang][index] : texts[lang];
+        return typeof t === 'string' && t.toLowerCase() === v;
+    });
+}
+
+/** 去掉 NULL（0）之後的資料（原作者的做法：有些 QR Code 會在結尾補 0） */
+function cutAtNull (bytes) {
+    const list = Array.from(bytes || []);
+    const i = list.indexOf(0);
+    return i === -1 ? list : list.slice(0, i);
+}
+
+/**
+ * encoding-japanese 的 detect() 結果 → TextDecoder 的編碼名稱
+ * @param {string|boolean} detected detect() 的結果
+ * @param {Array<number>} bytes 資料
+ * @return {?string} 編碼名稱；無法解碼（BINARY、UTF32 等）時是 null
+ */
+function decoderLabel (detected, bytes) {
+    switch (detected) {
+    case 'UTF8':
+    case 'ASCII':
+        return 'utf-8';
+    case 'SJIS':
+        return 'shift_jis';
+    case 'EUCJP':
+        return 'euc-jp';
+    case 'JIS':
+        return 'iso-2022-jp';
+    case 'UTF16BE':
+        return 'utf-16be';
+    case 'UTF16LE':
+        return 'utf-16le';
+    case 'UTF16':
+        // 有 FF FE（BOM）是 little endian，其他依 UTF-16 預設的 big endian
+        return bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-16be';
+    default:
+        return null;
+    }
+}
+
+/**
+ * 把 QR Code 的位元組轉成文字
+ * @param {Array<number>} bytes 已去掉 NULL 的資料
+ * @param {string|boolean} detected encoding-japanese 判斷的編碼
+ * @param {string} fallback 無法依編碼解碼時用的文字（jsQR 自己解出的 code.data）
+ * @param {Function} Decoder TextDecoder
+ * @return {string} 文字
+ */
+function decodeText (bytes, detected, fallback, Decoder) {
+    const label = decoderLabel(detected, bytes);
+    if (label && Decoder) {
+        try {
+            return new Decoder(label, {fatal: true}).decode(Uint8Array.from(bytes));
+        } catch (e) {
+            // 編碼判斷錯了或瀏覽器不支援這個編碼 → 用 jsQR 的結果
+        }
+    }
+    if (typeof fallback !== 'string') return '';
+    const i = fallback.indexOf('\u0000');
+    return i === -1 ? fallback : fallback.slice(0, i);
+}
+
+/**
+ * 「切換鏡頭」：從攝影機清單找出目前這顆的下一顆（最後一顆的下一顆是第一顆）
+ * @param {Array<{deviceId: string, label: string}>} cameras 攝影機清單（kind 為 videoinput）
+ * @param {string} currentId 目前的 deviceId（可能是空的）
+ * @param {string} currentLabel 目前的名稱（可能是空的）
+ * @return {?object} 下一顆攝影機；清單是空的時是 null
+ */
+function nextCamera (cameras, currentId, currentLabel) {
+    const list = (cameras || []).filter(c => c && c.deviceId);
+    if (list.length === 0) return null;
+    let i = -1;
+    if (currentId) i = list.findIndex(c => c.deviceId === currentId);
+    if (i === -1 && currentLabel) i = list.findIndex(c => c.label === currentLabel);
+    // 不知道目前用哪一顆時，瀏覽器預設的通常是第一顆
+    if (i === -1) i = 0;
+    return list[(i + 1) % list.length];
+}
+
+/**
+ * 一次讀到好幾個條碼時的順序：由上到下、同一列由左到右（電子發票左邊的 QR Code 是第 1 個）。
+ * 中心點高度差不到較小那個條碼高度的一半，就算同一列。
+ * @param {Array<{corners: Array<{x: number, y: number}>}>} codes 每個條碼的四個角
+ * @return {Array} 排好的新陣列
+ */
+function orderCodes (codes) {
+    const info = (codes || []).map(c => {
+        const xs = c.corners.map(p => p.x);
+        const ys = c.corners.map(p => p.y);
+        return {
+            code: c,
+            cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+            cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+            h: Math.max(...ys) - Math.min(...ys)
+        };
+    });
+    info.sort((a, b) => {
+        if (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) / 2) return a.cx - b.cx;
+        return a.cy - b.cy;
+    });
+    return info.map(i => i.code);
+}
+
+module.exports = {matchText, cutAtNull, decoderLabel, decodeText, nextCamera, orderCodes};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrScanner/qr-loader.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 從 CDN 載入 zxing-wasm（ZXing-C++ 的 WebAssembly 版）的讀取器。
+ * 比 jsQR 會讀模糊、小又密的 QR Code，也能一次讀出畫面裡的好幾個（例如電子發票左右兩個）。
+ * 載入失敗（沒有網路等）時回傳 null，擴充功能改用打包好的 jsQR。
+ * 不可使用 async/await。
+ */
+const ZXING_VERSION = '3.1.7';
+const ZXING_BASE = `https://cdn.jsdelivr.net/npm/zxing-wasm@${ZXING_VERSION}/dist`;
+const ZXING_URL = `${ZXING_BASE}/es/reader/index.js`;
+
+/** 用動態 import 從 CDN 載入（避開 webpack 打包 ES module 的問題） */
+const defaultImport = url => {
+    const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
+    return dynamicImport(url);
+};
+
+let loading = null;
+
+/**
+ * 載入 zxing-wasm 並下載、初始化 wasm（只做一次）
+ * @param {function} [importFn] 測試用
+ * @return {Promise<?object>} zxing-wasm 模組；失敗時是 null
+ */
+const loadZXing = importFn => {
+    if (loading) return loading;
+    loading = (importFn || defaultImport)(ZXING_URL)
+        .then(mod => {
+            // wasm 也從同一個 CDN、同一個版本下載
+            const ready = mod.prepareZXingModule({
+                overrides: {
+                    locateFile: (path, prefix) => (/\.wasm$/.test(path) ? `${ZXING_BASE}/reader/${path}` : prefix + path)
+                },
+                fireImmediately: true
+            });
+            return Promise.resolve(ready).then(() => mod);
+        })
+        .catch(err => {
+            console.warn('QR Code: zxing-wasm 載入失敗，改用 jsQR', err);
+            return null;
+        });
+    return loading;
+};
+
+module.exports = {loadZXing, ZXING_VERSION, ZXING_URL};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始程式：estea chen（estea8968/osep_web_serial 的 voicetoTEXT）
+// Copyright (c) 2026 Andrew Yang（改寫）
+// SPDX-License-Identifier: BSD-3-Clause
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/translation.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+
+const menuIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+const blockIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+
+// 2026-11-29 Andrew Yang 改寫（原作者 estea chen 的 voicetoTEXT）：
+// - 辨識器等到第一次開始才建立，瀏覽器不支援時給錯誤訊息（原本模組一載入就 new webkitSpeechRecognition，Firefox 整個出錯）
+// - 自己停下來（一段時間沒聲音、網路斷線）會自動重新開始，直到按暫停
+// - 暫停改用 stop()，說到一半的那句不會被丟掉；開始時不再 abort() 後馬上 start()
+// - 語系選單存固定的值，換介面語言開舊專案也對得上；改語系會馬上套用
+// - 新增：一句話並等待、當辨識到一句話、當聽到、還沒說完的文字、全部語音文字、正在辨識、錯誤訊息
+// opcode、原本 5 塊積木的文字都不變。
+
+const core = __webpack_require__(/*! ./stt-core */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/stt-core.js");
+
+// new/ 注入時 patch_new.py 會把這個 id 換掉（帽子積木的 opcode 前面是插件 id）
+const EXT_ID = 'speechToText';
+const MAX_ALL = 200; // 全部語音文字最多留幾句
+const RESTART_DELAY = 250;
+const QUICK_END_MS = 1000;
+
+let theLocale = null;
+
+const getRecognitionClass = function () {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+};
+
+class voicetoTEXT {
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+
+        this._rec = null; // SpeechRecognition，第一次開始才建立
+        this._lang = core.DEFAULT_LANG;
+        this._active = false; // 已呼叫 start()，還沒收到 end
+        this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
+        this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
+        this._relang = false; // 改了語系，結束後用新語系重新開始
+        this._startedAt = 0;
+        this._quickEnds = 0;
+        this._lastError = '';
+        this._restartTimer = null;
+
+        this._text = ''; // 最後一句
+        this._all = []; // 這次開始以來的每一句
+        this._interim = ''; // 還沒確定的文字
+        this._heard = ''; // 給帽子積木比對的句子
+        this._error = ''; // 錯誤代碼
+        this._waiters = [];
+
+        this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
+    }
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'speechToText',
+            name: msg.nameNew[theLocale],
+            color1: '#595a5c',
+            color2: '#595a5c',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'setLang',
+                    blockType: BlockType.COMMAND,
+                    text: msg.setLang[theLocale],
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            defaultValue: core.LANGS[0].value,
+                            menu: 'lang'
+                        }
+                    }
+                },
+                {
+                    opcode: 'beginVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.beginVoice[theLocale]
+                },
+                {
+                    opcode: 'pauseVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.pauseVoice[theLocale]
+                },
+                {
+                    opcode: 'listenAndWait',
+                    blockType: BlockType.COMMAND,
+                    text: msg.listenAndWait[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'whenSentence',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenSentence[theLocale]
+                },
+                {
+                    opcode: 'whenHeard',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenHeard[theLocale],
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.whenHeardDefault[theLocale]
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'voicetoTEXT',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'id'
+                        }
+                    },
+                    text: msg.voicetoTEXT[theLocale]
+                },
+                {
+                    opcode: 'interimText',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.interimText[theLocale]
+                },
+                {
+                    opcode: 'allText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.allText[theLocale]
+                },
+                {
+                    opcode: 'nullTEXT',
+                    blockType: BlockType.COMMAND,
+                    text: msg.nullTEXT[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'isListening',
+                    blockType: BlockType.BOOLEAN,
+                    text: msg.isListening[theLocale]
+                },
+                {
+                    opcode: 'errorText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.errorText[theLocale]
+                }
+            ],
+            menus: {
+                lang: {
+                    acceptReporters: true,
+                    items: core.LANGS.map((l, i) => ({
+                        text: msg.lang_List[theLocale][i],
+                        value: l.value
+                    }))
+                }
+            }
+        };
+    }
+
+    // ---- 辨識器 ----
+
+    _create () {
+        if (this._rec) return this._rec;
+        const Recognition = getRecognitionClass();
+        if (!Recognition) {
+            this._error = 'unsupported';
+            return null;
+        }
+        const rec = new Recognition();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+            this._startedAt = Date.now();
+        };
+        rec.onresult = event => this._onResult(event);
+        rec.onerror = event => this._onError(event);
+        rec.onend = () => this._onEnd();
+        this._rec = rec;
+        return rec;
+    }
+
+    _startNow () {
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._active) return true;
+        const rec = this._create();
+        if (!rec) return false;
+        rec.lang = this._lang;
+        this._lastError = '';
+        this._startedAt = Date.now();
+        try {
+            rec.start();
+            this._active = true;
+            return true;
+        } catch (e) {
+            // 已經在聽（InvalidStateError）就當作成功
+            if (e && e.name === 'InvalidStateError') {
+                this._active = true;
+                return true;
+            }
+            console.warn('[voicetoTEXT] start failed', e);
+            this._error = 'stopped';
+            return false;
+        }
+    }
+
+    _onResult (event) {
+        const r = core.readResults(event.results, event.resultIndex);
+        this._interim = r.interim;
+        if (!r.finals.length) return;
+        this._quickEnds = 0;
+        this._error = '';
+        for (const t of r.finals) {
+            this._text = t;
+            this._all.push(t);
+            if (this._all.length > MAX_ALL) this._all.shift();
+            this._heard = t;
+            this.runtime.startHats(EXT_ID + '_whenSentence');
+            this.runtime.startHats(EXT_ID + '_whenHeard');
+        }
+        this._resolveWaiters();
+        if (this._once) {
+            this._once = false;
+            this._wanted = false;
+            if (this._rec && this._active) this._rec.stop();
+        }
+    }
+
+    _onError (event) {
+        const err = (event && event.error) || '';
+        this._lastError = err;
+        // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
+        if (err === 'no-speech' || err === 'aborted') return;
+        console.warn('[voicetoTEXT] error', err, event && event.message);
+        this._error = err;
+        if (core.isFatal(err)) {
+            this._wanted = false;
+            this._once = false;
+        }
+    }
+
+    _onEnd () {
+        this._active = false;
+        this._interim = '';
+        if (this._relang) {
+            this._relang = false;
+            if (this._wanted) {
+                this._startNow();
+                return;
+            }
+        }
+        const quick = Date.now() - this._startedAt < QUICK_END_MS;
+        this._quickEnds = quick ? this._quickEnds + 1 : 0;
+        if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
+            clearTimeout(this._restartTimer);
+            this._restartTimer = setTimeout(() => {
+                this._restartTimer = null;
+                if (this._wanted) this._startNow();
+            }, RESTART_DELAY);
+            return;
+        }
+        if (this._wanted) {
+            // 一直很快就結束（多半是網路斷了）
+            this._wanted = false;
+            this._once = false;
+            if (!this._error) this._error = 'stopped';
+        }
+        this._resolveWaiters();
+    }
+
+    _resolveWaiters () {
+        const list = this._waiters;
+        this._waiters = [];
+        list.forEach(resolve => resolve());
+    }
+
+    _stopAll () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._rec && this._active) this._rec.abort();
+        this._interim = '';
+        this._resolveWaiters();
+    }
+
+    // ---- 積木 ----
+
+    setLang (args) {
+        const code = core.matchLang(args.LANG);
+        if (!code) {
+            this._error = 'bad-lang';
+            return;
+        }
+        if (code === this._lang) return;
+        this._lang = code;
+        // 正在聽就用新語系重新開始
+        if (this._active && this._wanted && this._rec) {
+            this._relang = true;
+            this._rec.stop();
+        }
+    }
+
+    beginVoice () {
+        this._text = '';
+        this._interim = '';
+        this._error = '';
+        this._wanted = true;
+        this._once = false;
+        this._quickEnds = 0;
+        if (!this._active) this._startNow();
+    }
+
+    pauseVoice () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        // stop() 會先送出說到一半的那句再結束
+        if (this._rec && this._active) this._rec.stop();
+    }
+
+    listenAndWait () {
+        if (!getRecognitionClass()) {
+            this._error = 'unsupported';
+            return;
+        }
+        return new Promise(resolve => {
+            this._waiters.push(resolve);
+            if (!this._wanted) {
+                this._error = '';
+                this._wanted = true;
+                this._once = true;
+                this._quickEnds = 0;
+                if (!this._active && !this._startNow()) {
+                    this._wanted = false;
+                    this._once = false;
+                    this._resolveWaiters();
+                }
+            }
+        });
+    }
+
+    whenSentence () {
+        return true;
+    }
+
+    whenHeard (args) {
+        return core.contains(this._heard, args.TEXT);
+    }
+
+    nullTEXT () {
+        this._text = '';
+        this._all = [];
+        this._interim = '';
+        return '';
+    }
+
+    voicetoTEXT () {
+        return this._text;
+    }
+
+    interimText () {
+        return this._interim;
+    }
+
+    allText () {
+        return core.joinText(this._all, this._lang);
+    }
+
+    isListening () {
+        return this._wanted;
+    }
+
+    errorText () {
+        if (!this._error) return '';
+        const m = msg.errors[this._error];
+        return m ? m[theLocale] : this._error;
+    }
+}
+
+module.exports = voicetoTEXT;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/stt-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 語音轉文字的邏輯（不依賴 Scratch、瀏覽器，可在 Node 測試）。
+// 改寫自 estea chen 的 voicetoTEXT（scratch3_voicetotext）。
+
+// 語系：value 是選單存進專案的值（沿用原作者中文介面的文字，舊專案才對得上），code 是 Web Speech API 的語言代碼
+const LANGS = [
+    {value: '繁中文', code: 'cmn-Hant-TW', alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']},
+    {value: 'English', code: 'en-US', alias: ['en', 'en-us', 'english', '英文', '英語']},
+    {value: '日文', code: 'ja-JP', alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']},
+    {value: '한국어', code: 'ko-KR', alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']},
+    {value: '简中文', code: 'cmn-Hans-CN', alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']},
+    {value: '粵語', code: 'yue-Hant-HK', alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']}
+];
+const DEFAULT_LANG = 'cmn-Hant-TW';
+
+/**
+ * 選單值、語言代碼或常見名稱 → 語言代碼。
+ * 看起來像語言代碼（例如 fr-FR）的值照原樣使用，其他對不到的回傳 null。
+ */
+const matchLang = function (value) {
+    const s = String(value === undefined || value === null ? '' : value).trim();
+    if (!s) return null;
+    const low = s.toLowerCase();
+    for (const l of LANGS) {
+        if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
+    }
+    if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
+    return null;
+};
+
+// 中文、日文、粵語句子之間不加空白，其他語言（含韓文）用空白分開
+const isCJK = function (code) {
+    return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
+};
+
+const joinText = function (list, code) {
+    return list.filter(t => t).join(isCJK(code) ? '' : ' ');
+};
+
+// 比對用：去掉空白、標點，英文不分大小寫
+const normalize = function (text) {
+    return String(text === undefined || text === null ? '' : text)
+        .toLowerCase()
+        .replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
+};
+
+const contains = function (text, phrase) {
+    const p = normalize(phrase);
+    if (!p) return false;
+    return normalize(text).indexOf(p) >= 0;
+};
+
+/**
+ * 從 SpeechRecognition 的 result 事件取出確定的句子和還沒確定的文字。
+ * results 是 SpeechRecognitionResultList（或同樣形狀的陣列），只看 resultIndex 之後的部分。
+ */
+const readResults = function (results, resultIndex) {
+    const finals = [];
+    let interim = '';
+    for (let i = resultIndex || 0; i < results.length; i++) {
+        const r = results[i];
+        if (!r || !r.length || !r[0]) continue;
+        const t = String(r[0].transcript || '').trim();
+        if (!t) continue;
+        if (r.isFinal) finals.push(t);
+        else interim += t;
+    }
+    return {finals, interim};
+};
+
+// 這些錯誤重新開始也沒用，要停下來讓使用者處理
+const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported',
+    'unsupported'];
+const isFatal = function (error) {
+    return FATAL_ERRORS.indexOf(error) >= 0;
+};
+
+/**
+ * 辨識自己結束時要不要重新開始：使用者還沒按暫停、不是嚴重錯誤，
+ * 而且沒有連續很快就結束（避免網路斷線時一直重開）。
+ * quickEnds：連續「開始不到 minRunMs 就結束」的次數（包含這一次）。
+ */
+const MAX_QUICK_ENDS = 5;
+const shouldRestart = function (wanted, lastError, quickEnds) {
+    if (!wanted) return false;
+    if (isFatal(lastError)) return false;
+    return quickEnds < MAX_QUICK_ENDS;
+};
+
+module.exports = {
+    LANGS,
+    DEFAULT_LANG,
+    matchLang,
+    isCJK,
+    joinText,
+    normalize,
+    contains,
+    readResults,
+    isFatal,
+    shouldRestart,
+    MAX_QUICK_ENDS
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+exports.name = {
+    'en': "Speech to Text",
+    'zh-tw': "語音轉文字"
+};
+
+// new/ 注入版（id speechToText）的積木分類名稱，和原作者的「語音轉文字」分開
+exports.nameNew = {
+    'en': "Speech Recognition",
+    'zh-tw': "語音辨識"
+};
+
+exports.voicetoTEXT = {
+    'en': "transcribed text",
+    'zh-tw': "語音文字"
+};
+
+exports.pauseVoice = {
+    'en': "pause speech to text",
+    'zh-tw': "暫停語音辨識"
+};
+
+exports.nullTEXT = {
+    'en': "clear transcribed text",
+    'zh-tw': "清除語音文字"
+};
+
+exports.beginVoice = {
+    'en': "launch speech to text",
+    'zh-tw': "語音辨識開始"
+};
+
+// 選單顯示的文字；存進專案的值固定用 stt-core.js 的 LANGS[].value（原作者中文介面的文字）
+exports.lang_List = {
+    'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
+    'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語'],
+};
+
+exports.setLang ={
+    'en': "Lang set [LANG]",
+    'zh-tw': "語音設為[LANG]"
+};
+
+exports.listenAndWait = {
+    'en': "listen and wait for a sentence",
+    'zh-tw': "語音辨識一句話並等待"
+};
+
+exports.whenSentence = {
+    'en': "when a sentence is recognized",
+    'zh-tw': "當辨識到一句話"
+};
+
+exports.whenHeard = {
+    'en': "when I hear [TEXT]",
+    'zh-tw': "當聽到 [TEXT]"
+};
+
+exports.whenHeardDefault = {
+    'en': "hello",
+    'zh-tw': "你好"
+};
+
+exports.interimText = {
+    'en': "text being spoken",
+    'zh-tw': "還沒說完的文字"
+};
+
+exports.allText = {
+    'en': "all transcribed text",
+    'zh-tw': "全部語音文字"
+};
+
+exports.isListening = {
+    'en': "listening?",
+    'zh-tw': "正在語音辨識？"
+};
+
+exports.errorText = {
+    'en': "speech recognition error",
+    'zh-tw': "語音辨識錯誤訊息"
+};
+
+// 錯誤代碼（SpeechRecognitionErrorEvent.error 與自訂的）→ 給學生看的訊息
+exports.errors = {
+    'unsupported': {
+        'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
+        'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
+    },
+    'not-allowed': {
+        'en': "Microphone permission was denied.",
+        'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
+    },
+    'service-not-allowed': {
+        'en': "The speech recognition service is not allowed in this browser.",
+        'zh-tw': "瀏覽器不允許使用語音辨識服務"
+    },
+    'audio-capture': {
+        'en': "No microphone was found.",
+        'zh-tw': "找不到麥克風"
+    },
+    'network': {
+        'en': "Network error. Speech recognition needs an internet connection.",
+        'zh-tw': "網路錯誤，語音辨識需要連上網路"
+    },
+    'language-not-supported': {
+        'en': "This language is not supported.",
+        'zh-tw': "不支援這個語言"
+    },
+    'bad-lang': {
+        'en': "Unknown language.",
+        'zh-tw': "看不懂這個語言設定"
+    },
+    'stopped': {
+        'en': "Speech recognition stopped. Please start it again.",
+        'zh-tw': "語音辨識停止了，請重新開始"
+    }
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// 原始程式：Scratch Foundation（scratch-vm 的 scratch3_text2speech，BSD-3-Clause，Copyright (c) 2016, MIT）
+// Copyright (c) 2026 Andrew Yang（改寫）
+// SPDX-License-Identifier: BSD-3-Clause
+//
+// 2026-11-29 Andrew Yang 改寫：
+// - 新增瀏覽器內建聲音（speechSynthesis）：Windows／Edge／Chrome／Mac 的聲音，例如台灣國語的
+//   Hanhan、Yating、Zhiwei、Edge 的 HsiaoChen（線上）、Chrome 的 Google 國語（臺灣）
+// - 用「瀏覽器聲音設為」選了瀏覽器聲音就用瀏覽器唸；用「語音設為」（中音、男高音…）就照原本用 Scratch 語音服務
+//   瀏覽器唸不出來（沒有聲音、出錯）時改用 Scratch 語音服務
+// - 長句自動切段（原本超過 128 字直接截掉）、出錯會記在「朗讀錯誤訊息」（原本只在主控台記一行）
+// - 新增：開始唸（不等待）、停止唸、語速、音高、音量、正在唸？、目前聲音、瀏覽器聲音數量、第 N 個瀏覽器聲音
+// 原本 3 塊積木的 opcode、文字（Scratch 官方翻譯）、選單值都不變；語言一樣存在舞台的 textToSpeechLanguage。
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const languageNames = __webpack_require__(/*! scratch-translate-extension-languages */ "./node_modules/scratch-translate-extension-languages/languages.json");
+
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const Cast = __webpack_require__(/*! ../../util/cast */ "./node_modules/scratch-vm/src/util/cast.js");
+const MathUtil = __webpack_require__(/*! ../../util/math-util */ "./node_modules/scratch-vm/src/util/math-util.js");
+const Clone = __webpack_require__(/*! ../../util/clone */ "./node_modules/scratch-vm/src/util/clone.js");
+const log = __webpack_require__(/*! ../../util/log */ "./node_modules/scratch-vm/src/util/log.js");
+const fetchModule = __webpack_require__(/*! ../../util/fetch-with-timeout */ "./node_modules/scratch-vm/src/util/fetch-with-timeout.js");
+const core = __webpack_require__(/*! ./tts-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/tts-core.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/translation.js");
+
+// 新版 scratch-vm 的 fetch-with-timeout 匯出 {fetchWithTimeout}，舊版直接匯出函式
+const fetchWithTimeout = fetchModule.fetchWithTimeout || fetchModule;
+
+// new/ 注入時 patch_new.py 會把 id 換成 textToSpeech、IS_NEW 換成 true（積木分類名稱和官方的分開）
+const EXT_ID = 'textToSpeech';
+const IS_NEW = true;
+const STATE_KEY = 'osep.' + EXT_ID;
+
+const getLocale = function () {
+    return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
+};
+
+/**
+ * Icon svg to be displayed in the blocks category menu, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iMjBweCIgaGVpZ2h0PSIyMHB4IiB2aWV3Qm94PSIwIDAgMjAgMjAiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjIgKDY3MTQ1KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5FeHRlbnNpb25zL1NvZnR3YXJlL1RleHQtdG8tU3BlZWNoLU1lbnU8L3RpdGxlPgogICAgPGRlc2M+Q3JlYXRlZCB3aXRoIFNrZXRjaC48L2Rlc2M+CiAgICA8ZyBpZD0iRXh0ZW5zaW9ucy9Tb2Z0d2FyZS9UZXh0LXRvLVNwZWVjaC1NZW51IiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIj4KICAgICAgICA8ZyBpZD0idGV4dDJzcGVlY2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDIuMDAwMDAwLCAyLjAwMDAwMCkiIGZpbGwtcnVsZT0ibm9uemVybyI+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik01Ljc1LDguODM0NjcxNzMgQzUuNzUsOC4zMjY5NjM0NCA1LjAwMzAwNzI3LDguMDQyMjEzNzEgNC41NTYyODAxMiw4LjQ0NDE0OTk5IEwzLjIwNjI4MDEyLDkuNTI1MzU3MDIgQzIuNjk2NzMzNzgsOS45MzM0NDk2OCAyLjAzNzQ4Njc1LDEwLjE2NTg3ODggMS4zNSwxMC4xNjU4Nzg4IEwxLjE1LDEwLjE2NTg3ODggQzAuNjMyNTk2MTY1LDEwLjE2NTg3ODggMC4yNSwxMC41MTA2MDAyIDAuMjUsMTAuOTUyMDM1NSBMMC4yNSwxMy4wNjkzOTkzIEMwLjI1LDEzLjUxMDgzNDYgMC42MzI1OTYxNjUsMTMuODU1NTU2IDEuMTUsMTMuODU1NTU2IEwxLjM1LDEzLjg1NTU1NiBDMi4wNzg3Nzg0MSwxMy44NTU1NTYgMi43MjY4NjE2MSwxNC4wNjY3NjM2IDMuMjU5ODYwNDksMTQuNDk5IEw0LjU1OTIwMTQ3LDE1LjU3OTY2MDggQzUuMDEzMDkyNzYsMTUuOTU0NTM5NiA1Ljc1LDE1LjY3MzYzNDQgNS43NSwxNS4xNDE3MTI4IEw1Ljc1LDguODM0NjcxNzMgWiIgaWQ9InNwZWFrZXIiIHN0cm9rZS1vcGFjaXR5PSIwLjE1IiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMC41IiBmaWxsPSIjNEQ0RDREIj48L3BhdGg+CiAgICAgICAgICAgIDxwYXRoIGQ9Ik0xMC43MDQ4MzEzLDggQzkuNzkwNjc0NjgsOS4xMzExNDg0NyA4LjMwNjYxODQsOS43MTQyODU3MSA3LjgzMzMzMzMzLDkuNzE0Mjg1NzEgQzcuODMzMzMzMzMsOS43MTQyODU3MSA3LjUsOS43MTQyODU3MSA3LjUsOS4zODA5NTIzOCBDNy41LDkuMDg1MjI2ODQgOC4wNjIyMDE2OCw4LjkwMTk0MTY0IDguMTg5MDYwNjcsNy41Njc1NDA1OCBDNi44ODk5Njk5MSw2LjkwNjc5MDA1IDYsNS41NTczMjY4MyA2LDQgQzYsMS43OTA4NjEgNy43OTA4NjEsNC4wNTgxMjI1MWUtMTYgMTAsMCBMMTIsMCBDMTQuMjA5MTM5LC00LjA1ODEyMjUxZS0xNiAxNiwxLjc5MDg2MSAxNiw0IEMxNiw2LjIwOTEzOSAxNC4yMDkxMzksOCAxMiw4IEwxMC43MDQ4MzEzLDggWiIgaWQ9InNwZWVjaCIgZmlsbD0iIzBFQkQ4QyI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+';
+
+/**
+ * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+const blockIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iNDBweCIgaGVpZ2h0PSI0MHB4IiB2aWV3Qm94PSIwIDAgNDAgNDAiIHZlcnNpb249IjEuMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayI+CiAgICA8IS0tIEdlbmVyYXRvcjogU2tldGNoIDUyLjIgKDY3MTQ1KSAtIGh0dHA6Ly93d3cuYm9oZW1pYW5jb2RpbmcuY29tL3NrZXRjaCAtLT4KICAgIDx0aXRsZT5FeHRlbnNpb25zL1NvZnR3YXJlL1RleHQtdG8tU3BlZWNoLUJsb2NrPC90aXRsZT4KICAgIDxkZXNjPkNyZWF0ZWQgd2l0aCBTa2V0Y2guPC9kZXNjPgogICAgPGcgaWQ9IkV4dGVuc2lvbnMvU29mdHdhcmUvVGV4dC10by1TcGVlY2gtQmxvY2siIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxIiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIHN0cm9rZS1vcGFjaXR5PSIwLjE1Ij4KICAgICAgICA8ZyBpZD0idGV4dDJzcGVlY2giIHRyYW5zZm9ybT0idHJhbnNsYXRlKDQuMDAwMDAwLCA0LjAwMDAwMCkiIGZpbGwtcnVsZT0ibm9uemVybyIgc3Ryb2tlPSIjMDAwMDAwIj4KICAgICAgICAgICAgPHBhdGggZD0iTTExLjUsMTcuNjY5MzQzNSBDMTEuNSwxNi42NTM5MjY5IDEwLjAwNjAxNDUsMTYuMDg0NDI3NCA5LjExMjU2MDI0LDE2Ljg4ODMgTDYuNDEyNTYwMjQsMTkuMDUwNzE0IEM1LjM5MzQ2NzU1LDE5Ljg2Njg5OTQgNC4wNzQ5NzM1MSwyMC4zMzE3NTc1IDIuNywyMC4zMzE3NTc1IEwyLjMsMjAuMzMxNzU3NSBDMS4yNjUxOTIzMywyMC4zMzE3NTc1IDAuNSwyMS4wMjEyMDAzIDAuNSwyMS45MDQwNzEgTDAuNSwyNi4xMzg3OTg2IEMwLjUsMjcuMDIxNjY5MyAxLjI2NTE5MjMzLDI3LjcxMTExMiAyLjMsMjcuNzExMTEyIEwyLjcsMjcuNzExMTEyIEM0LjE1NzU1NjgyLDI3LjcxMTExMiA1LjQ1MzcyMzIyLDI4LjEzMzUyNzEgNi41MTk3MjA5OCwyOC45OTggTDkuMTE4NDAyOTMsMzEuMTU5MzIxNiBDMTAuMDI2MTg1NSwzMS45MDkwNzkzIDExLjUsMzEuMzQ3MjY4OSAxMS41LDMwLjI4MzQyNTUgTDExLjUsMTcuNjY5MzQzNSBaIiBpZD0ic3BlYWtlciIgZmlsbD0iIzRENEQ0RCI+PC9wYXRoPgogICAgICAgICAgICA8cGF0aCBkPSJNMjEuNjQzNjA2NiwxNi41IEMxOS45NzcwMDk5LDE4LjQzNzAyMzQgMTcuMTA1MDI3NSwxOS45Mjg1NzE0IDE1LjY2NjY2NjcsMTkuOTI4NTcxNCBDMTUuNTEyNjM5NywxOS45Mjg1NzE0IDE1LjMxNjYyOTIsMTkuODk1OTAzIDE1LjEwOTcyNjUsMTkuNzkyNDUxNyBDMTQuNzM3NjAzOSwxOS42MDYzOTA0IDE0LjUsMTkuMjQ5OTg0NiAxNC41LDE4Ljc2MTkwNDggQzE0LjUsMTguNjU2ODA0MSAxNC41MTcwNTU1LDE4LjU1NDUwNzYgMTQuNTQ5NDQ2NywxOC40NTQwODQ0IEMxNC42MjU3NTQ1LDE4LjIxNzUwNjMgMTUuMTczNTcyMSwxNy40Njc1MzEgMTUuMjc3MjA3MSwxNy4yODA5ODgxIEMxNS41NDYzNTI2LDE2Ljc5NjUyNjEgMTUuNzM5MDI1LDE2LjIwNjM1NjEgMTUuODQzMjg5MSwxNS40MTYwMDM0IEMxMy4xODk3MDA1LDEzLjkyNjgzNjkgMTEuNSwxMS4xMTM5NjY4IDExLjUsOCBDMTEuNSwzLjMwNTU3OTYzIDE1LjMwNTU3OTYsLTAuNSAyMCwtMC41IEwyNCwtMC41IEMyOC42OTQ0MjA0LC0wLjUgMzIuNSwzLjMwNTU3OTYzIDMyLjUsOCBDMzIuNSwxMi42OTQ0MjA0IDI4LjY5NDQyMDQsMTYuNSAyNCwxNi41IEwyMS42NDM2MDY2LDE2LjUgWiIgaWQ9InNwZWVjaCIgZmlsbD0iI0ZGRkZGRiI+PC9wYXRoPgogICAgICAgIDwvZz4KICAgIDwvZz4KPC9zdmc+';
+
+/**
+ * The url of the synthesis server.
+ * @type {string}
+ */
+const SERVER_HOST = 'https://synthesis-service.scratch.mit.edu';
+
+/**
+ * How long to wait in ms before timing out requests to synthesis server.
+ * @type {int}
+ */
+const SERVER_TIMEOUT = 10000; // 10 seconds
+
+/**
+ * Volume for playback of speech sounds, as a percentage.
+ * @type {number}
+ */
+const SPEECH_VOLUME = 250;
+
+/**
+ * An id for one of the voices.
+ */
+const ALTO_ID = 'ALTO';
+
+/**
+ * An id for one of the voices.
+ */
+const TENOR_ID = 'TENOR';
+
+/**
+ * An id for one of the voices.
+ */
+const SQUEAK_ID = 'SQUEAK';
+
+/**
+ * An id for one of the voices.
+ */
+const GIANT_ID = 'GIANT';
+
+/**
+ * An id for one of the voices.
+ */
+const KITTEN_ID = 'KITTEN';
+
+/**
+ * Playback rate for the tenor voice, for cases where we have only a female gender voice.
+ */
+const FEMALE_TENOR_RATE = 0.89; // -2 semitones
+
+/**
+ * Playback rate for the giant voice, for cases where we have only a female gender voice.
+ */
+const FEMALE_GIANT_RATE = 0.79; // -4 semitones
+
+/**
+ * Language ids. The value for each language id is a valid Scratch locale.
+ */
+const ARABIC_ID = 'ar';
+const CHINESE_ID = 'zh-cn';
+const DANISH_ID = 'da';
+const DUTCH_ID = 'nl';
+const ENGLISH_ID = 'en';
+const FRENCH_ID = 'fr';
+const GERMAN_ID = 'de';
+const HINDI_ID = 'hi';
+const ICELANDIC_ID = 'is';
+const ITALIAN_ID = 'it';
+const JAPANESE_ID = 'ja';
+const KOREAN_ID = 'ko';
+const NORWEGIAN_ID = 'nb';
+const POLISH_ID = 'pl';
+const PORTUGUESE_BR_ID = 'pt-br';
+const PORTUGUESE_ID = 'pt';
+const ROMANIAN_ID = 'ro';
+const RUSSIAN_ID = 'ru';
+const SPANISH_ID = 'es';
+const SPANISH_419_ID = 'es-419';
+const SWEDISH_ID = 'sv';
+const TURKISH_ID = 'tr';
+const WELSH_ID = 'cy';
+
+/**
+ * Class for the text2speech blocks.
+ * @constructor
+ */
+class Scratch3Text2SpeechBlocks {
+    constructor (runtime) {
+        /**
+         * The runtime instantiating this block package.
+         * @type {Runtime}
+         */
+        this.runtime = runtime;
+
+        /**
+         * Map of soundPlayers by sound id.
+         * @type {Map<string, SoundPlayer>}
+         */
+        this._soundPlayers = new Map();
+
+        this._stopAllSpeech = this._stopAllSpeech.bind(this);
+        if (this.runtime) {
+            this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
+        }
+
+        this._onTargetCreated = this._onTargetCreated.bind(this);
+        if (this.runtime) {
+            runtime.on('targetWasCreated', this._onTargetCreated);
+        }
+
+        /**
+         * A list of all Scratch locales that are supported by the extension.
+         * @type {Array}
+         */
+        this._supportedLocales = this._getSupportedLocales();
+
+        // 瀏覽器內建聲音
+        this._synth = (typeof window !== 'undefined' && window.speechSynthesis &&
+            typeof window.SpeechSynthesisUtterance === 'function') ? window.speechSynthesis : null;
+        this._voices = [];
+        this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
+        this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
+        this._speaking = 0;
+        this._error = '';
+        this._stopToken = 0;
+        this._loadVoices();
+        if (this._synth && this._synth.addEventListener) {
+            this._synth.addEventListener('voiceschanged', () => this._loadVoices());
+        }
+    }
+
+    /**
+     * An object with info for each voice.
+     */
+    get VOICE_INFO () {
+        return {
+            [ALTO_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.alto',
+                    default: 'alto',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'female',
+                playbackRate: 1
+            },
+            [TENOR_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.tenor',
+                    default: 'tenor',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'male',
+                playbackRate: 1
+            },
+            [SQUEAK_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.squeak',
+                    default: 'squeak',
+                    description: 'Name for a funny voice with a high pitch.'
+                }),
+                gender: 'female',
+                playbackRate: 1.19 // +3 semitones
+            },
+            [GIANT_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.giant',
+                    default: 'giant',
+                    description: 'Name for a funny voice with a low pitch.'
+                }),
+                gender: 'male',
+                playbackRate: 0.84 // -3 semitones
+            },
+            [KITTEN_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.kitten',
+                    default: 'kitten',
+                    description: 'A baby cat.'
+                }),
+                gender: 'female',
+                playbackRate: 1.41 // +6 semitones
+            }
+        };
+    }
+
+    /**
+     * An object with information for each language.
+     *
+     * A note on the different sets of locales referred to in this extension:
+     *
+     * SCRATCH LOCALE
+     *      Set by the editor, and used to store the language state in the project.
+     *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
+     * SUPPORTED LOCALE
+     *      A Scratch locale that has a corresponding extension locale.
+     * EXTENSION LOCALE
+     *      A locale corresponding to one of the available spoken languages
+     *      in the extension. There can be multiple supported locales for a single
+     *      extension locale. For example, for both written versions of chinese,
+     *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
+     *      are two supported locales, with a single extension locale.
+     * SPEECH SYNTH LOCALE
+     *      A different locale code system, used by our speech synthesis service.
+     *      Each extension locale has a speech synth locale.
+     */
+    get LANGUAGE_INFO () {
+        return {
+            [ARABIC_ID]: {
+                name: 'Arabic',
+                locales: ['ar'],
+                speechSynthLocale: 'arb',
+                singleGender: true
+            },
+            [CHINESE_ID]: {
+                name: 'Chinese (Mandarin)',
+                locales: ['zh-cn', 'zh-tw'],
+                speechSynthLocale: 'cmn-CN',
+                singleGender: true
+            },
+            [DANISH_ID]: {
+                name: 'Danish',
+                locales: ['da'],
+                speechSynthLocale: 'da-DK'
+            },
+            [DUTCH_ID]: {
+                name: 'Dutch',
+                locales: ['nl'],
+                speechSynthLocale: 'nl-NL'
+            },
+            [ENGLISH_ID]: {
+                name: 'English',
+                locales: ['en'],
+                speechSynthLocale: 'en-US'
+            },
+            [FRENCH_ID]: {
+                name: 'French',
+                locales: ['fr'],
+                speechSynthLocale: 'fr-FR'
+            },
+            [GERMAN_ID]: {
+                name: 'German',
+                locales: ['de'],
+                speechSynthLocale: 'de-DE'
+            },
+            [HINDI_ID]: {
+                name: 'Hindi',
+                locales: ['hi'],
+                speechSynthLocale: 'hi-IN',
+                singleGender: true
+            },
+            [ICELANDIC_ID]: {
+                name: 'Icelandic',
+                locales: ['is'],
+                speechSynthLocale: 'is-IS'
+            },
+            [ITALIAN_ID]: {
+                name: 'Italian',
+                locales: ['it'],
+                speechSynthLocale: 'it-IT'
+            },
+            [JAPANESE_ID]: {
+                name: 'Japanese',
+                locales: ['ja', 'ja-hira'],
+                speechSynthLocale: 'ja-JP'
+            },
+            [KOREAN_ID]: {
+                name: 'Korean',
+                locales: ['ko'],
+                speechSynthLocale: 'ko-KR',
+                singleGender: true
+            },
+            [NORWEGIAN_ID]: {
+                name: 'Norwegian',
+                locales: ['nb', 'nn'],
+                speechSynthLocale: 'nb-NO',
+                singleGender: true
+            },
+            [POLISH_ID]: {
+                name: 'Polish',
+                locales: ['pl'],
+                speechSynthLocale: 'pl-PL'
+            },
+            [PORTUGUESE_BR_ID]: {
+                name: 'Portuguese (Brazilian)',
+                locales: ['pt-br'],
+                speechSynthLocale: 'pt-BR'
+            },
+            [PORTUGUESE_ID]: {
+                name: 'Portuguese (European)',
+                locales: ['pt'],
+                speechSynthLocale: 'pt-PT'
+            },
+            [ROMANIAN_ID]: {
+                name: 'Romanian',
+                locales: ['ro'],
+                speechSynthLocale: 'ro-RO',
+                singleGender: true
+            },
+            [RUSSIAN_ID]: {
+                name: 'Russian',
+                locales: ['ru'],
+                speechSynthLocale: 'ru-RU'
+            },
+            [SPANISH_ID]: {
+                name: 'Spanish (European)',
+                locales: ['es'],
+                speechSynthLocale: 'es-ES'
+            },
+            [SPANISH_419_ID]: {
+                name: 'Spanish (Latin American)',
+                locales: ['es-419'],
+                speechSynthLocale: 'es-US'
+            },
+            [SWEDISH_ID]: {
+                name: 'Swedish',
+                locales: ['sv'],
+                speechSynthLocale: 'sv-SE',
+                singleGender: true
+            },
+            [TURKISH_ID]: {
+                name: 'Turkish',
+                locales: ['tr'],
+                speechSynthLocale: 'tr-TR',
+                singleGender: true
+            },
+            [WELSH_ID]: {
+                name: 'Welsh',
+                locales: ['cy'],
+                speechSynthLocale: 'cy-GB',
+                singleGender: true
+            }
+        };
+    }
+
+    /**
+     * The key to load & store a target's text2speech state.
+     * @return {string} The key.
+     */
+    static get STATE_KEY () {
+        return STATE_KEY;
+    }
+
+    /**
+     * The default state, to be used when a target has no existing state.
+     * @type {Text2SpeechState}
+     */
+    static get DEFAULT_TEXT2SPEECH_STATE () {
+        return {
+            voiceId: ALTO_ID,
+            engine: 'scratch', // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
+            browserVoice: 'auto',
+            rate: 100,
+            pitch: 100,
+            volume: 100
+        };
+    }
+
+    /**
+     * A default language to use for speech synthesis.
+     * @type {string}
+     */
+    get DEFAULT_LANGUAGE () {
+        return ENGLISH_ID;
+    }
+
+    /**
+     * @param {Target} target - collect  state for this target.
+     * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
+     * @private
+     */
+    _getState (target) {
+        let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+        if (!state) {
+            state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
+            target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
+        }
+        return state;
+    }
+
+    /**
+     * When a Target is cloned, clone the state.
+     * @param {Target} newTarget - the newly created target.
+     * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
+     * @listens Runtime#event:targetWasCreated
+     * @private
+     */
+    _onTargetCreated (newTarget, sourceTarget) {
+        if (sourceTarget) {
+            const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+            if (state) {
+                newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
+            }
+        }
+    }
+
+    /**
+     * @returns {object} metadata for this extension and its blocks.
+     */
+    getInfo () {
+        // Only localize the default input to the "speak" block if we are in a
+        // supported language.
+        let defaultTextToSpeak = 'hello';
+        if (this.isSupportedLanguage(this.getEditorLanguage())) {
+            defaultTextToSpeak = formatMessage({
+                id: 'text2speech.defaultTextToSpeak',
+                default: 'hello',
+                description: 'hello: the default text to speak'
+            });
+        }
+
+        const L = getLocale();
+        return {
+            id: 'textToSpeech',
+            name: IS_NEW ? msg.nameNew[L] : formatMessage({
+                id: 'text2speech.categoryName',
+                default: 'Text to Speech',
+                description: 'Name of the Text to Speech extension.'
+            }),
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            blocks: [
+                {
+                    opcode: 'speakAndWait',
+                    text: formatMessage({
+                        id: 'text2speech.speakAndWaitBlock',
+                        default: 'speak [WORDS]',
+                        description: 'Speak some words.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'speak',
+                    hideFromPalette: true, // 2026-11-30 使用者要求先隱藏（功能保留）
+                    text: msg.speak[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'stopSpeaking',
+                    text: msg.stopSpeaking[L],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'setVoice',
+                    text: formatMessage({
+                        id: 'text2speech.setVoiceBlock',
+                        default: 'set voice to [VOICE]',
+                        description: 'Set the voice for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOICE: {
+                            type: ArgumentType.STRING,
+                            menu: 'voices',
+                            defaultValue: ALTO_ID
+                        }
+                    }
+                },
+                {
+                    opcode: 'setBrowserVoice',
+                    text: msg.setBrowserVoice[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        NAME: {
+                            type: ArgumentType.STRING,
+                            menu: 'browserVoices',
+                            defaultValue: 'auto'
+                        }
+                    }
+                },
+                {
+                    opcode: 'setLanguage',
+                    text: formatMessage({
+                        id: 'text2speech.setLanguageBlock',
+                        default: 'set language to [LANGUAGE]',
+                        description: 'Set the language for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANGUAGE: {
+                            type: ArgumentType.STRING,
+                            menu: 'languages',
+                            defaultValue: this.getCurrentLanguage()
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setRate',
+                    text: msg.setRate[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        RATE: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setPitch',
+                    text: msg.setPitch[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        PITCH: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setVolume',
+                    text: msg.setVolume[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOLUME: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'isSpeaking',
+                    text: msg.isSpeaking[L],
+                    blockType: BlockType.BOOLEAN
+                },
+                {
+                    opcode: 'currentVoice',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.currentVoice[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceCount',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceCount[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceNameAt',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceNameAt[L],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {type: ArgumentType.NUMBER, defaultValue: 1}
+                    }
+                },
+                {
+                    opcode: 'errorText',
+                    text: msg.errorText[L],
+                    blockType: BlockType.REPORTER
+                }
+            ],
+            menus: {
+                voices: {
+                    acceptReporters: true,
+                    items: this.getVoiceMenu()
+                },
+                languages: {
+                    acceptReporters: true,
+                    items: this.getLanguageMenu()
+                },
+                browserVoices: {
+                    acceptReporters: true,
+                    items: 'getBrowserVoiceMenu'
+                }
+            }
+        };
+    }
+
+    /**
+     * Get the language code currently set in the editor, or fall back to the
+     * browser locale.
+     * @return {string} a Scratch locale code.
+     */
+    getEditorLanguage () {
+        const locale = formatMessage.setup().locale ||
+            navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
+        return locale.toLowerCase();
+    }
+
+    /**
+     * Get the language code currently set for the extension.
+     * @returns {string} a Scratch locale code.
+     */
+    getCurrentLanguage () {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return this.DEFAULT_LANGUAGE;
+        // If no language has been set, set it to the editor locale (or default).
+        if (!stage.textToSpeechLanguage) {
+            this.setCurrentLanguage(this.getEditorLanguage());
+        }
+        return stage.textToSpeechLanguage;
+    }
+
+    /**
+     * Set the language code for the extension.
+     * It is stored in the stage so it can be saved and loaded with the project.
+     * @param {string} locale a locale code.
+     */
+    setCurrentLanguage (locale) {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return;
+
+        if (this.isSupportedLanguage(locale)) {
+            stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
+        }
+
+        // Support language names dropped onto the menu via reporter block
+        // such as a variable containing a language name (in any language),
+        // or the translate extension's language reporter.
+        const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
+        if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
+            stage.textToSpeechLanguage =
+                this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
+        }
+
+        // If the language is null, set it to the default language.
+        // This can occur e.g. if the extension was loaded with the editor
+        // set to a language that is not in the list.
+        if (!stage.textToSpeechLanguage) {
+            stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
+        }
+    }
+
+    /**
+     * Get the extension locale for a supported locale, or null.
+     * @param {string} locale a locale code.
+     * @returns {?string} a locale supported by the extension.
+     */
+    _getExtensionLocaleForSupportedLocale (locale) {
+        for (const lang in this.LANGUAGE_INFO) {
+            if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
+                return lang;
+            }
+        }
+        log.error(`cannot find extension locale for locale ${locale}`);
+    }
+
+    /**
+     * Get the locale code used by the speech synthesis server corresponding to
+     * the current language code set for the extension.
+     * @returns {string} a speech synthesis locale.
+     */
+    _getSpeechSynthLocale () {
+        let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
+            speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
+        }
+        return speechSynthLocale;
+    }
+
+    /**
+     * Get an array of the locales supported by this extension.
+     * @returns {Array} An array of locale strings.
+     */
+    _getSupportedLocales () {
+        return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) =>
+            acc.concat(this.LANGUAGE_INFO[lang].locales), []);
+    }
+
+    /**
+     * Check if a Scratch language code is in the list of supported languages for the
+     * speech synthesis service.
+     * @param {string} languageCode the language code to check.
+     * @returns {boolean} true if the language code is supported.
+     */
+    isSupportedLanguage (languageCode) {
+        return this._supportedLocales.includes(languageCode);
+    }
+
+    /**
+     * Get the menu of voices for the "set voice" block.
+     * @return {array} the text and value for each menu item.
+     */
+    getVoiceMenu () {
+        return Object.keys(this.VOICE_INFO).map(voiceId => ({
+            text: this.VOICE_INFO[voiceId].name,
+            value: voiceId
+        }));
+    }
+
+    /**
+     * Get the localized menu of languages for the "set language" block.
+     * For each language:
+     *   if there is a custom translated spoken language name, use that;
+     *   otherwise use the translation in the languageNames menuMap;
+     *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
+     * @return {array} the text and value for each menu item.
+     */
+    getLanguageMenu () {
+        const editorLanguage = this.getEditorLanguage();
+        // Get the array of localized language names
+        const localizedNameMap = {};
+        let nameArray = languageNames.menuMap[editorLanguage];
+        if (nameArray) {
+            // Also get any localized names of spoken languages
+            let spokenNameArray = [];
+            if (languageNames.spokenLanguages) {
+                spokenNameArray = languageNames.spokenLanguages[editorLanguage];
+                nameArray = nameArray.concat(spokenNameArray);
+            }
+            // Create a map of language code to localized name
+            // The localized spoken language names have been concatenated onto
+            // the end of the name array, so the result of the forEach below is
+            // when there is both a written language name (e.g. 'Chinese
+            // (simplified)') and a spoken language name (e.g. 'Chinese
+            // (Mandarin)', we always use the spoken version.
+            nameArray.forEach(lang => {
+                localizedNameMap[lang.code] = lang.name;
+            });
+        }
+
+        return Object.keys(this.LANGUAGE_INFO).map(key => {
+            let name = this.LANGUAGE_INFO[key].name;
+            const localizedName = localizedNameMap[key];
+            if (localizedName) {
+                name = localizedName;
+            }
+            // Uppercase the first character of the name
+            name = name.charAt(0).toUpperCase() + name.slice(1);
+            return {
+                text: name,
+                value: key
+            };
+        });
+    }
+
+    /**
+     * Set the voice for speech synthesis for this sprite.
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    setVoice (args, util) {
+        const state = this._getState(util.target);
+
+        let voice = args.VOICE;
+
+        // If the arg is a dropped number, treat it as a voice index
+        let voiceNum = parseInt(voice, 10);
+        if (!isNaN(voiceNum)) {
+            voiceNum -= 1; // Treat dropped args as one-indexed
+            voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
+            voice = Object.keys(this.VOICE_INFO)[voiceNum];
+        }
+
+        // Only set the voice if the arg is a valid voice id.
+        if (Object.keys(this.VOICE_INFO).includes(voice)) {
+            state.voiceId = voice;
+            state.engine = 'scratch';
+        }
+    }
+
+    /**
+     * Set the language for speech synthesis.
+     * @param  {object} args Block arguments
+     */
+    setLanguage (args) {
+        this.setCurrentLanguage(args.LANGUAGE);
+    }
+
+    /**
+     * Stop all currently playing speech sounds.
+     */
+    _stopAllSpeech () {
+        this._stopToken++;
+        this._soundPlayers.forEach(player => {
+            player.stop();
+        });
+        if (this._synth) {
+            try {
+                this._synth.cancel();
+            } catch (e) {
+                log.warn(e);
+            }
+        }
+        Array.from(this._pending).forEach(entry => entry.resolve());
+        this._pending.clear();
+    }
+
+    // ---------- 瀏覽器內建聲音 ----------
+
+    _loadVoices () {
+        if (!this._synth) return;
+        try {
+            this._voices = this._synth.getVoices() || [];
+        } catch (e) {
+            this._voices = [];
+        }
+    }
+
+    /**
+     * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
+     * @returns {Promise} 載入好（或等不到）就 resolve
+     */
+    _waitVoices () {
+        this._loadVoices();
+        if (!this._synth || this._voices.length) return Promise.resolve();
+        return new Promise(resolve => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                this._loadVoices();
+                resolve();
+            };
+            if (this._synth.addEventListener) {
+                this._synth.addEventListener('voiceschanged', finish);
+            }
+            setTimeout(finish, 1500);
+        });
+    }
+
+    /**
+     * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
+     * @returns {Array<SpeechSynthesisVoice>} 聲音
+     */
+    _langVoices () {
+        this._loadVoices();
+        const lang = this.getCurrentLanguage();
+        const info = this.LANGUAGE_INFO[lang];
+        const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
+        return core.rankVoices(this._voices, prefs);
+    }
+
+    /**
+     * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
+     * @param {object} state 角色的狀態
+     * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
+     * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
+     */
+    _pickVoice (state, report) {
+        if (state.browserVoice && state.browserVoice !== 'auto') {
+            const v = core.findVoice(this._voices, state.browserVoice);
+            if (v) return v;
+            if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
+        }
+        return this._langVoices()[0] || null;
+    }
+
+    /**
+     * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
+     * @returns {Array} 選單項目
+     */
+    getBrowserVoiceMenu () {
+        const L = getLocale();
+        const items = [{text: msg.autoVoice[L], value: 'auto'}];
+        const voices = this._langVoices();
+        voices.forEach(v => {
+            items.push({text: `${core.shortName(v.name, msg.online[L])} (${v.lang})`, value: v.name});
+        });
+        if (!voices.length && !this._voices.length) items.push({text: msg.noVoice[L], value: 'auto'});
+        return items;
+    }
+
+    // ---------- 念 ----------
+
+    /**
+     * Convert the provided text into speech and play it.
+     * 長句會切成幾段依序念。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     * @return {Promise} A promise that resolves after playing the sound
+     */
+    speakAndWait (args, util) {
+        return this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    /**
+     * 開始念，不等念完就往下執行。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    speak (args, util) {
+        this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    stopSpeaking () {
+        this._stopAllSpeech();
+    }
+
+    _speak (text, target) {
+        const state = this._getState(target);
+        const token = this._stopToken;
+        this._error = '';
+        let useBrowser = state.engine === 'browser';
+        if (useBrowser && !this._synth) {
+            this._error = msg.errNoBrowser[getLocale()];
+            useBrowser = false;
+        }
+        const chunks = core.splitText(text, core.MAX_CHUNK);
+        if (!chunks.length) return Promise.resolve();
+
+        this._speaking++;
+        let p = Promise.resolve();
+        chunks.forEach(chunk => {
+            p = p.then(() => {
+                if (token !== this._stopToken) return;
+                return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
+            });
+        });
+        const done = () => {
+            this._speaking = Math.max(0, this._speaking - 1);
+        };
+        return p.then(done, err => {
+            log.warn(err);
+            done();
+        });
+    }
+
+    /**
+     * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
+     * @param {string} text 文字
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號（中途按了停止就不念）
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakBrowser (text, state, token) {
+        return this._waitVoices().then(() => {
+            if (token !== this._stopToken) return;
+            const voice = this._pickVoice(state, true);
+            // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
+            if (!voice) return this._speakScratch(text, state, token);
+
+            return new Promise(resolve => {
+                const u = new window.SpeechSynthesisUtterance(text);
+                u.voice = voice;
+                u.lang = voice.lang;
+                u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
+                u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
+                u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
+
+                let finished = false;
+                let started = false;
+                let timer = null;
+                let poll = null;
+                const entry = {};
+                const finish = err => {
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    clearInterval(poll);
+                    this._utterances.delete(u);
+                    this._pending.delete(entry);
+                    resolve(err || null);
+                };
+                entry.resolve = () => finish(null);
+                this._pending.add(entry);
+                this._utterances.add(u);
+                u.onstart = () => {
+                    started = true;
+                };
+                u.onend = () => finish(null);
+                u.onerror = e => finish((e && e.error) || 'error');
+
+                // Chrome 有時會卡在暫停狀態
+                if (this._synth.paused) this._synth.resume();
+                this._synth.speak(u);
+                // 保險：瀏覽器有時不叫 onend
+                timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
+                poll = setInterval(() => {
+                    if (started && !this._synth.speaking) finish(null);
+                }, 300);
+            }).then(err => {
+                if (!err || err === 'interrupted' || err === 'canceled') return;
+                if (token !== this._stopToken) return;
+                this._error = msg.errBrowser[getLocale()] + err;
+                log.warn(this._error);
+                return this._speakScratch(text, state, token);
+            });
+        });
+    }
+
+    /**
+     * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
+     * @param {string} text 文字（最多 128 字）
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakScratch (text, state, token) {
+        let words = text;
+        let locale = this._getSpeechSynthLocale();
+        const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
+        const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+
+        let gender = voiceInfo.gender;
+        let playbackRate = voiceInfo.playbackRate;
+
+        // Special case for voices where the synthesis service only provides a
+        // single gender voice. In that case, always request the female voice,
+        // and set special playback rates for the tenor and giant voices.
+        if (langInfo.singleGender) {
+            gender = 'female';
+            if (state.voiceId === TENOR_ID) {
+                playbackRate = FEMALE_TENOR_RATE;
+            }
+            if (state.voiceId === GIANT_ID) {
+                playbackRate = FEMALE_GIANT_RATE;
+            }
+        }
+
+        if (state.voiceId === KITTEN_ID) {
+            words = words.replace(/\S+/g, 'meow');
+            locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        }
+
+        // 語速：Scratch 語音只能用播放速度調，音高會一起變
+        playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
+        const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
+
+        // Build up URL
+        let path = `${SERVER_HOST}/synth`;
+        path += `?locale=${locale}`;
+        path += `&gender=${gender}`;
+        path += `&text=${encodeURIComponent(words.substring(0, 128))}`;
+
+        // Perform HTTP request to get audio file
+        return fetchWithTimeout(path, {}, SERVER_TIMEOUT)
+            .then(res => {
+                if (res.status !== 200) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                return res.arrayBuffer();
+            })
+            .then(buffer => {
+                if (token !== this._stopToken) return null;
+                // Play the sound
+                const sound = {
+                    data: {
+                        buffer
+                    }
+                };
+                return this.runtime.audioEngine.decodeSoundPlayer(sound);
+            })
+            .then(soundPlayer => {
+                if (!soundPlayer || token !== this._stopToken) return;
+                this._soundPlayers.set(soundPlayer.id, soundPlayer);
+
+                soundPlayer.setPlaybackRate(playbackRate);
+
+                // Increase the volume
+                const engine = this.runtime.audioEngine;
+                const chain = engine.createEffectChain();
+                chain.set('volume', volume);
+                soundPlayer.connect(chain);
+
+                soundPlayer.play();
+                return new Promise(resolve => {
+                    soundPlayer.on('stop', () => {
+                        this._soundPlayers.delete(soundPlayer.id);
+                        resolve();
+                    });
+                });
+            })
+            .catch(err => {
+                this._error = `${msg.errService[getLocale()]}（${(err && err.message) || err}）`;
+                log.warn(err);
+            });
+    }
+
+    // ---------- 設定與狀態 ----------
+
+    setBrowserVoice (args, util) {
+        const state = this._getState(util.target);
+        state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
+        state.engine = 'browser';
+    }
+
+    setRate (args, util) {
+        this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
+    }
+
+    setPitch (args, util) {
+        this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
+    }
+
+    setVolume (args, util) {
+        this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
+    }
+
+    isSpeaking () {
+        return this._speaking > 0;
+    }
+
+    currentVoice (args, util) {
+        const state = this._getState(util.target);
+        if (state.engine === 'browser' && this._synth) {
+            const v = this._pickVoice(state, false);
+            if (v) return v.name;
+        }
+        const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+        return msg.scratchVoice[getLocale()] + info.name;
+    }
+
+    voiceCount () {
+        return this._langVoices().length;
+    }
+
+    voiceNameAt (args) {
+        const voices = this._langVoices();
+        const n = Math.floor(Cast.toNumber(args.N));
+        if (n < 1 || n > voices.length) return '';
+        return voices[n - 1].name;
+    }
+
+    errorText () {
+        return this._error;
+    }
+}
+module.exports = Scratch3Text2SpeechBlocks;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/tts-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 文字轉語音（改寫自 Scratch 官方 text2speech）不依賴 Scratch 的部分：切句、選聲音、數值範圍。
+// 可以直接用 node 測試。
+
+// MIT 語音服務一次最多 128 字；瀏覽器的線上聲音（Chrome 的 Google 聲音）念太久會中斷，也一樣切短
+const MAX_CHUNK = 120;
+
+// 句子結尾的標點優先切，其次是逗號、頓號，最後才是空白
+const STRONG = /[。！？!?；;\n]/;
+const WEAK = /[，,、：:]/;
+
+/**
+ * 把一段文字切成每段不超過 max 字的幾段，盡量在標點或空白切開。
+ * @param {string} text 文字
+ * @param {number} [max] 每段最多幾個字
+ * @returns {Array<string>} 每段文字（去掉前後空白，不含空字串）
+ */
+const splitText = function (text, max) {
+    max = max || MAX_CHUNK;
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ')
+        .trim();
+    if (!s) return [];
+    const out = [];
+    let rest = s;
+    while (rest.length > max) {
+        let cut = -1;
+        const findLast = function (re) {
+            for (let i = max - 1; i >= Math.floor(max / 3); i--) {
+                if (re.test(rest[i])) return i + 1;
+            }
+            return -1;
+        };
+        cut = findLast(STRONG);
+        if (cut < 0) cut = findLast(WEAK);
+        if (cut < 0) cut = findLast(/ /);
+        if (cut < 0) cut = max;
+        const piece = rest.slice(0, cut).trim();
+        if (piece) out.push(piece);
+        rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
+};
+
+/**
+ * 把數字限制在範圍內；不是數字就用預設值。
+ * @param {*} value 輸入
+ * @param {number} min 最小
+ * @param {number} max 最大
+ * @param {number} def 預設
+ * @returns {number} 結果
+ */
+const clamp = function (value, min, max, def) {
+    const n = Number(value);
+    if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
+    return Math.min(max, Math.max(min, n));
+};
+
+const normLang = function (lang) {
+    return String(lang || '').replace(/_/g, '-')
+        .toLowerCase();
+};
+
+/**
+ * 依 Scratch 的念出語言決定要找哪些瀏覽器語言的聲音（前面的優先）。
+ * 中文：介面是繁體中文就先找台灣（zh-TW），再找香港、大陸；其他介面先找大陸。
+ * @param {string} extLang 擴充功能的語言 id（例如 zh-cn、en、ja、es-419）
+ * @param {string} synthLocale 這個語言在 MIT 服務的代碼（例如 cmn-CN、en-US、ja-JP）
+ * @param {string} editorLocale 介面語言（例如 zh-tw）
+ * @returns {Array<string>} BCP 47 語言代碼，小寫
+ */
+const langPrefs = function (extLang, synthLocale, editorLocale) {
+    const ext = normLang(extLang);
+    const editor = normLang(editorLocale);
+    if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
+        if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
+        return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
+    }
+    const prefs = [];
+    const add = function (l) {
+        l = normLang(l);
+        if (l && prefs.indexOf(l) < 0) prefs.push(l);
+    };
+    if (ext === 'es-419') {
+        add('es-mx');
+        add('es-us');
+    }
+    if (ext === 'nb' || ext === 'nn') {
+        add('nb-no');
+        add('no');
+    }
+    if (ext === 'ar') add('ar-sa');
+    add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
+    add(ext);
+    add(ext.split('-')[0]);
+    return prefs;
+};
+
+const isNatural = function (voice) {
+    return /natural|neural|online|google/i.test(voice.name || '');
+};
+
+/**
+ * 從所有聲音裡挑出符合語言的聲音，依語言優先順序排好。
+ * 同一個語言裡，品質較好的聲音（Edge 的 Natural、Chrome 的 Google 聲音）排前面，其餘照瀏覽器的順序。
+ * @param {Array<{name: string, lang: string}>} voices speechSynthesis.getVoices() 的結果
+ * @param {Array<string>} prefs langPrefs() 的結果
+ * @returns {Array<object>} 符合的聲音
+ */
+const rankVoices = function (voices, prefs) {
+    const scored = [];
+    (voices || []).forEach((v, i) => {
+        const lang = normLang(v.lang);
+        let best = -1;
+        for (let p = 0; p < prefs.length; p++) {
+            const want = prefs[p];
+            if (lang === want || (want.indexOf('-') < 0 && lang.split('-')[0] === want)) {
+                best = p;
+                break;
+            }
+        }
+        if (best >= 0) scored.push({v, score: (best * 2) + (isNatural(v) ? 0 : 1), i});
+    });
+    scored.sort((a, b) => (a.score - b.score) || (a.i - b.i));
+    return scored.map(s => s.v);
+};
+
+/**
+ * 選單上顯示的短名稱：「Microsoft Yating - Chinese (Traditional, Taiwan)」→「Yating」，
+ * 「Microsoft HsiaoChen Online (Natural) - Chinese (Taiwan)」→「HsiaoChen（線上）」，
+ * 「Google 國語（臺灣）」維持原樣。
+ * @param {string} name 聲音名稱
+ * @param {string} [onlineLabel] 線上聲音的標記
+ * @returns {string} 短名稱
+ */
+const shortName = function (name, onlineLabel) {
+    let s = String(name || '');
+    let online = false;
+    s = s.replace(/\s+-\s+.*$/, '');
+    s = s.replace(/^Microsoft\s+/i, '');
+    if (/\s+Online\s*\(Natural\)/i.test(s)) {
+        online = true;
+        s = s.replace(/\s+Online\s*\(Natural\)/i, '');
+    }
+    s = s.trim() || String(name || '');
+    return online && onlineLabel ? s + onlineLabel : s;
+};
+
+/**
+ * 找聲音：先比完整名稱，再比短名稱（不分大小寫），最後比名稱有包含。
+ * @param {Array<object>} voices 聲音
+ * @param {string} wanted 名稱
+ * @returns {?object} 找到的聲音
+ */
+const findVoice = function (voices, wanted) {
+    const w = String(wanted || '').trim();
+    if (!w) return null;
+    const lw = w.toLowerCase();
+    let found = null;
+    (voices || []).some(v => {
+        if (v.name === w) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (shortName(v.name).toLowerCase() === lw) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (String(v.name).toLowerCase()
+            .indexOf(lw) >= 0) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    return found;
+};
+
+/**
+ * 估計念完一段文字最多要多久（瀏覽器有時不會通知念完，用來當保險）。
+ * @param {string} text 文字
+ * @param {number} rate 語速倍數（1 是正常）
+ * @returns {number} 毫秒
+ */
+const estimateMs = function (text, rate) {
+    const n = String(text || '').length;
+    const r = rate > 0 ? rate : 1;
+    return Math.round(((n * 450) / r) + 8000);
+};
+
+module.exports = {
+    MAX_CHUNK,
+    splitText,
+    clamp,
+    langPrefs,
+    rankVoices,
+    shortName,
+    findVoice,
+    estimateMs
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+// 文字轉語音（改寫自 Scratch 官方 text2speech）新增積木的文字。
+// 原本 3 塊積木（唸出、語音設為、語言設為）的文字沿用 Scratch 官方翻譯（format-message 的 text2speech.* 訊息）。
+
+// new/ 注入版（id textToSpeech）的積木分類名稱，和官方的「文字轉語音」分開
+exports.nameNew = {
+    'en': 'Read Aloud',
+    'zh-tw': '語音朗讀'
+};
+
+exports.speak = {
+    'en': 'start speaking [WORDS]',
+    'zh-tw': '開始唸 [WORDS]'
+};
+
+exports.setBrowserVoice = {
+    'en': 'set browser voice to [NAME]',
+    'zh-tw': '瀏覽器聲音設為 [NAME]'
+};
+
+exports.autoVoice = {
+    'en': 'auto (by language)',
+    'zh-tw': '自動（依語言）'
+};
+
+exports.noVoice = {
+    'en': '(no browser voices)',
+    'zh-tw': '（沒有瀏覽器聲音）'
+};
+
+exports.online = {
+    'en': ' (online)',
+    'zh-tw': '（線上）'
+};
+
+exports.setRate = {
+    'en': 'set speed to [RATE] %',
+    'zh-tw': '語速設為 [RATE] %'
+};
+
+exports.setPitch = {
+    'en': 'set pitch to [PITCH] %',
+    'zh-tw': '音高設為 [PITCH] %'
+};
+
+exports.setVolume = {
+    'en': 'set speech volume to [VOLUME] %',
+    'zh-tw': '朗讀音量設為 [VOLUME] %'
+};
+
+exports.stopSpeaking = {
+    'en': 'stop speaking',
+    'zh-tw': '停止唸'
+};
+
+exports.isSpeaking = {
+    'en': 'speaking?',
+    'zh-tw': '正在唸？'
+};
+
+exports.currentVoice = {
+    'en': 'current voice',
+    'zh-tw': '目前聲音'
+};
+
+exports.voiceCount = {
+    'en': 'number of browser voices',
+    'zh-tw': '瀏覽器聲音數量'
+};
+
+exports.voiceNameAt = {
+    'en': 'browser voice [N]',
+    'zh-tw': '第 [N] 個瀏覽器聲音'
+};
+
+exports.errorText = {
+    'en': 'speech error',
+    'zh-tw': '朗讀錯誤訊息'
+};
+
+exports.scratchVoice = {
+    'en': 'Scratch voice: ',
+    'zh-tw': 'Scratch 語音：'
+};
+
+exports.errNoBrowser = {
+    'en': 'This browser has no built-in voices; using the Scratch voice instead.',
+    'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
+};
+
+exports.errVoiceNotFound = {
+    'en': 'Voice not found: ',
+    'zh-tw': '找不到聲音：'
+};
+
+exports.errService = {
+    'en': 'Could not reach the Scratch speech service',
+    'zh-tw': '連不上 Scratch 語音服務'
+};
+
+exports.errBrowser = {
+    'en': 'The browser could not speak: ',
+    'zh-tw': '瀏覽器唸不出來：'
+};
+
 
 /***/ },
 
@@ -88551,10 +93351,8 @@ const splitString = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/index.js ***!
-  \******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -88581,731 +93379,639 @@ const view = __webpack_require__(/*! ./risk-view */ "./node_modules/scratch-vm/s
 const samples = __webpack_require__(/*! ./samples */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/samples.js");
 
 // 原創圖示：紫底、白色簡訊對話框、黃色驚嘆號
-const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + '<circle cx="20" cy="20" r="19" fill="#6230B8"/>' + '<path d="M9 11 h22 a3 3 0 0 1 3 3 v11 a3 3 0 0 1 -3 3 h-13 l-6 5 v-5 h-3 a3 3 0 0 1 -3 -3 v-11 ' + 'a3 3 0 0 1 3 -3 z" fill="#FFFFFF"/>' + '<rect x="11" y="15" width="11" height="2.4" rx="1.2" fill="#C9A2FF"/>' + '<rect x="11" y="20" width="8" height="2.4" rx="1.2" fill="#C9A2FF"/>' + '<circle cx="28" cy="19.5" r="5.5" fill="#FFBD00"/>' + '<rect x="27" y="15.5" width="2" height="5" rx="1" fill="#6B3A1E"/>' + '<circle cx="28" cy="22.6" r="1.1" fill="#6B3A1E"/>' + '</svg>';
-const menuIconURI = "data:image/svg+xml;charset=utf-8,".concat(encodeURIComponent(iconSvg));
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="19" fill="#6230B8"/>' +
+    '<path d="M9 11 h22 a3 3 0 0 1 3 3 v11 a3 3 0 0 1 -3 3 h-13 l-6 5 v-5 h-3 a3 3 0 0 1 -3 -3 v-11 ' +
+    'a3 3 0 0 1 3 -3 z" fill="#FFFFFF"/>' +
+    '<rect x="11" y="15" width="11" height="2.4" rx="1.2" fill="#C9A2FF"/>' +
+    '<rect x="11" y="20" width="8" height="2.4" rx="1.2" fill="#C9A2FF"/>' +
+    '<circle cx="28" cy="19.5" r="5.5" fill="#FFBD00"/>' +
+    '<rect x="27" y="15.5" width="2" height="5" rx="1" fill="#6B3A1E"/>' +
+    '<circle cx="28" cy="22.6" r="1.1" fill="#6B3A1E"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
 const blockIconURI = menuIconURI;
+
 const WINDOW_NAME = 'osepKeywordRisk';
 const OVERLAY_ID = 'osep-keyword-risk-overlay';
 const DEFAULT_IDS = ['F1', 'F2', 'F3', 'F4'];
+const MAX_MENU_IDS = 8;
+
 let theLocale = 'en';
+
 class Scratch3KeywordRisk {
-  /**
-   * @param {Runtime} runtime
-   * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document}
-   */
-  constructor(runtime) {
-    let deps = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-    this.runtime = runtime;
-    this._deps = deps;
-    theLocale = this._setLocale();
-    this._features = [];
-    this._data = [];
-    this._riskLabel = this._t('defRisk');
-    this._safeLabel = this._t('defSafe');
-    this._threshold = 0.5;
-    this._stats = null; // 風險值快取；null = 要重算
-    this._last = null; // 最後判斷的訊息
-    this._win = null;
-    this._status = {
-      key: 'st_ready'
-    };
-  }
-  _setLocale() {
-    const locale = formatMessage.setup().locale;
-    return locale === 'zh-tw' ? 'zh-tw' : 'en';
-  }
-
-  /** 文字（{risk}、{safe} 換成目前的標記名稱） */
-  _t(key) {
-    const m = msg[key];
-    const s = m ? m[theLocale] || m.en : key;
-    return s.split('{risk}').join(this._riskLabel === undefined ? '' : this._riskLabel).split('{safe}').join(this._safeLabel === undefined ? '' : this._safeLabel);
-  }
-  _fmt(key, params) {
-    let s = this._t(key);
-    Object.keys(params || {}).forEach(k => {
-      s = s.split("{".concat(k, "}")).join(params[k]);
-    });
-    return s;
-  }
-  _setStatus(key, params) {
-    this._status = {
-      key,
-      params: params || {}
-    };
-  }
-  _window() {
-    return this._deps.win || (typeof window === 'undefined' ? null : window);
-  }
-  _document() {
-    return this._deps.doc || (typeof document === 'undefined' ? null : document);
-  }
-  _refreshToolbox() {
-    if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
-      this.runtime.requestToolboxExtensionsUpdate();
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._deps = deps;
+        theLocale = this._setLocale();
+        this._features = [];
+        this._data = [];
+        this._riskLabel = this._t('defRisk');
+        this._safeLabel = this._t('defSafe');
+        this._threshold = 0.5;
+        this._stats = null; // 風險值快取；null = 要重算
+        this._last = null; // 最後判斷的訊息
+        this._win = null;
+        this._status = {key: 'st_ready'};
     }
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    const s = k => this._t(k);
-    const text = {
-      type: ArgumentType.STRING,
-      defaultValue: s('defText')
-    };
-    const feat = {
-      type: ArgumentType.STRING,
-      menu: 'features',
-      defaultValue: this._firstId()
-    };
-    const setup = [{
-      opcode: 'loadSample',
-      blockType: BlockType.COMMAND,
-      text: s('loadSample')
-    }, {
-      opcode: 'clearFeatures',
-      blockType: BlockType.COMMAND,
-      text: s('clearFeatures')
-    }, {
-      opcode: 'setFeature',
-      blockType: BlockType.COMMAND,
-      text: s('setFeature'),
-      arguments: {
-        FEAT: feat,
-        NAME: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defName')
-        },
-        KEYWORDS: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defKeywords')
+
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+    }
+
+    /** 文字（{risk}、{safe} 換成目前的標記名稱） */
+    _t (key) {
+        const m = msg[key];
+        const s = m ? (m[theLocale] || m.en) : key;
+        return s.split('{risk}').join(this._riskLabel === undefined ? '' : this._riskLabel)
+            .split('{safe}').join(this._safeLabel === undefined ? '' : this._safeLabel);
+    }
+
+    _fmt (key, params) {
+        let s = this._t(key);
+        Object.keys(params || {}).forEach(k => {
+            s = s.split(`{${k}}`).join(params[k]);
+        });
+        return s;
+    }
+
+    _setStatus (key, params) {
+        this._status = {key, params: params || {}};
+    }
+
+    _window () {
+        return this._deps.win || (typeof window === 'undefined' ? null : window);
+    }
+
+    _document () {
+        return this._deps.doc || (typeof document === 'undefined' ? null : document);
+    }
+
+    _refreshToolbox () {
+        if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+            this.runtime.requestToolboxExtensionsUpdate();
         }
-      }
-    }, {
-      opcode: 'setReminder',
-      blockType: BlockType.COMMAND,
-      text: s('setReminder'),
-      arguments: {
-        FEAT: feat,
-        TEXT: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defReminder')
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+        const s = k => this._t(k);
+        const text = {type: ArgumentType.STRING, defaultValue: s('defText')};
+        const feat = {type: ArgumentType.STRING, menu: 'features', defaultValue: this._firstId()};
+        const setup = [
+            {opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample')},
+            {opcode: 'clearFeatures', blockType: BlockType.COMMAND, text: s('clearFeatures')},
+            {
+                opcode: 'setFeature', blockType: BlockType.COMMAND, text: s('setFeature'),
+                arguments: {
+                    // 選單一律有 F1～F8，才能新增特徵（其他積木只列已存在的特徵）
+                    FEAT: {type: ArgumentType.STRING, menu: 'newFeatures', defaultValue: this._firstId()},
+                    NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
+                    KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
+                }
+            },
+            {
+                opcode: 'setReminder', blockType: BlockType.COMMAND, text: s('setReminder'),
+                arguments: {FEAT: feat, TEXT: {type: ArgumentType.STRING, defaultValue: s('defReminder')}}
+            },
+            {
+                opcode: 'setLabels', blockType: BlockType.COMMAND, text: s('setLabels'),
+                hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
+                arguments: {
+                    RISK: {type: ArgumentType.STRING, defaultValue: this._riskLabel},
+                    SAFE: {type: ArgumentType.STRING, defaultValue: this._safeLabel}
+                }
+            },
+            {
+                opcode: 'setThreshold', blockType: BlockType.COMMAND, text: s('setThreshold'),
+                arguments: {T: {type: ArgumentType.NUMBER, defaultValue: 0.5}}
+            }
+        ];
+        const data = [
+            {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
+            {
+                opcode: 'addMessage', blockType: BlockType.COMMAND, text: s('addMessage'),
+                arguments: {
+                    TEXT: text,
+                    LABEL: {type: ArgumentType.STRING, menu: 'labels', defaultValue: this._riskLabel}
+                }
+            },
+            {
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
+                }
+            },
+            {
+                opcode: 'loadFromLists', blockType: BlockType.COMMAND, text: s('loadFromLists'),
+                hideFromPalette: true, // 2026-11-29 暫時撤下（舊專案仍可執行）
+                arguments: {
+                    TEXTS: {type: ArgumentType.STRING, menu: 'lists', defaultValue: s('textsList')},
+                    LABELS: {type: ArgumentType.STRING, menu: 'lists', defaultValue: s('labelsList')}
+                }
+            },
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
+            {opcode: 'dataCount', blockType: BlockType.REPORTER, text: s('dataCount')},
+            {
+                opcode: 'dataProp', blockType: BlockType.REPORTER, text: s('dataProp'),
+                arguments: {
+                    N: {type: ArgumentType.NUMBER, defaultValue: 1},
+                    PROP: {type: ArgumentType.STRING, menu: 'dataProps', defaultValue: 'text'}
+                }
+            },
+            {opcode: 'riskValue', blockType: BlockType.REPORTER, text: s('riskValue'), arguments: {FEAT: feat}},
+            {
+                opcode: 'featureInfo', blockType: BlockType.REPORTER, text: s('featureInfo'),
+                arguments: {FEAT: feat, INFO: {type: ArgumentType.STRING, menu: 'infos', defaultValue: 'hit'}}
+            }
+        ];
+        const judge = [
+            {opcode: 'verdict', blockType: BlockType.REPORTER, text: s('verdict'), arguments: {TEXT: text}},
+            {opcode: 'isRisky', blockType: BlockType.BOOLEAN, text: s('isRisky'), arguments: {TEXT: text}},
+            {opcode: 'riskScore', blockType: BlockType.REPORTER, text: s('riskScore'), arguments: {TEXT: text}},
+            {
+                opcode: 'matchedFeatures', blockType: BlockType.REPORTER, text: s('matchedFeatures'),
+                arguments: {TEXT: text}
+            },
+            {opcode: 'reminders', blockType: BlockType.REPORTER, text: s('reminders'), arguments: {TEXT: text}}
+        ];
+        const tools = [
+            {
+                opcode: 'featureOf', blockType: BlockType.REPORTER, text: s('featureOf'),
+                arguments: {TEXT: text, FEAT: feat}
+            },
+            {
+                opcode: 'keywordsFound', blockType: BlockType.REPORTER, text: s('keywordsFound'),
+                arguments: {TEXT: text, FEAT: feat}
+            },
+            {
+                opcode: 'containsAny', blockType: BlockType.BOOLEAN, text: s('containsAny'),
+                arguments: {TEXT: text, KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}}
+            }
+        ];
+        const show = [
+            {opcode: 'showTable', blockType: BlockType.COMMAND, text: s('showTable')},
+            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')},
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')}
+        ];
+        return {
+            id: 'keywordRisk',
+            name: s('title'),
+            color1: '#7B3FD9',
+            color2: '#6230B8',
+            color3: '#4E2696',
+            menuIconURI,
+            blockIconURI,
+            blocks: setup.concat(['---'], data, ['---'], judge, ['---'], tools, ['---'], show),
+            menus: {
+                features: {acceptReporters: true, items: 'featureMenu'},
+                newFeatures: {acceptReporters: true, items: 'newFeatureMenu'},
+                labels: {acceptReporters: true, items: 'labelMenu'},
+                lists: {acceptReporters: true, items: 'listMenu'},
+                dataProps: {acceptReporters: true, items: 'dataPropMenu'},
+                infos: {
+                    acceptReporters: false,
+                    items: ['name', 'keywords', 'reminder', 'hit', 'risky']
+                        .map(v => ({text: s(`info_${v}`), value: v}))
+                }
+            }
+        };
+    }
+
+    /* ---------- 選單 ---------- */
+
+    _firstId () {
+        return this._features.length ? this._features[0].id : 'F1';
+    }
+
+    featureMenu () {
+        return this._features.length ? this._features.map(f => f.id) : DEFAULT_IDS.slice();
+    }
+
+    /** 設定特徵用：F1～F8，加上已存在的其他編號 */
+    newFeatureMenu () {
+        const ids = [];
+        for (let i = 1; i <= MAX_MENU_IDS; i++) ids.push(`F${i}`);
+        this._features.forEach(f => {
+            if (ids.indexOf(f.id) < 0) ids.push(f.id);
+        });
+        return ids;
+    }
+
+    labelMenu () {
+        const items = [String(this._riskLabel), String(this._safeLabel)].filter(x => x);
+        return items.length ? items : [' '];
+    }
+
+    dataPropMenu () {
+        return [{text: this._t('prop_text'), value: 'text'}, {text: this._t('prop_label'), value: 'label'}]
+            .concat(this.featureMenu().map(id => ({text: id, value: id})));
+    }
+
+    /** 角色自己的清單和舞台（所有角色共用）的清單 */
+    listMenu () {
+        const names = [];
+        const add = target => {
+            if (!target || typeof target.getAllVariableNamesInScopeByType !== 'function') return;
+            target.getAllVariableNamesInScopeByType('list').forEach(n => {
+                if (names.indexOf(n) < 0) names.push(n);
+            });
+        };
+        const rt = this.runtime;
+        if (rt) {
+            if (typeof rt.getEditingTarget === 'function') add(rt.getEditingTarget());
+            if (typeof rt.getTargetForStage === 'function') add(rt.getTargetForStage());
         }
-      }
-    }, {
-      opcode: 'setLabels',
-      blockType: BlockType.COMMAND,
-      text: s('setLabels'),
-      hideFromPalette: true,
-      // 2026-11-29 暫時撤下（舊專案仍可執行）
-      arguments: {
-        RISK: {
-          type: ArgumentType.STRING,
-          defaultValue: this._riskLabel
-        },
-        SAFE: {
-          type: ArgumentType.STRING,
-          defaultValue: this._safeLabel
+        return names.length ? names : [this._t('noList')];
+    }
+
+    /* ---------- 內部 ---------- */
+
+    _findFeature (id) {
+        const key = core.norm(String(id === undefined || id === null ? '' : id).trim());
+        return this._features.filter(f => core.norm(f.id) === key)[0] || null;
+    }
+
+    _changed () {
+        this._stats = null;
+        this._last = null;
+        this._render();
+    }
+
+    _getStats () {
+        if (!this._stats) this._stats = core.train(this._features, this._data, this._riskLabel);
+        return this._stats;
+    }
+
+    _judge (text) {
+        const t = String(text === undefined || text === null ? '' : text);
+        const r = core.judge(t, this._features, this._getStats(), this._threshold);
+        r.text = t;
+        r.verdict = r.risky ? this._t('verdictRisk') : String(this._safeLabel);
+        const same = this._last && this._last.text === t;
+        this._last = r;
+        if (!this._features.length) {
+            this._setStatus('st_noFeature');
+        } else {
+            this._setStatus('st_judged', {verdict: r.verdict, score: core.round4(r.score)});
         }
-      }
-    }, {
-      opcode: 'setThreshold',
-      blockType: BlockType.COMMAND,
-      text: s('setThreshold'),
-      arguments: {
-        T: {
-          type: ArgumentType.NUMBER,
-          defaultValue: 0.5
+        if (!same) this._render();
+        return r;
+    }
+
+    /* ---------- 特徵設定 ---------- */
+
+    loadSample () {
+        const s = samples.scam();
+        this._features = s.features;
+        this._data = s.data;
+        this._riskLabel = s.riskLabel;
+        this._safeLabel = s.safeLabel;
+        this._threshold = s.threshold;
+        this._changed();
+        this._setStatus('st_sample', {f: this._features.length, n: this._data.length});
+        this._refreshToolbox();
+    }
+
+    clearFeatures () {
+        this._features = [];
+        this._changed();
+        this._setStatus('st_noFeature');
+        this._refreshToolbox();
+    }
+
+    setFeature (args) {
+        const id = String(args.FEAT === undefined ? '' : args.FEAT).trim();
+        if (!id) return;
+        const keywords = core.parseKeywords(args.KEYWORDS);
+        const name = String(args.NAME === undefined ? '' : args.NAME).trim();
+        const f = this._findFeature(id);
+        if (f) {
+            f.name = name;
+            f.keywords = keywords;
+        } else {
+            this._features.push({id, name, keywords, reminder: ''});
         }
-      }
-    }];
-    const data = [{
-      opcode: 'clearData',
-      blockType: BlockType.COMMAND,
-      text: s('clearData')
-    }, {
-      opcode: 'addMessage',
-      blockType: BlockType.COMMAND,
-      text: s('addMessage'),
-      arguments: {
-        TEXT: text,
-        LABEL: {
-          type: ArgumentType.STRING,
-          menu: 'labels',
-          defaultValue: this._riskLabel
+        this._changed();
+        this._setStatus('st_ready');
+        if (!f) this._refreshToolbox();
+    }
+
+    setReminder (args) {
+        const f = this._findFeature(args.FEAT);
+        if (!f) return;
+        f.reminder = String(args.TEXT === undefined ? '' : args.TEXT).trim();
+        this._render();
+    }
+
+    setLabels (args) {
+        const risk = String(args.RISK === undefined ? '' : args.RISK).trim();
+        const safe = String(args.SAFE === undefined ? '' : args.SAFE).trim();
+        if (risk) this._riskLabel = risk;
+        if (safe) this._safeLabel = safe;
+        this._changed();
+        this._refreshToolbox();
+    }
+
+    setThreshold (args) {
+        const t = Number(args.T);
+        if (!isFinite(t)) return;
+        this._threshold = Math.max(0, Math.min(1, t));
+        this._last = null;
+        this._render();
+    }
+
+    /* ---------- 訓練資料 ---------- */
+
+    clearData () {
+        this._data = [];
+        this._changed();
+        this._setStatus('st_noData');
+    }
+
+    addMessage (args) {
+        const text = String(args.TEXT === undefined ? '' : args.TEXT);
+        if (!text.trim()) return;
+        this._data.push({text, label: String(args.LABEL === undefined ? '' : args.LABEL).trim()});
+        this._changed();
+    }
+
+    _readList (util, name) {
+        const n = String(name === undefined ? '' : name);
+        const target = util && util.target;
+        let v = null;
+        if (target && typeof target.lookupVariableByNameAndType === 'function') {
+            v = target.lookupVariableByNameAndType(n, 'list');
         }
-      }
-    }, {
-      opcode: 'loadFromLists',
-      blockType: BlockType.COMMAND,
-      text: s('loadFromLists'),
-      hideFromPalette: true,
-      // 2026-11-29 暫時撤下（舊專案仍可執行）
-      arguments: {
-        TEXTS: {
-          type: ArgumentType.STRING,
-          menu: 'lists',
-          defaultValue: s('textsList')
-        },
-        LABELS: {
-          type: ArgumentType.STRING,
-          menu: 'lists',
-          defaultValue: s('labelsList')
+        if (!v && this.runtime && typeof this.runtime.getTargetForStage === 'function') {
+            const stage = this.runtime.getTargetForStage();
+            if (stage && typeof stage.lookupVariableByNameAndType === 'function') {
+                v = stage.lookupVariableByNameAndType(n, 'list');
+            }
         }
-      }
-    }, {
-      opcode: 'train',
-      blockType: BlockType.COMMAND,
-      text: s('train')
-    }, {
-      opcode: 'dataCount',
-      blockType: BlockType.REPORTER,
-      text: s('dataCount')
-    }, {
-      opcode: 'dataProp',
-      blockType: BlockType.REPORTER,
-      text: s('dataProp'),
-      arguments: {
-        N: {
-          type: ArgumentType.NUMBER,
-          defaultValue: 1
-        },
-        PROP: {
-          type: ArgumentType.STRING,
-          menu: 'dataProps',
-          defaultValue: 'text'
+        return v && Array.isArray(v.value) ? v.value : null;
+    }
+
+    loadFromLists (args, util) {
+        const texts = this._readList(util, args.TEXTS);
+        const labels = this._readList(util, args.LABELS);
+        if (!texts || !labels) {
+            this._setStatus('st_noList', {name: !texts ? args.TEXTS : args.LABELS});
+            return;
         }
-      }
-    }, {
-      opcode: 'riskValue',
-      blockType: BlockType.REPORTER,
-      text: s('riskValue'),
-      arguments: {
-        FEAT: feat
-      }
-    }, {
-      opcode: 'featureInfo',
-      blockType: BlockType.REPORTER,
-      text: s('featureInfo'),
-      arguments: {
-        FEAT: feat,
-        INFO: {
-          type: ArgumentType.STRING,
-          menu: 'infos',
-          defaultValue: 'hit'
+        const n = Math.min(texts.length, labels.length);
+        const data = [];
+        for (let i = 0; i < n; i++) {
+            const text = String(texts[i]);
+            if (text.trim()) data.push({text, label: String(labels[i]).trim()});
         }
-      }
-    }];
-    const judge = [{
-      opcode: 'verdict',
-      blockType: BlockType.REPORTER,
-      text: s('verdict'),
-      arguments: {
-        TEXT: text
-      }
-    }, {
-      opcode: 'isRisky',
-      blockType: BlockType.BOOLEAN,
-      text: s('isRisky'),
-      arguments: {
-        TEXT: text
-      }
-    }, {
-      opcode: 'riskScore',
-      blockType: BlockType.REPORTER,
-      text: s('riskScore'),
-      arguments: {
-        TEXT: text
-      }
-    }, {
-      opcode: 'matchedFeatures',
-      blockType: BlockType.REPORTER,
-      text: s('matchedFeatures'),
-      arguments: {
-        TEXT: text
-      }
-    }, {
-      opcode: 'reminders',
-      blockType: BlockType.REPORTER,
-      text: s('reminders'),
-      arguments: {
-        TEXT: text
-      }
-    }];
-    const tools = [{
-      opcode: 'featureOf',
-      blockType: BlockType.REPORTER,
-      text: s('featureOf'),
-      arguments: {
-        TEXT: text,
-        FEAT: feat
-      }
-    }, {
-      opcode: 'keywordsFound',
-      blockType: BlockType.REPORTER,
-      text: s('keywordsFound'),
-      arguments: {
-        TEXT: text,
-        FEAT: feat
-      }
-    }, {
-      opcode: 'containsAny',
-      blockType: BlockType.BOOLEAN,
-      text: s('containsAny'),
-      arguments: {
-        TEXT: text,
-        KEYWORDS: {
-          type: ArgumentType.STRING,
-          defaultValue: s('defKeywords')
+        this._data = data;
+        this._changed();
+        this._setStatus('st_loaded', {n: data.length});
+    }
+
+    loadFromSheet (args) {
+        const r = core.parseSheetData(args.DATA === undefined ? '' : args.DATA, args.TEXTCOL || '', args.LABELCOL || '');
+        if (r.error === 'noColumn') {
+            this._setStatus('st_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
         }
-      }
-    }];
-    const show = [{
-      opcode: 'showTable',
-      blockType: BlockType.COMMAND,
-      text: s('showTable')
-    }, {
-      opcode: 'closeTable',
-      blockType: BlockType.COMMAND,
-      text: s('closeTable')
-    }, {
-      opcode: 'getStatus',
-      blockType: BlockType.REPORTER,
-      text: s('status')
-    }];
-    return {
-      id: 'keywordRisk',
-      name: s('title'),
-      color1: '#7B3FD9',
-      color2: '#6230B8',
-      color3: '#4E2696',
-      menuIconURI,
-      blockIconURI,
-      blocks: setup.concat(['---'], data, ['---'], judge, ['---'], tools, ['---'], show),
-      menus: {
-        features: {
-          acceptReporters: true,
-          items: 'featureMenu'
-        },
-        labels: {
-          acceptReporters: true,
-          items: 'labelMenu'
-        },
-        lists: {
-          acceptReporters: true,
-          items: 'listMenu'
-        },
-        dataProps: {
-          acceptReporters: true,
-          items: 'dataPropMenu'
-        },
-        infos: {
-          acceptReporters: false,
-          items: ['name', 'keywords', 'reminder', 'hit', 'risky'].map(v => ({
-            text: s("info_".concat(v)),
-            value: v
-          }))
+        if (r.error) {
+            this._setStatus('st_badData');
+            return;
         }
-      }
-    };
-  }
-
-  /* ---------- 選單 ---------- */
-
-  _firstId() {
-    return this._features.length ? this._features[0].id : 'F1';
-  }
-  featureMenu() {
-    return this._features.length ? this._features.map(f => f.id) : DEFAULT_IDS.slice();
-  }
-  labelMenu() {
-    const items = [String(this._riskLabel), String(this._safeLabel)].filter(x => x);
-    return items.length ? items : [' '];
-  }
-  dataPropMenu() {
-    return [{
-      text: this._t('prop_text'),
-      value: 'text'
-    }, {
-      text: this._t('prop_label'),
-      value: 'label'
-    }].concat(this.featureMenu().map(id => ({
-      text: id,
-      value: id
-    })));
-  }
-
-  /** 角色自己的清單和舞台（所有角色共用）的清單 */
-  listMenu() {
-    const names = [];
-    const add = target => {
-      if (!target || typeof target.getAllVariableNamesInScopeByType !== 'function') return;
-      target.getAllVariableNamesInScopeByType('list').forEach(n => {
-        if (names.indexOf(n) < 0) names.push(n);
-      });
-    };
-    const rt = this.runtime;
-    if (rt) {
-      if (typeof rt.getEditingTarget === 'function') add(rt.getEditingTarget());
-      if (typeof rt.getTargetForStage === 'function') add(rt.getTargetForStage());
+        this._data = r.rows;
+        this._changed();
+        this._setStatus('st_sheet', {n: r.rows.length});
     }
-    return names.length ? names : [this._t('noList')];
-  }
 
-  /* ---------- 內部 ---------- */
-
-  _findFeature(id) {
-    const key = core.norm(String(id === undefined || id === null ? '' : id).trim());
-    return this._features.filter(f => core.norm(f.id) === key)[0] || null;
-  }
-  _changed() {
-    this._stats = null;
-    this._last = null;
-    this._render();
-  }
-  _getStats() {
-    if (!this._stats) this._stats = core.train(this._features, this._data, this._riskLabel);
-    return this._stats;
-  }
-  _judge(text) {
-    const t = String(text === undefined || text === null ? '' : text);
-    const r = core.judge(t, this._features, this._getStats(), this._threshold);
-    r.text = t;
-    r.verdict = r.risky ? this._t('verdictRisk') : String(this._safeLabel);
-    const same = this._last && this._last.text === t;
-    this._last = r;
-    if (!this._features.length) {
-      this._setStatus('st_noFeature');
-    } else {
-      this._setStatus('st_judged', {
-        verdict: r.verdict,
-        score: core.round4(r.score)
-      });
+    train () {
+        this._stats = null;
+        this._getStats();
+        if (!this._features.length) this._setStatus('st_noFeature');
+        else if (!this._data.length) this._setStatus('st_noData');
+        else this._setStatus('st_trained', {n: this._data.length});
+        this._render();
     }
-    if (!same) this._render();
-    return r;
-  }
 
-  /* ---------- 特徵設定 ---------- */
-
-  loadSample() {
-    const s = samples.scam();
-    this._features = s.features;
-    this._data = s.data;
-    this._riskLabel = s.riskLabel;
-    this._safeLabel = s.safeLabel;
-    this._threshold = s.threshold;
-    this._changed();
-    this._setStatus('st_sample', {
-      f: this._features.length,
-      n: this._data.length
-    });
-    this._refreshToolbox();
-  }
-  clearFeatures() {
-    this._features = [];
-    this._changed();
-    this._setStatus('st_noFeature');
-    this._refreshToolbox();
-  }
-  setFeature(args) {
-    const id = String(args.FEAT === undefined ? '' : args.FEAT).trim();
-    if (!id) return;
-    const keywords = core.parseKeywords(args.KEYWORDS);
-    const name = String(args.NAME === undefined ? '' : args.NAME).trim();
-    const f = this._findFeature(id);
-    if (f) {
-      f.name = name;
-      f.keywords = keywords;
-    } else {
-      this._features.push({
-        id,
-        name,
-        keywords,
-        reminder: ''
-      });
+    dataCount () {
+        return this._data.length;
     }
-    this._changed();
-    this._setStatus('st_ready');
-    if (!f) this._refreshToolbox();
-  }
-  setReminder(args) {
-    const f = this._findFeature(args.FEAT);
-    if (!f) return;
-    f.reminder = String(args.TEXT === undefined ? '' : args.TEXT).trim();
-    this._render();
-  }
-  setLabels(args) {
-    const risk = String(args.RISK === undefined ? '' : args.RISK).trim();
-    const safe = String(args.SAFE === undefined ? '' : args.SAFE).trim();
-    if (risk) this._riskLabel = risk;
-    if (safe) this._safeLabel = safe;
-    this._changed();
-    this._refreshToolbox();
-  }
-  setThreshold(args) {
-    const t = Number(args.T);
-    if (!isFinite(t)) return;
-    this._threshold = Math.max(0, Math.min(1, t));
-    this._last = null;
-    this._render();
-  }
 
-  /* ---------- 訓練資料 ---------- */
-
-  clearData() {
-    this._data = [];
-    this._changed();
-    this._setStatus('st_noData');
-  }
-  addMessage(args) {
-    const text = String(args.TEXT === undefined ? '' : args.TEXT);
-    if (!text.trim()) return;
-    this._data.push({
-      text,
-      label: String(args.LABEL === undefined ? '' : args.LABEL).trim()
-    });
-    this._changed();
-  }
-  _readList(util, name) {
-    const n = String(name === undefined ? '' : name);
-    const target = util && util.target;
-    let v = null;
-    if (target && typeof target.lookupVariableByNameAndType === 'function') {
-      v = target.lookupVariableByNameAndType(n, 'list');
+    dataProp (args) {
+        const i = Math.floor(Number(args.N)) - 1;
+        const d = this._data[i];
+        if (!d) return '';
+        const prop = String(args.PROP);
+        if (prop === 'text') return d.text;
+        if (prop === 'label') return d.label;
+        const f = this._findFeature(prop);
+        if (!f) return '';
+        return core.containsAny(d.text, f.keywords) ? 1 : 0;
     }
-    if (!v && this.runtime && typeof this.runtime.getTargetForStage === 'function') {
-      const stage = this.runtime.getTargetForStage();
-      if (stage && typeof stage.lookupVariableByNameAndType === 'function') {
-        v = stage.lookupVariableByNameAndType(n, 'list');
-      }
-    }
-    return v && Array.isArray(v.value) ? v.value : null;
-  }
-  loadFromLists(args, util) {
-    const texts = this._readList(util, args.TEXTS);
-    const labels = this._readList(util, args.LABELS);
-    if (!texts || !labels) {
-      this._setStatus('st_noList', {
-        name: !texts ? args.TEXTS : args.LABELS
-      });
-      return;
-    }
-    const n = Math.min(texts.length, labels.length);
-    const data = [];
-    for (let i = 0; i < n; i++) {
-      const text = String(texts[i]);
-      if (text.trim()) data.push({
-        text,
-        label: String(labels[i]).trim()
-      });
-    }
-    this._data = data;
-    this._changed();
-    this._setStatus('st_loaded', {
-      n: data.length
-    });
-  }
-  train() {
-    this._stats = null;
-    this._getStats();
-    if (!this._features.length) this._setStatus('st_noFeature');else if (!this._data.length) this._setStatus('st_noData');else this._setStatus('st_trained', {
-      n: this._data.length
-    });
-    this._render();
-  }
-  dataCount() {
-    return this._data.length;
-  }
-  dataProp(args) {
-    const i = Math.floor(Number(args.N)) - 1;
-    const d = this._data[i];
-    if (!d) return '';
-    const prop = String(args.PROP);
-    if (prop === 'text') return d.text;
-    if (prop === 'label') return d.label;
-    const f = this._findFeature(prop);
-    if (!f) return '';
-    return core.containsAny(d.text, f.keywords) ? 1 : 0;
-  }
-  riskValue(args) {
-    const f = this._findFeature(args.FEAT);
-    if (!f) return '';
-    return core.round4(this._getStats()[f.id].value);
-  }
-  featureInfo(args) {
-    const f = this._findFeature(args.FEAT);
-    if (!f) return '';
-    const info = String(args.INFO);
-    if (info === 'name') return f.name;
-    if (info === 'keywords') return f.keywords.join('、');
-    if (info === 'reminder') return f.reminder;
-    const s = this._getStats()[f.id];
-    if (info === 'hit') return s.hit;
-    if (info === 'risky') return s.risky;
-    return '';
-  }
 
-  /* ---------- 判斷新訊息 ---------- */
-
-  verdict(args) {
-    if (!this._features.length) {
-      this._setStatus('st_noFeature');
-      return '';
+    riskValue (args) {
+        const f = this._findFeature(args.FEAT);
+        if (!f) return '';
+        return core.round4(this._getStats()[f.id].value);
     }
-    return this._judge(args.TEXT).verdict;
-  }
-  isRisky(args) {
-    if (!this._features.length) return false;
-    return this._judge(args.TEXT).risky;
-  }
-  riskScore(args) {
-    return core.round4(this._judge(args.TEXT).score);
-  }
-  matchedFeatures(args) {
-    return this._judge(args.TEXT).matched.join('、');
-  }
 
-  /** 判斷為有風險時，列出符合的特徵的提醒；正常時是空的 */
-  reminders(args) {
-    const r = this._judge(args.TEXT);
-    if (!r.risky) return '';
-    return r.matched.map(id => this._findFeature(id)).filter(f => f && f.reminder).map(f => f.reminder).join(' ');
-  }
-
-  /* ---------- 工具 ---------- */
-
-  featureOf(args) {
-    const f = this._findFeature(args.FEAT);
-    if (!f) return '';
-    return core.containsAny(args.TEXT, f.keywords) ? 1 : 0;
-  }
-  keywordsFound(args) {
-    const f = this._findFeature(args.FEAT);
-    if (!f) return '';
-    return core.foundKeywords(args.TEXT, f.keywords).join('、');
-  }
-  containsAny(args) {
-    return core.containsAny(args.TEXT, core.parseKeywords(args.KEYWORDS));
-  }
-  getStatus() {
-    return this._fmt(this._status.key, this._status.params);
-  }
-
-  /* ---------- 風險值表 ---------- */
-
-  _html() {
-    const stats = this._getStats();
-    const rows = this._data.map(d => ({
-      text: d.text,
-      label: d.label,
-      vector: core.featureVector(d.text, this._features),
-      risky: core.sameLabel(d.label, this._riskLabel)
-    }));
-    return view.html({
-      t: k => this._fmt(k, {
-        t: this._threshold
-      }),
-      features: this._features,
-      stats,
-      rows,
-      threshold: this._threshold,
-      riskLabel: this._riskLabel,
-      last: this._last
-    });
-  }
-  _overlay() {
-    const doc = this._document();
-    return doc ? doc.getElementById(OVERLAY_ID) : null;
-  }
-  showTable() {
-    const win = this._window();
-    let w = this._win && !this._win.closed ? this._win : null;
-    if (!w && win && win.open) {
-      const sw = win.screen && win.screen.availWidth || 1280;
-      const sh = win.screen && win.screen.availHeight || 800;
-      const width = Math.round(Math.min(1100, sw * 0.7));
-      const height = Math.round(Math.min(860, sh * 0.8));
-      try {
-        w = win.open('', WINDOW_NAME, "width=".concat(width, ",height=").concat(height, ",resizable=yes,scrollbars=yes"));
-      } catch (e) {
-        w = null;
-      }
+    featureInfo (args) {
+        const f = this._findFeature(args.FEAT);
+        if (!f) return '';
+        const info = String(args.INFO);
+        if (info === 'name') return f.name;
+        if (info === 'keywords') return f.keywords.join('、');
+        if (info === 'reminder') return f.reminder;
+        const s = this._getStats()[f.id];
+        if (info === 'hit') return s.hit;
+        if (info === 'risky') return s.risky;
+        return '';
     }
-    if (w && w.document) {
-      this._win = w;
-      this._removeOverlay();
-      this._writeWindow(w);
-      if (w.focus) w.focus();
-      return;
-    }
-    this._win = null;
-    this._showOverlay();
-    this._setStatus('st_popup');
-  }
-  _writeWindow(w) {
-    w.document.open();
-    w.document.write(this._html());
-    w.document.close();
-  }
 
-  /** 視窗開著時重畫（資料、特徵改變或判斷新訊息後） */
-  _render() {
-    if (this._win && !this._win.closed) {
-      this._writeWindow(this._win);
-    } else if (this._overlay()) {
-      this._showOverlay();
+    /* ---------- 判斷新訊息 ---------- */
+
+    verdict (args) {
+        if (!this._features.length) {
+            this._setStatus('st_noFeature');
+            return '';
+        }
+        return this._judge(args.TEXT).verdict;
     }
-  }
-  _showOverlay() {
-    const doc = this._document();
-    if (!doc || !doc.body) return;
-    let ov = this._overlay();
-    if (!ov) {
-      ov = doc.createElement('div');
-      ov.id = OVERLAY_ID;
-      ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,15,85,.45);' + 'display:flex;align-items:center;justify-content:center;';
-      const panel = doc.createElement('div');
-      panel.style.cssText = 'width:88vw;height:84vh;background:#fff;border-radius:12px;overflow:hidden;' + 'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
-      const bar = doc.createElement('div');
-      bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#2E1A78;';
-      const btn = doc.createElement('button');
-      btn.textContent = "\u2715 ".concat(this._t('close'));
-      btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' + 'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
-      btn.onclick = () => this._removeOverlay();
-      bar.appendChild(btn);
-      const frame = doc.createElement('iframe');
-      frame.style.cssText = 'flex:1;border:0;width:100%;';
-      panel.appendChild(bar);
-      panel.appendChild(frame);
-      ov.appendChild(panel);
-      ov.onclick = e => {
-        if (e.target === ov) this._removeOverlay();
-      };
-      doc.body.appendChild(ov);
+
+    isRisky (args) {
+        if (!this._features.length) return false;
+        return this._judge(args.TEXT).risky;
     }
-    ov.querySelector('iframe').srcdoc = this._html();
-  }
-  _removeOverlay() {
-    const ov = this._overlay();
-    if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
-  }
-  closeTable() {
-    if (this._win && !this._win.closed) this._win.close();
-    this._win = null;
-    this._removeOverlay();
-  }
+
+    riskScore (args) {
+        return core.round4(this._judge(args.TEXT).score);
+    }
+
+    matchedFeatures (args) {
+        return this._judge(args.TEXT).matched.join('、');
+    }
+
+    /** 判斷為有風險時，列出符合的特徵的提醒；正常時是空的 */
+    reminders (args) {
+        const r = this._judge(args.TEXT);
+        if (!r.risky) return '';
+        return r.matched.map(id => this._findFeature(id))
+            .filter(f => f && f.reminder)
+            .map(f => f.reminder)
+            .join(' ');
+    }
+
+    /* ---------- 工具 ---------- */
+
+    featureOf (args) {
+        const f = this._findFeature(args.FEAT);
+        if (!f) return '';
+        return core.containsAny(args.TEXT, f.keywords) ? 1 : 0;
+    }
+
+    keywordsFound (args) {
+        const f = this._findFeature(args.FEAT);
+        if (!f) return '';
+        return core.foundKeywords(args.TEXT, f.keywords).join('、');
+    }
+
+    containsAny (args) {
+        return core.containsAny(args.TEXT, core.parseKeywords(args.KEYWORDS));
+    }
+
+    getStatus () {
+        return this._fmt(this._status.key, this._status.params);
+    }
+
+    /* ---------- 風險值表 ---------- */
+
+    _html () {
+        const stats = this._getStats();
+        const rows = this._data.map(d => ({
+            text: d.text,
+            label: d.label,
+            vector: core.featureVector(d.text, this._features),
+            risky: core.sameLabel(d.label, this._riskLabel)
+        }));
+        return view.html({
+            t: k => this._fmt(k, {t: this._threshold}),
+            features: this._features,
+            stats,
+            rows,
+            threshold: this._threshold,
+            riskLabel: this._riskLabel,
+            last: this._last
+        });
+    }
+
+    _overlay () {
+        const doc = this._document();
+        return doc ? doc.getElementById(OVERLAY_ID) : null;
+    }
+
+    showTable () {
+        const win = this._window();
+        let w = this._win && !this._win.closed ? this._win : null;
+        if (!w && win && win.open) {
+            const sw = (win.screen && win.screen.availWidth) || 1280;
+            const sh = (win.screen && win.screen.availHeight) || 800;
+            const width = Math.round(Math.min(1100, sw * 0.7));
+            const height = Math.round(Math.min(860, sh * 0.8));
+            try {
+                w = win.open('', WINDOW_NAME, `width=${width},height=${height},resizable=yes,scrollbars=yes`);
+            } catch (e) {
+                w = null;
+            }
+        }
+        if (w && w.document) {
+            this._win = w;
+            this._removeOverlay();
+            this._writeWindow(w);
+            if (w.focus) w.focus();
+            return;
+        }
+        this._win = null;
+        this._showOverlay();
+        this._setStatus('st_popup');
+    }
+
+    _writeWindow (w) {
+        w.document.open();
+        w.document.write(this._html());
+        w.document.close();
+    }
+
+    /** 視窗開著時重畫（資料、特徵改變或判斷新訊息後） */
+    _render () {
+        if (this._win && !this._win.closed) {
+            this._writeWindow(this._win);
+        } else if (this._overlay()) {
+            this._showOverlay();
+        }
+    }
+
+    _showOverlay () {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        let ov = this._overlay();
+        if (!ov) {
+            ov = doc.createElement('div');
+            ov.id = OVERLAY_ID;
+            ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,15,85,.45);' +
+                'display:flex;align-items:center;justify-content:center;';
+            const panel = doc.createElement('div');
+            panel.style.cssText = 'width:88vw;height:84vh;background:#fff;border-radius:12px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const bar = doc.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#2E1A78;';
+            const btn = doc.createElement('button');
+            btn.textContent = `✕ ${this._t('close')}`;
+            btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+                'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
+            btn.onclick = () => this._removeOverlay();
+            bar.appendChild(btn);
+            const frame = doc.createElement('iframe');
+            frame.style.cssText = 'flex:1;border:0;width:100%;';
+            panel.appendChild(bar);
+            panel.appendChild(frame);
+            ov.appendChild(panel);
+            ov.onclick = e => {
+                if (e.target === ov) this._removeOverlay();
+            };
+            doc.body.appendChild(ov);
+        }
+        ov.querySelector('iframe').srcdoc = this._html();
+    }
+
+    _removeOverlay () {
+        const ov = this._overlay();
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    closeTable () {
+        if (this._win && !this._win.closed) this._win.close();
+        this._win = null;
+        this._removeOverlay();
+    }
 }
+
 module.exports = Scratch3KeywordRisk;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/risk-core.js"
-/*!**********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/risk-core.js ***!
-  \**********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
@@ -89318,40 +94024,42 @@ module.exports = Scratch3KeywordRisk;
  * - 風險分數 ＝ 新訊息符合的特徵風險值的平均（一個都沒符合時算 0）
  * - 風險分數 ≥ 門檻（預設 0.5）→ 有風險
  */
-
+'use strict';
 
 /** 比對用：全形轉半形（NFKC）、英文轉小寫 */
 const norm = s => {
-  let t = String(s === undefined || s === null ? '' : s);
-  if (typeof t.normalize === 'function') t = t.normalize('NFKC');
-  return t.toLowerCase();
+    let t = String(s === undefined || s === null ? '' : s);
+    if (typeof t.normalize === 'function') t = t.normalize('NFKC');
+    return t.toLowerCase();
 };
 
 /** 「連結、網址, 點擊」→ ['連結', '網址', '點擊']（頓號、逗號、分號、換行都可分隔；不重複） */
 const parseKeywords = s => {
-  const out = [];
-  String(s === undefined || s === null ? '' : s).split(/[、,，;；\n\r]+/).forEach(k => {
-    const w = k.trim();
-    if (w && out.indexOf(w) < 0) out.push(w);
-  });
-  return out;
+    const out = [];
+    String(s === undefined || s === null ? '' : s).split(/[、,，;；\n\r]+/).forEach(k => {
+        const w = k.trim();
+        if (w && out.indexOf(w) < 0) out.push(w);
+    });
+    return out;
 };
 
 /** 訊息裡找到的關鍵字（依關鍵字順序） */
 const foundKeywords = (text, keywords) => {
-  const t = norm(text);
-  return (keywords || []).filter(k => norm(k) && t.indexOf(norm(k)) >= 0);
+    const t = norm(text);
+    return (keywords || []).filter(k => norm(k) && t.indexOf(norm(k)) >= 0);
 };
+
 const containsAny = (text, keywords) => foundKeywords(text, keywords).length > 0;
 
 /** 訊息每個特徵的 0 / 1：{F1: 1, F2: 0, ...} */
 const featureVector = (text, features) => {
-  const v = {};
-  features.forEach(f => {
-    v[f.id] = containsAny(text, f.keywords) ? 1 : 0;
-  });
-  return v;
+    const v = {};
+    features.forEach(f => {
+        v[f.id] = containsAny(text, f.keywords) ? 1 : 0;
+    });
+    return v;
 };
+
 const sameLabel = (a, b) => norm(a).trim() === norm(b).trim();
 
 /**
@@ -89359,28 +94067,24 @@ const sameLabel = (a, b) => norm(a).trim() === norm(b).trim();
  * @returns {{[id]: {hit, risky, value}}} hit = 符合則數、risky = 符合且有風險的則數
  */
 const train = (features, data, riskLabel) => {
-  const stats = {};
-  features.forEach(f => {
-    stats[f.id] = {
-      hit: 0,
-      risky: 0,
-      value: 0
-    };
-  });
-  data.forEach(d => {
-    const v = featureVector(d.text, features);
-    const isRisky = sameLabel(d.label, riskLabel);
+    const stats = {};
     features.forEach(f => {
-      if (!v[f.id]) return;
-      stats[f.id].hit++;
-      if (isRisky) stats[f.id].risky++;
+        stats[f.id] = {hit: 0, risky: 0, value: 0};
     });
-  });
-  features.forEach(f => {
-    const s = stats[f.id];
-    s.value = s.hit ? s.risky / s.hit : 0;
-  });
-  return stats;
+    data.forEach(d => {
+        const v = featureVector(d.text, features);
+        const isRisky = sameLabel(d.label, riskLabel);
+        features.forEach(f => {
+            if (!v[f.id]) return;
+            stats[f.id].hit++;
+            if (isRisky) stats[f.id].risky++;
+        });
+    });
+    features.forEach(f => {
+        const s = stats[f.id];
+        s.value = s.hit ? s.risky / s.hit : 0;
+    });
+    return stats;
 };
 
 /**
@@ -89388,274 +94092,353 @@ const train = (features, data, riskLabel) => {
  * @returns {{vector, matched: [id], score, risky: boolean}}
  */
 const judge = (text, features, stats, threshold) => {
-  const vector = featureVector(text, features);
-  const matched = features.filter(f => vector[f.id]).map(f => f.id);
-  let score = 0;
-  if (matched.length) {
-    score = matched.reduce((sum, id) => sum + (stats[id] ? stats[id].value : 0), 0) / matched.length;
-  }
-  // 1e-9：避免 (0.3 + 0.7) / 2 這類小數誤差剛好落在門檻下面
-  return {
-    vector,
-    matched,
-    score,
-    risky: score + 1e-9 >= threshold
-  };
+    const vector = featureVector(text, features);
+    const matched = features.filter(f => vector[f.id]).map(f => f.id);
+    let score = 0;
+    if (matched.length) {
+        score = matched.reduce((sum, id) => sum + (stats[id] ? stats[id].value : 0), 0) / matched.length;
+    }
+    // 1e-9：避免 (0.3 + 0.7) / 2 這類小數誤差剛好落在門檻下面
+    return {vector, matched, score, risky: score + 1e-9 >= threshold};
+};
+
+/**
+ * 讀「讀寫 Google 試算表」擴充功能的資料（「讀取的 Google 資料」積木）
+ * 接受 JSON：[{欄名: 值}]（該擴充功能的格式），或 [[欄名...], [值...]]（第一列是欄名）
+ * 欄名比對忽略全形半形、大小寫、前後空白；欄名空白時訊息用第 1 欄、標記用第 2 欄
+ * @returns {{rows: [{text, label}], columns: [欄名]}} 或 {error: 'badData'|'noColumn', name, columns}
+ */
+const parseSheetData = (raw, textCol, labelCol) => {
+    let parsed = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch (e) {
+            return {error: 'badData'};
+        }
+    }
+    if (!Array.isArray(parsed)) return {error: 'badData'};
+    let columns = [];
+    let records = [];
+    if (parsed.length && Array.isArray(parsed[0])) {
+        columns = parsed[0].map(c => String(c === undefined || c === null ? '' : c));
+        records = parsed.slice(1).map(r => {
+            const o = {};
+            columns.forEach((c, i) => {
+                o[c] = Array.isArray(r) ? r[i] : undefined;
+            });
+            return o;
+        });
+    } else {
+        records = parsed.filter(r => r && typeof r === 'object');
+        if (records.length !== parsed.length) return {error: 'badData'};
+        records.forEach(r => Object.keys(r).forEach(k => {
+            if (columns.indexOf(k) < 0) columns.push(k);
+        }));
+    }
+    const key = s => norm(s).trim();
+    const pick = (name, fallback) => {
+        if (key(name) === '') return columns[fallback];
+        return columns.find(c => key(c) === key(name));
+    };
+    const shown = columns.map(c => String(c).trim()).filter(c => c);
+    const tc = pick(textCol, 0);
+    if (tc === undefined) return {error: 'noColumn', name: String(textCol).trim(), columns: shown};
+    const lc = pick(labelCol, 1);
+    if (lc === undefined) return {error: 'noColumn', name: String(labelCol).trim(), columns: shown};
+    const str = v => String(v === undefined || v === null ? '' : v);
+    const rows = [];
+    records.forEach(r => {
+        const text = str(r[tc]).trim();
+        if (text) rows.push({text, label: str(r[lc]).trim()});
+    });
+    return {rows, columns: shown};
 };
 
 /** 顯示用：最多 4 位小數（0.75、1、0.8、0.7667） */
 const round4 = x => Math.round(x * 10000) / 10000;
-module.exports = {
-  norm,
-  parseKeywords,
-  foundKeywords,
-  containsAny,
-  featureVector,
-  sameLabel,
-  train,
-  judge,
-  round4
-};
+
+module.exports = {norm, parseKeywords, foundKeywords, containsAny, featureVector, sameLabel, train, judge, parseSheetData, round4};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/risk-view.js"
-/*!**********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/risk-view.js ***!
-  \**********************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
  * 風險值表：產生一頁 HTML（在新視窗或本頁浮動視窗顯示）
  * m = {t(key), features, stats, rows: [{text, label, vector, risky}], threshold, riskLabel, last}
  */
-
+'use strict';
 
 const core = __webpack_require__(/*! ./risk-core */ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/risk-core.js");
-const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, c => ({
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;'
-})[c]);
-const CSS = ['body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Helvetica,Arial,sans-serif;', 'background:#F5F1FF;color:#2A2140;}', 'header{background:linear-gradient(120deg,#2E1A78,#8A2BE2);color:#fff;padding:14px 20px;font-size:20px;', 'font-weight:700;}', 'main{padding:12px 20px 24px;}', 'h2{font-size:16px;margin:18px 0 6px;color:#4E2696;}', 'p.note{margin:4px 0 8px;font-size:13px;color:#5A4E78;}', 'table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;}', 'th,td{border:1px solid #DCD2F2;padding:5px 8px;text-align:left;vertical-align:top;}', 'th{background:#EDE5FF;color:#3A2470;white-space:nowrap;}', 'td.n{text-align:center;white-space:nowrap;}', 'td.one{background:#FFF1C2;font-weight:700;}', 'tr.risk td.lab{color:#C0262D;font-weight:700;}', '.big{font-size:18px;font-weight:700;}', '.risk{color:#C0262D;}.safe{color:#1F8A3B;}'].join('');
+
+const esc = s => String(s === undefined || s === null ? '' : s)
+    .replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+const CSS = [
+    'body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Helvetica,Arial,sans-serif;',
+    'background:#F5F1FF;color:#2A2140;}',
+    'header{background:linear-gradient(120deg,#2E1A78,#8A2BE2);color:#fff;padding:14px 20px;font-size:20px;',
+    'font-weight:700;}',
+    'main{padding:12px 20px 24px;}',
+    'h2{font-size:16px;margin:18px 0 6px;color:#4E2696;}',
+    'p.note{margin:4px 0 8px;font-size:13px;color:#5A4E78;}',
+    'table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;}',
+    'th,td{border:1px solid #DCD2F2;padding:5px 8px;text-align:left;vertical-align:top;}',
+    'th{background:#EDE5FF;color:#3A2470;white-space:nowrap;}',
+    'td.n{text-align:center;white-space:nowrap;}',
+    'td.one{background:#FFF1C2;font-weight:700;}',
+    'tr.risk td.lab{color:#C0262D;font-weight:700;}',
+    '.big{font-size:18px;font-weight:700;}',
+    '.risk{color:#C0262D;}.safe{color:#1F8A3B;}'
+].join('');
+
 const html = m => {
-  const t = m.t;
-  const ids = m.features.map(f => f.id);
-  const r4 = core.round4;
-  const out = [];
-  out.push("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>".concat(esc(t('tbl_title')), "</title>"), "<style>".concat(CSS, "</style></head><body><header>").concat(esc(t('tbl_title')), "</header><main>"));
+    const t = m.t;
+    const ids = m.features.map(f => f.id);
+    const r4 = core.round4;
+    const out = [];
+    out.push(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t('tbl_title'))}</title>`,
+        `<style>${CSS}</style></head><body><header>${esc(t('tbl_title'))}</header><main>`);
 
-  // 特徵與風險值
-  out.push("<h2>".concat(esc(t('tbl_features')), "</h2><p class=\"note\">").concat(esc(t('tbl_formula')), "</p>"), "<table><tr><th>".concat(esc(t('tbl_feature')), "</th><th>").concat(esc(t('tbl_name')), "</th>"), "<th>".concat(esc(t('tbl_keywords')), "</th><th>").concat(esc(t('tbl_hit')), "</th><th>").concat(esc(t('tbl_risky')), "</th>"), "<th>".concat(esc(t('tbl_value')), "</th></tr>"));
-  m.features.forEach(f => {
-    const s = m.stats[f.id] || {
-      hit: 0,
-      risky: 0,
-      value: 0
-    };
-    out.push("<tr><td class=\"n\">".concat(esc(f.id), "</td><td>").concat(esc(f.name), "</td><td>").concat(esc(f.keywords.join('、')), "</td>"), "<td class=\"n\">".concat(s.hit, "</td><td class=\"n\">").concat(s.risky, "</td>"), "<td class=\"n\">".concat(s.risky, " \xF7 ").concat(s.hit, " = <b>").concat(r4(s.value), "</b></td></tr>"));
-  });
-  if (!m.features.length) out.push("<tr><td colspan=\"6\">".concat(esc(t('tbl_none')), "</td></tr>"));
-  out.push('</table>');
-  out.push("<p class=\"note\">".concat(esc(t('tbl_threshold')), "</p>"));
+    // 特徵與風險值
+    out.push(`<h2>${esc(t('tbl_features'))}</h2><p class="note">${esc(t('tbl_formula'))}</p>`,
+        `<table><tr><th>${esc(t('tbl_feature'))}</th><th>${esc(t('tbl_name'))}</th>`,
+        `<th>${esc(t('tbl_keywords'))}</th><th>${esc(t('tbl_hit'))}</th><th>${esc(t('tbl_risky'))}</th>`,
+        `<th>${esc(t('tbl_value'))}</th></tr>`);
+    m.features.forEach(f => {
+        const s = m.stats[f.id] || {hit: 0, risky: 0, value: 0};
+        out.push(`<tr><td class="n">${esc(f.id)}</td><td>${esc(f.name)}</td><td>${esc(f.keywords.join('、'))}</td>`,
+            `<td class="n">${s.hit}</td><td class="n">${s.risky}</td>`,
+            `<td class="n">${s.risky} ÷ ${s.hit} = <b>${r4(s.value)}</b></td></tr>`);
+    });
+    if (!m.features.length) out.push(`<tr><td colspan="6">${esc(t('tbl_none'))}</td></tr>`);
+    out.push('</table>');
+    out.push(`<p class="note">${esc(t('tbl_threshold'))}</p>`);
 
-  // 最後判斷的訊息
-  if (m.last) {
-    const L = m.last;
-    const cls = L.risky ? 'risk' : 'safe';
-    const detail = L.matched.length ? "(".concat(L.matched.map(id => r4(m.stats[id] ? m.stats[id].value : 0)).join(' + '), ") \xF7 ").concat(L.matched.length) : esc(t('tbl_noMatch'));
-    out.push("<h2>".concat(esc(t('tbl_last')), "</h2><table><tr><th>").concat(esc(t('tbl_text')), "</th>"), ids.map(id => "<th>".concat(esc(id), "</th>")).join(''), "<th>".concat(esc(t('tbl_score')), "</th><th>").concat(esc(t('tbl_result')), "</th></tr><tr><td>").concat(esc(L.text), "</td>"), ids.map(id => "<td class=\"n".concat(L.vector[id] ? ' one' : '', "\">").concat(L.vector[id] ? 1 : 0, "</td>")).join(''), "<td class=\"n\">".concat(detail, " = <b>").concat(r4(L.score), "</b></td>"), "<td class=\"n big ".concat(cls, "\">").concat(esc(L.verdict), "</td></tr></table>"));
-  }
+    // 最後判斷的訊息
+    if (m.last) {
+        const L = m.last;
+        const cls = L.risky ? 'risk' : 'safe';
+        const detail = L.matched.length ?
+            `(${L.matched.map(id => r4(m.stats[id] ? m.stats[id].value : 0)).join(' + ')}) ÷ ${L.matched.length}` :
+            esc(t('tbl_noMatch'));
+        out.push(`<h2>${esc(t('tbl_last'))}</h2><table><tr><th>${esc(t('tbl_text'))}</th>`,
+            ids.map(id => `<th>${esc(id)}</th>`).join(''),
+            `<th>${esc(t('tbl_score'))}</th><th>${esc(t('tbl_result'))}</th></tr><tr><td>${esc(L.text)}</td>`,
+            ids.map(id => `<td class="n${L.vector[id] ? ' one' : ''}">${L.vector[id] ? 1 : 0}</td>`).join(''),
+            `<td class="n">${detail} = <b>${r4(L.score)}</b></td>`,
+            `<td class="n big ${cls}">${esc(L.verdict)}</td></tr></table>`);
+    }
 
-  // 訓練訊息
-  out.push("<h2>".concat(esc(t('tbl_data')), "</h2><table><tr><th>").concat(esc(t('tbl_no')), "</th><th>").concat(esc(t('tbl_text')), "</th>"), ids.map(id => "<th>".concat(esc(id), "</th>")).join(''), "<th>".concat(esc(t('tbl_label')), "</th></tr>"));
-  m.rows.forEach((d, i) => {
-    out.push("<tr".concat(d.risky ? ' class="risk"' : '', "><td class=\"n\">").concat(i + 1, "</td><td>").concat(esc(d.text), "</td>"), ids.map(id => "<td class=\"n".concat(d.vector[id] ? ' one' : '', "\">").concat(d.vector[id] ? 1 : 0, "</td>")).join(''), "<td class=\"n lab\">".concat(esc(d.label), "</td></tr>"));
-  });
-  if (!m.rows.length) out.push("<tr><td colspan=\"".concat(ids.length + 3, "\">").concat(esc(t('tbl_none')), "</td></tr>"));
-  out.push('</table></main></body></html>');
-  return out.join('');
+    // 訓練訊息
+    out.push(`<h2>${esc(t('tbl_data'))}</h2><table><tr><th>${esc(t('tbl_no'))}</th><th>${esc(t('tbl_text'))}</th>`,
+        ids.map(id => `<th>${esc(id)}</th>`).join(''), `<th>${esc(t('tbl_label'))}</th></tr>`);
+    m.rows.forEach((d, i) => {
+        out.push(`<tr${d.risky ? ' class="risk"' : ''}><td class="n">${i + 1}</td><td>${esc(d.text)}</td>`,
+            ids.map(id => `<td class="n${d.vector[id] ? ' one' : ''}">${d.vector[id] ? 1 : 0}</td>`).join(''),
+            `<td class="n lab">${esc(d.label)}</td></tr>`);
+    });
+    if (!m.rows.length) out.push(`<tr><td colspan="${ids.length + 3}">${esc(t('tbl_none'))}</td></tr>`);
+    out.push('</table></main></body></html>');
+    return out.join('');
 };
-module.exports = {
-  html,
-  esc
-};
+
+module.exports = {html, esc};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/samples.js"
-/*!********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/samples.js ***!
-  \********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
  * 範例：防詐簡訊（116 年度新北市貓咪盃 國中生活 AI 互動組初賽題目「智慧防詐訊息偵測員」的設定）
  * 特徵 F1～F4 的關鍵字與 10 則已標記的訓練簡訊；提醒文字是本插件自己寫的
  */
-
+'use strict';
 
 const RISK = '詐騙';
 const SAFE = '正常';
-const FEATURES = [{
-  id: 'F1',
-  name: '連結／網址',
-  keywords: ['連結', '網址', '點擊'],
-  reminder: '不要點擊不明的連結或網址，可以先向官方管道確認。'
-}, {
-  id: 'F2',
-  name: '要求提供個資或金錢',
-  keywords: ['密碼', '帳號', '身分證字號', '匯款', '轉帳'],
-  reminder: '切勿提供密碼、帳號、身分證字號，也不要依照訊息匯款或轉帳。'
-}, {
-  id: 'F3',
-  name: '緊急／威脅語氣',
-  keywords: ['立即', '否則', '逾期', '盡快'],
-  reminder: '遇到催促或威脅的語氣先冷靜下來，不要急著照做。'
-}, {
-  id: 'F4',
-  name: '自稱機構／權威身分',
-  keywords: ['銀行', '客服中心', '警察局', '法院'],
-  reminder: '自稱銀行、客服、警察或法院時，請自己撥打官方電話查證，或撥 165 反詐騙專線。'
-}];
-const MESSAGES = [['銀行客服中心通知：您的帳戶異常，請立即點擊連結並提供密碼，否則帳戶將被凍結。', RISK], ['警察局來電通知您涉入刑案，要求立即匯款以撤銷通緝，否則將依法逮捕。', RISK], ['法院通知您的罰單已逾期，請立即點擊連結繳納，否則將強制執行。', RISK], ['您的網路帳單已逾期，請盡快提供身分證字號以核對身分。', RISK], ['提醒您，圖書館借閱的書籍已逾期，請盡快歸還。', SAFE], ['媽，我今天晚上會晚點回家，先跟妳說一聲，晚餐不用等我。', SAFE], ['這是我最近發現的好康連結，點擊連結看看吧，你一定會喜歡！', RISK], ['同學會的活動相簿連結在這裡，點擊連結就能看到大家的照片。', SAFE], ['老師說明天要交作業，記得先把作業寫完再出門喔。', SAFE], ['銀行APP更新通知：新版介面上線，操作更方便，歡迎多加使用。', SAFE]];
+
+const FEATURES = [
+    {
+        id: 'F1', name: '連結／網址', keywords: ['連結', '網址', '點擊'],
+        reminder: '不要點擊不明的連結或網址，可以先向官方管道確認。'
+    },
+    {
+        id: 'F2', name: '要求提供個資或金錢', keywords: ['密碼', '帳號', '身分證字號', '匯款', '轉帳'],
+        reminder: '切勿提供密碼、帳號、身分證字號，也不要依照訊息匯款或轉帳。'
+    },
+    {
+        id: 'F3', name: '緊急／威脅語氣', keywords: ['立即', '否則', '逾期', '盡快'],
+        reminder: '遇到催促或威脅的語氣先冷靜下來，不要急著照做。'
+    },
+    {
+        id: 'F4', name: '自稱機構／權威身分', keywords: ['銀行', '客服中心', '警察局', '法院'],
+        reminder: '自稱銀行、客服、警察或法院時，請自己撥打官方電話查證，或撥 165 反詐騙專線。'
+    }
+];
+
+const MESSAGES = [
+    ['銀行客服中心通知：您的帳戶異常，請立即點擊連結並提供密碼，否則帳戶將被凍結。', RISK],
+    ['警察局來電通知您涉入刑案，要求立即匯款以撤銷通緝，否則將依法逮捕。', RISK],
+    ['法院通知您的罰單已逾期，請立即點擊連結繳納，否則將強制執行。', RISK],
+    ['您的網路帳單已逾期，請盡快提供身分證字號以核對身分。', RISK],
+    ['提醒您，圖書館借閱的書籍已逾期，請盡快歸還。', SAFE],
+    ['媽，我今天晚上會晚點回家，先跟妳說一聲，晚餐不用等我。', SAFE],
+    ['這是我最近發現的好康連結，點擊連結看看吧，你一定會喜歡！', RISK],
+    ['同學會的活動相簿連結在這裡，點擊連結就能看到大家的照片。', SAFE],
+    ['老師說明天要交作業，記得先把作業寫完再出門喔。', SAFE],
+    ['銀行APP更新通知：新版介面上線，操作更方便，歡迎多加使用。', SAFE]
+];
 
 /** 每次回傳新的複本（插件會修改） */
 const scam = () => ({
-  riskLabel: RISK,
-  safeLabel: SAFE,
-  threshold: 0.5,
-  features: FEATURES.map(f => Object.assign({}, f, {
-    keywords: f.keywords.slice()
-  })),
-  data: MESSAGES.map(m => ({
-    text: m[0],
-    label: m[1]
-  }))
+    riskLabel: RISK,
+    safeLabel: SAFE,
+    threshold: 0.5,
+    features: FEATURES.map(f => Object.assign({}, f, {keywords: f.keywords.slice()})),
+    data: MESSAGES.map(m => ({text: m[0], label: m[1]}))
 });
-module.exports = {
-  scam
-};
+
+module.exports = {scam};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/translation.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_keywordRisk/translation.js ***!
-  \************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /* 中英文字（CommonJS，可直接在 Node 測試）；{risk}、{safe} 會換成目前的標記名稱 */
-const t = (en, zh) => ({
-  'en': en,
-  'zh-tw': zh
-});
+const t = (en, zh) => ({'en': en, 'zh-tw': zh});
+
 module.exports = {
-  title: t('Keyword Risk Detector', '關鍵字風險偵測'),
-  // 積木：特徵設定
-  loadSample: t('load sample: scam messages', '載入範例：防詐簡訊'),
-  clearFeatures: t('clear all features', '清除所有特徵'),
-  setFeature: t('set feature [FEAT] name [NAME] keywords [KEYWORDS]', '設定特徵 [FEAT] 名稱 [NAME] 關鍵字 [KEYWORDS]'),
-  setReminder: t('set reminder of feature [FEAT] to [TEXT]', '設定特徵 [FEAT] 的提醒 [TEXT]'),
-  setLabels: t('set labels: risky [RISK] normal [SAFE]', '標記名稱設為 有風險 [RISK] 正常 [SAFE]'),
-  setThreshold: t('set threshold to [T]', '判斷門檻設為 [T]'),
-  // 積木：訓練資料
-  clearData: t('clear training data', '清除訓練資料'),
-  addMessage: t('add training message [TEXT] label [LABEL]', '加入訓練訊息 [TEXT] 標記 [LABEL]'),
-  loadFromLists: t('load training data from list [TEXTS] with labels in list [LABELS]', '從清單 [TEXTS] 和標記清單 [LABELS] 讀入訓練資料'),
-  train: t('calculate risk values', '計算風險值'),
-  dataCount: t('number of training messages', '訓練訊息數量'),
-  dataProp: t('training message [N] [PROP]', '第 [N] 則訓練訊息的 [PROP]'),
-  riskValue: t('risk value of feature [FEAT]', '特徵 [FEAT] 的風險值'),
-  featureInfo: t('feature [FEAT] [INFO]', '特徵 [FEAT] 的 [INFO]'),
-  // 積木：判斷新訊息
-  featureOf: t('[TEXT] feature [FEAT]', '[TEXT] 的特徵 [FEAT]'),
-  matchedFeatures: t('features matched by [TEXT]', '[TEXT] 符合的特徵'),
-  riskScore: t('risk score of [TEXT]', '[TEXT] 的風險分數'),
-  verdict: t('result of [TEXT]', '[TEXT] 的判斷結果'),
-  isRisky: t('[TEXT] is likely {risk}?', '[TEXT] 疑似{risk}？'),
-  reminders: t('reminders for [TEXT]', '[TEXT] 的提醒'),
-  // 積木：工具
-  containsAny: t('[TEXT] contains any of [KEYWORDS]?', '[TEXT] 包含 [KEYWORDS] 其中一個？'),
-  keywordsFound: t('keywords found in [TEXT] for feature [FEAT]', '[TEXT] 中特徵 [FEAT] 找到的關鍵字'),
-  showTable: t('show risk table', '顯示風險值表'),
-  closeTable: t('close risk table', '關閉風險值表'),
-  status: t('detector status', '偵測狀態'),
-  // 預設值
-  defText: t('Click the link now', '請立即點擊連結'),
-  defName: t('links / URLs', '連結／網址'),
-  defKeywords: t('連結、網址、點擊', '連結、網址、點擊'),
-  defReminder: t('Do not click unknown links.', '不要點擊不明的連結或網址。'),
-  defRisk: t('scam', '詐騙'),
-  defSafe: t('normal', '正常'),
-  textsList: t('messages', '訊息'),
-  labelsList: t('labels', '標記'),
-  // 選單
-  prop_text: t('text', '內容'),
-  prop_label: t('label', '標記'),
-  info_name: t('name', '名稱'),
-  info_keywords: t('keywords', '關鍵字'),
-  info_reminder: t('reminder', '提醒'),
-  info_hit: t('number of matching messages', '符合則數'),
-  info_risky: t('number of matching {risk} messages', '符合且{risk}的則數'),
-  noList: t('(no list)', '（沒有清單）'),
-  // 結果
-  verdictRisk: t('likely {risk}', '疑似{risk}'),
-  // 狀態
-  st_ready: t('ready', '準備好了'),
-  st_sample: t('sample loaded: {f} features, {n} messages', '已載入範例：{f} 個特徵、{n} 則訊息'),
-  st_trained: t('risk values calculated from {n} messages', '已用 {n} 則訊息計算風險值'),
-  st_noFeature: t('no features yet: set a feature first', '還沒有特徵：請先設定特徵'),
-  st_noData: t('no training data yet', '還沒有訓練資料'),
-  st_loaded: t('loaded {n} training messages from lists', '從清單讀入 {n} 則訓練訊息'),
-  st_noList: t('cannot find list "{name}"', '找不到清單「{name}」'),
-  st_judged: t('{verdict} (risk score {score})', '{verdict}（風險分數 {score}）'),
-  st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示'),
-  // 風險值表視窗
-  tbl_title: t('Risk table', '風險值表'),
-  tbl_features: t('Features and risk values', '特徵與風險值'),
-  tbl_formula: t('risk value = matching {risk} messages ÷ matching messages', '風險值 ＝ 符合且{risk}的則數 ÷ 符合的總則數'),
-  tbl_feature: t('Feature', '特徵'),
-  tbl_name: t('Name', '名稱'),
-  tbl_keywords: t('Keywords', '關鍵字'),
-  tbl_hit: t('Matching', '符合則數'),
-  tbl_risky: t('{risk}', '{risk}則數'),
-  tbl_value: t('Risk value', '風險值'),
-  tbl_data: t('Training messages', '訓練訊息'),
-  tbl_no: t('No.', '編號'),
-  tbl_text: t('Message', '簡訊內容'),
-  tbl_label: t('Label', '標記'),
-  tbl_last: t('Last judged message', '最後判斷的訊息'),
-  tbl_score: t('Risk score', '風險分數'),
-  tbl_result: t('Result', '判斷結果'),
-  tbl_threshold: t('Threshold: risk score ≥ {t} → {risk}', '判斷門檻：風險分數 ≥ {t} → 疑似{risk}'),
-  tbl_none: t('(none)', '（沒有）'),
-  tbl_noMatch: t('no feature matched: risk score 0', '沒有符合任何特徵：風險分數 0'),
-  close: t('Close', '關閉')
+    title: t('Keyword Risk Detector', '關鍵字風險偵測'),
+
+    // 積木：特徵設定
+    loadSample: t('load sample: scam messages', '載入範例：防詐簡訊'),
+    clearFeatures: t('clear all features', '清除所有特徵'),
+    setFeature: t('set feature [FEAT] name [NAME] keywords [KEYWORDS]', '設定特徵 [FEAT] 名稱 [NAME] 關鍵字 [KEYWORDS]'),
+    setReminder: t('set reminder of feature [FEAT] to [TEXT]', '設定特徵 [FEAT] 的提醒 [TEXT]'),
+    setLabels: t('set labels: risky [RISK] normal [SAFE]', '標記名稱設為 有風險 [RISK] 正常 [SAFE]'),
+    setThreshold: t('set threshold to [T]', '判斷門檻設為 [T]'),
+
+    // 積木：訓練資料
+    clearData: t('clear training data', '清除訓練資料'),
+    addMessage: t('add training message [TEXT] label [LABEL]', '加入訓練訊息 [TEXT] 標記 [LABEL]'),
+    loadFromLists: t('load training data from list [TEXTS] with labels in list [LABELS]',
+        '從清單 [TEXTS] 和標記清單 [LABELS] 讀入訓練資料'),
+    loadFromSheet: t('load training data from Google data [DATA] message column [TEXTCOL] label column [LABELCOL]',
+        '從 Google 資料 [DATA] 讀入訓練資料，訊息欄 [TEXTCOL] 標記欄 [LABELCOL]'),
+    train: t('calculate risk values', '計算風險值'),
+    dataCount: t('number of training messages', '訓練訊息數量'),
+    dataProp: t('training message [N] [PROP]', '第 [N] 則訓練訊息的 [PROP]'),
+    riskValue: t('risk value of feature [FEAT]', '特徵 [FEAT] 的風險值'),
+    featureInfo: t('feature [FEAT] [INFO]', '特徵 [FEAT] 的 [INFO]'),
+
+    // 積木：判斷新訊息
+    featureOf: t('[TEXT] feature [FEAT]', '[TEXT] 的特徵 [FEAT]'),
+    matchedFeatures: t('features matched by [TEXT]', '[TEXT] 符合的特徵'),
+    riskScore: t('risk score of [TEXT]', '[TEXT] 的風險分數'),
+    verdict: t('result of [TEXT]', '[TEXT] 的判斷結果'),
+    isRisky: t('[TEXT] is likely {risk}?', '[TEXT] 疑似{risk}？'),
+    reminders: t('reminders for [TEXT]', '[TEXT] 的提醒'),
+
+    // 積木：工具
+    containsAny: t('[TEXT] contains any of [KEYWORDS]?', '[TEXT] 包含 [KEYWORDS] 其中一個？'),
+    keywordsFound: t('keywords found in [TEXT] for feature [FEAT]', '[TEXT] 中特徵 [FEAT] 找到的關鍵字'),
+    showTable: t('show risk table', '顯示風險值表'),
+    closeTable: t('close risk table', '關閉風險值表'),
+    status: t('detector status', '偵測狀態'),
+
+    // 預設值
+    defText: t('Click the link now', '請立即點擊連結'),
+    defName: t('links / URLs', '連結／網址'),
+    defKeywords: t('連結、網址、點擊', '連結、網址、點擊'),
+    defReminder: t('Do not click unknown links.', '不要點擊不明的連結或網址。'),
+    defRisk: t('scam', '詐騙'),
+    defSafe: t('normal', '正常'),
+    textsList: t('messages', '訊息'),
+    labelsList: t('labels', '標記'),
+    colText: t('message', '訊息'),
+    colLabel: t('label', '標記'),
+
+    // 選單
+    prop_text: t('text', '內容'),
+    prop_label: t('label', '標記'),
+    info_name: t('name', '名稱'),
+    info_keywords: t('keywords', '關鍵字'),
+    info_reminder: t('reminder', '提醒'),
+    info_hit: t('number of matching messages', '符合則數'),
+    info_risky: t('number of matching {risk} messages', '符合且{risk}的則數'),
+    noList: t('(no list)', '（沒有清單）'),
+
+    // 結果
+    verdictRisk: t('likely {risk}', '疑似{risk}'),
+
+    // 狀態
+    st_ready: t('ready', '準備好了'),
+    st_sample: t('sample loaded: {f} features, {n} messages', '已載入範例：{f} 個特徵、{n} 則訊息'),
+    st_trained: t('risk values calculated from {n} messages', '已用 {n} 則訊息計算風險值'),
+    st_noFeature: t('no features yet: set a feature first', '還沒有特徵：請先設定特徵'),
+    st_noData: t('no training data yet', '還沒有訓練資料'),
+    st_loaded: t('loaded {n} training messages from lists', '從清單讀入 {n} 則訓練訊息'),
+    st_sheet: t('loaded {n} training messages from Google data', '從 Google 資料讀入 {n} 則訓練訊息'),
+    st_badData: t('Google data is not readable: put the "Google data" block of the Google Sheets extension here',
+        'Google 資料格式不對：請放「讀寫 Google 試算表」的「讀取的 Google 資料」積木'),
+    st_noColumn: t('Google data has no column "{name}" (columns: {cols})', 'Google 資料裡沒有「{name}」欄（有：{cols}）'),
+    st_noList: t('cannot find list "{name}"', '找不到清單「{name}」'),
+    st_judged: t('{verdict} (risk score {score})', '{verdict}（風險分數 {score}）'),
+    st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示'),
+
+    // 風險值表視窗
+    tbl_title: t('Risk table', '風險值表'),
+    tbl_features: t('Features and risk values', '特徵與風險值'),
+    tbl_formula: t('risk value = matching {risk} messages ÷ matching messages',
+        '風險值 ＝ 符合且{risk}的則數 ÷ 符合的總則數'),
+    tbl_feature: t('Feature', '特徵'),
+    tbl_name: t('Name', '名稱'),
+    tbl_keywords: t('Keywords', '關鍵字'),
+    tbl_hit: t('Matching', '符合則數'),
+    tbl_risky: t('{risk}', '{risk}則數'),
+    tbl_value: t('Risk value', '風險值'),
+    tbl_data: t('Training messages', '訓練訊息'),
+    tbl_no: t('No.', '編號'),
+    tbl_text: t('Message', '簡訊內容'),
+    tbl_label: t('Label', '標記'),
+    tbl_last: t('Last judged message', '最後判斷的訊息'),
+    tbl_score: t('Risk score', '風險分數'),
+    tbl_result: t('Result', '判斷結果'),
+    tbl_threshold: t('Threshold: risk score ≥ {t} → {risk}', '判斷門檻：風險分數 ≥ {t} → 疑似{risk}'),
+    tbl_none: t('(none)', '（沒有）'),
+    tbl_noMatch: t('no feature matched: risk score 0', '沒有符合任何特徵：風險分數 0'),
+    close: t('Close', '關閉')
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_lass/index.js"
-/*!***********************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_lass/index.js ***!
-  \***********************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const ml5 = __webpack_require__(/*! ml5 */ "./node_modules/ml5/dist/ml5.min.js");
+// const ml5 = require('ml5');  // new/ 注入版不需要
 const menuIconURI = null;
 const blockIconURI = null;
 
@@ -89668,649 +94451,720 @@ const LASS_URI = AIRBOX_RELAY_URL + '?device_id=';
 const AIRBOX_FINDER_URL = 'https://andrewyang92.github.io/osep_web_serial/airbox/';
 const AQI_URI = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=0ef90d4c-45c1-4b11-b8cc-b9a28b142096';
 const WERTHER_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?format=JSON&Authorization=';
+
 let theLocale = null;
 
 // 比對地點名稱用：去掉空白、英文不分大小寫、「臺」「台」視為相同
 function normalizeName(s) {
-  return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
+    return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
 }
+
 class gasoLASS {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.comm = runtime.ioDevices.comm;
-    this.session = null;
-    this.runtime.registerPeripheralExtension('gasoLASS', this);
-    this.reporter = null;
-    this.onmessage = this.onmessage.bind(this);
-    this.onclose = this.onclose.bind(this);
-    this.write = this.write.bind(this);
-    this.decoder = new TextDecoder();
-    this.lineBuffer = '';
-    this.LASSData = {};
-    this.fetched = false;
-    this.getEPAStation();
-    this.siteName = ["基隆"];
-    this.EPAData = {};
-    this.weatherData = {};
-  }
-  onclose() {
-    this.session = null;
-  }
-  write(data) {
-    let parser = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-    if (this.session) {
-      return new Promise(resolve => {
-        if (parser) {
-          this.reporter = {
-            parser,
-            resolve
-          };
-        }
-        this.session.write(data);
-      });
+    constructor(runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.comm = runtime.ioDevices.comm;
+        this.session = null;
+        this.runtime.registerPeripheralExtension('gasoLASS', this);
+        this.reporter = null;
+        this.onmessage = this.onmessage.bind(this);
+        this.onclose = this.onclose.bind(this);
+        this.write = this.write.bind(this);
+
+        this.decoder = new TextDecoder();
+        this.lineBuffer = '';
+
+        this.LASSData = {};
+        this.fetched = false;
+
+        this.getEPAStation();
+        this.siteName = ["基隆"];
+        this.EPAData = {};
+
+        this.weatherData = {};
     }
-  }
-  onmessage(data) {
-    const dataStr = this.decoder.decode(data);
-    this.lineBuffer += dataStr;
-    if (this.lineBuffer.indexOf('\n') !== -1) {
-      const lines = this.lineBuffer.split('\n');
-      this.lineBuffer = lines.pop();
-      for (const l of lines) {
-        if (this.reporter) {
-          const _this$reporter = this.reporter,
-            parser = _this$reporter.parser,
-            resolve = _this$reporter.resolve;
-          resolve(parser(l));
-        }
-      }
+
+
+    onclose() {
+        this.session = null;
     }
-  }
-  scan() {
-    this.comm.getDeviceList().then(result => {
-      this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
-    });
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'gasoLASS',
-      name: 'LASS',
-      color1: '#4a90e2',
-      color2: '#4a90e2',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'openEdiGreen',
-        blockType: BlockType.COMMAND,
-        text: msg.openEdiGreen[theLocale]
-      }, {
-        opcode: 'openAirBoxDeviceData',
-        blockType: BlockType.COMMAND,
-        text: msg.openAirBoxDeviceData[theLocale]
-      }, {
-        opcode: 'openAirboxFinder',
-        blockType: BlockType.COMMAND,
-        text: msg.openAirboxFinder[theLocale]
-      }, {
-        // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
-        // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
-        opcode: 'searchDeviceMAC',
-        blockType: BlockType.REPORTER,
-        hideFromPalette: true,
-        arguments: {
-          name: {
-            type: ArgumentType.STRING,
-            defaultValue: '竹林國小'
-          }
-        },
-        text: msg.searchDeviceMAC[theLocale]
-      }, {
-        opcode: 'fetchLASS',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          id: {
-            type: ArgumentType.STRING,
-            defaultValue: "74DA38F208E2"
-          }
-        },
-        text: msg.fetchLASS[theLocale]
-      }, {
-        opcode: 'onLASSReceived',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        arguments: {},
-        text: msg.onLASSReceived[theLocale]
-      }, {
-        opcode: 'parseAttrFromLASS',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          attr: {
-            type: ArgumentType.STRING,
-            menu: 'lassAttrs',
-            defaultValue: 'PM2.5'
-          }
-        },
-        text: msg.parseAttrFromLASS[theLocale]
-      }, "---", {
-        opcode: 'getEPAData',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          siteName: {
-            type: ArgumentType.STRING,
-            menu: 'sitename',
-            defaultValue: "基隆"
-          },
-          attr: {
-            type: ArgumentType.STRING,
-            menu: 'EPAAttrs',
-            defaultValue: 'aqi'
-          }
-        },
-        text: msg.getEPAData[theLocale]
-      }, {
-        opcode: 'EPAStation',
-        blockType: BlockType.REPORTER,
-        text: msg.EPAStation[theLocale]
-      }, "---", {
-        opcode: 'authorization',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          apiKey: {
-            type: ArgumentType.STRING,
-            defaultValue: "API Key"
-          }
-        },
-        text: msg.authorization[theLocale]
-      }, {
-        opcode: 'getWeatherData',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          locationName: {
-            type: ArgumentType.STRING,
-            menu: 'locationName',
-            defaultValue: msg.taipeiCity[theLocale]
-          },
-          forecastTime: {
-            type: ArgumentType.NUMBER,
-            menu: 'forecastTime',
-            defaultValue: '12'
-          },
-          weatherAttrs: {
-            type: ArgumentType.STRING,
-            menu: 'weatherAttrs',
-            defaultValue: msg.Wx[theLocale]
-          }
-        },
-        text: msg.getWeatherData[theLocale]
-      }],
-      menus: {
-        lassAttrs: {
-          acceptReporters: true,
-          items: ["PM2.5", msg.tempc[theLocale], msg.humidity[theLocale], msg.time[theLocale]]
-        },
-        sitename: {
-          acceptReporters: true,
-          items: 'get_sitename_items'
-        },
-        EPAAttrs: {
-          acceptReporters: true,
-          items: [{
-            text: 'AQI',
-            value: 'aqi'
-          }, {
-            text: 'PM2.5',
-            value: 'pm2.5'
-          }, {
-            text: 'PM10',
-            value: 'pm10'
-          }, {
-            text: 'O3',
-            value: 'o3'
-          }, {
-            text: msg.publishTime[theLocale],
-            value: 'publishtime'
-          }]
-        },
-        locationName: {
-          acceptReporters: true,
-          items: [msg.taipeiCity[theLocale], msg.newTaipeiCity[theLocale], msg.taoyuanCity[theLocale], msg.taichungCity[theLocale], msg.tainanCity[theLocale], msg.kaohsiungCity[theLocale], msg.keelungCity[theLocale], msg.hsinchuCounty[theLocale], msg.hsinchuCity[theLocale], msg.miaoliCounty[theLocale], msg.changhuaCounty[theLocale], msg.nantouCounty[theLocale], msg.yunlinCounty[theLocale], msg.chiayiCounty[theLocale], msg.chiayiCity[theLocale], msg.pingtungCounty[theLocale], msg.yilanCounty[theLocale], msg.hualienCounty[theLocale], msg.taitungCounty[theLocale], msg.penghuCounty[theLocale], msg.kinmenCounty[theLocale], msg.lienchiangCounty[theLocale]]
-        },
-        forecastTime: {
-          acceptReporters: true,
-          items: ['12', '24', '36']
-        },
-        weatherAttrs: {
-          acceptReporters: true,
-          items: [msg.Wx[theLocale], msg.MaxT[theLocale], msg.MinT[theLocale], msg.CI[theLocale], msg.PoP[theLocale]]
+
+    write(data, parser = null) {
+        if (this.session) {
+            return new Promise(resolve => {
+                if (parser) {
+                    this.reporter = {
+                        parser,
+                        resolve
+                    };
+                }
+                this.session.write(data);
+            });
         }
-      }
-    };
-  }
-  openEdiGreen() {
-    window.open("https://airbox.edimaxcloud.com/");
-  }
-  openAirBoxDeviceData() {
-    // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
-    window.open(AIRBOX_RELAY_URL);
-  }
-  async fetchLASS(args) {
-    const id = args.id;
-    const url = "".concat(LASS_URI).concat(id);
-    await fetch(url).then(res => {
-      if (res.ok) {
-        res.json().then(json => {
-          var jsonData = JSON.stringify(json);
-          var feeds = JSON.parse(jsonData)["feeds"];
-          var AirBox = feeds.length == 1 ? feeds[0]["AirBox"] : "設備不存在";
-          this.fetched = true;
-          this.LASSData = AirBox;
-          this.runtime.startHats('gasoLASS_onLASSReceived', {});
+    }
+
+    onmessage(data) {
+        const dataStr = this.decoder.decode(data);
+        this.lineBuffer += dataStr;
+        if (this.lineBuffer.indexOf('\n') !== -1) {
+            const lines = this.lineBuffer.split('\n');
+            this.lineBuffer = lines.pop();
+            for (const l of lines) {
+                if (this.reporter) {
+                    const { parser, resolve } = this.reporter;
+                    resolve(parser(l));
+                }
+            }
+        }
+    }
+
+    scan() {
+        this.comm.getDeviceList().then(result => {
+            this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
         });
-      }
-    });
-  }
-
-  // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
-  openAirboxFinder() {
-    window.open(AIRBOX_FINDER_URL);
-  }
-
-  // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
-  // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
-  // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
-  // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
-  searchDeviceMAC(args) {
-    const keyword = normalizeName(args.name);
-    if (!keyword) return '';
-    return this._loadAllAirbox().then(feeds => {
-      const hit = feeds.find(f => normalizeName(f.name) === keyword) || feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) || feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
-      return hit ? hit.device_id : msg.deviceNotFound[theLocale];
-    }).catch(() => msg.deviceNotFound[theLocale]);
-  }
-  _loadAllAirbox() {
-    const now = Date.now();
-    if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
-      return Promise.resolve(this._allAirbox);
     }
-    return fetch(AIRBOX_RELAY_URL).then(res => res.json()).then(data => {
-      this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
-      this._allAirboxTime = now;
-      return this._allAirbox;
-    });
-  }
-  onLASSReceived() {
-    if (this.fetched) return true;
-  }
-  parseAttrFromLASS(args) {
-    var attr = args.attr;
-    console.log(this.LASSData);
-    if (this.fetched) {
-      if (attr == "PM2.5") return this.LASSData["s_d0"];
-      if (attr == msg.tempc[theLocale]) return this.LASSData["s_t0"];
-      if (attr == msg.humidity[theLocale]) return this.LASSData["s_h0"];
-      if (attr == msg.time[theLocale]) {
-        var date = this.LASSData["timestamp"].substring(0, 10);
-        var dateTime = date + " " + this.LASSData["time"];
-        return dateTime;
-      }
-    }
-    return msg.readFromLASSErr[theLocale];
-  }
-  get_sitename_items() {
-    return this.siteName;
-  }
-  async getEPAStation() {
-    try {
-      const res = await fetch(AQI_URI);
-      if (!res.ok) return;
-      const data = await res.json();
-      const records = Array.isArray(data) ? data : data.records || [];
-      for (var i = 0; i < records.length; i++) {
-        var tmpSitename = records[i]["sitename"];
-        if (tmpSitename && this.siteName.indexOf(tmpSitename) === -1) {
-          this.siteName.push(tmpSitename);
+
+    _setLocale() {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+            case 'zh-tw':
+                nowLocale = 'zh-tw';
+                break;
+            default:
+                nowLocale = 'en';
+                break;
         }
-      }
-    } catch (e) {
-      console.warn('getEPAStation failed:', e);
+        return nowLocale;
     }
-  }
-  EPAStation() {
-    var siteName = "";
-    for (var i = 0; i < this.siteName.length; i++) siteName += this.siteName[i] + ", ";
-    return siteName;
-  }
-  async fetchEPAData(siteName, attr) {
-    const res = await fetch(AQI_URI);
-    if (!res.ok) return undefined;
-    const data = await res.json();
-    // 環保署 API 直接回傳陣列，不是 { records: [...] }
-    const records = Array.isArray(data) ? data : data.records || [];
-    for (var i = 0; i < records.length; i++) {
-      if (siteName === records[i]["sitename"]) {
-        return records[i][attr];
-      }
+
+    getInfo() {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'gasoLASS',
+            name: 'LASS',
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'openEdiGreen',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openEdiGreen[theLocale]
+                },
+                {
+                    opcode: 'openAirBoxDeviceData',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirBoxDeviceData[theLocale]
+                },
+                {
+                    opcode: 'openAirboxFinder',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirboxFinder[theLocale]
+                },
+                {
+                    // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
+                    // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
+                    opcode: 'searchDeviceMAC',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true,
+                    arguments: {
+                        name: {
+                            type: ArgumentType.STRING,
+                            defaultValue: '竹林國小'
+                        }
+                    },
+                    text: msg.searchDeviceMAC[theLocale]
+                },
+                {
+                    opcode: 'fetchLASS',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "74DA38F208E2"
+                        }
+                    },
+                    text: msg.fetchLASS[theLocale]
+                },
+                {
+                    opcode: 'onLASSReceived',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    arguments: {},
+                    text: msg.onLASSReceived[theLocale]
+                },
+                {
+                    opcode: 'parseAttrFromLASS',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'lassAttrs',
+                            defaultValue: 'PM2.5'
+                        }
+                    },
+                    text: msg.parseAttrFromLASS[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'getEPAData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        siteName: {
+                            type: ArgumentType.STRING,
+                            menu: 'sitename',
+                            defaultValue: "基隆"
+                        },
+                        attr: {
+                            type: ArgumentType.STRING,
+                            menu: 'EPAAttrs',
+                            defaultValue: 'aqi',
+                        }
+                    },
+                    text: msg.getEPAData[theLocale]
+                },
+                {
+                    opcode: 'EPAStation',
+                    blockType: BlockType.REPORTER,
+                    text: msg.EPAStation[theLocale]
+                },
+                "---",
+                {
+                    opcode: 'authorization',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        apiKey: {
+                            type: ArgumentType.STRING,
+                            defaultValue: "API Key"
+                        }
+                    },
+                    text: msg.authorization[theLocale]
+                },
+                {
+                    opcode: 'getWeatherData',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        locationName: {
+                            type: ArgumentType.STRING,
+                            menu: 'locationName',
+                            defaultValue: msg.taipeiCity[theLocale]
+                        },
+                        forecastTime: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'forecastTime',
+                            defaultValue: '12'
+                        },
+                        weatherAttrs: {
+                            type: ArgumentType.STRING,
+                            menu: 'weatherAttrs',
+                            defaultValue: msg.Wx[theLocale]
+                        }
+                    },
+                    text: msg.getWeatherData[theLocale]
+                },
+            ],
+            menus: {
+                lassAttrs: {
+                    acceptReporters: true,
+                    items: ["PM2.5", msg.tempc[theLocale], msg.humidity[theLocale], msg.time[theLocale]],
+                },
+                sitename: {
+                    acceptReporters: true,
+                    items: 'get_sitename_items',
+                },
+                EPAAttrs: {
+                    acceptReporters: true,
+                    items: [
+                        { text: 'AQI', value: 'aqi' },
+                        { text: 'PM2.5', value: 'pm2.5' },
+                        { text: 'PM10', value: 'pm10' },
+                        { text: 'O3', value: 'o3' },
+                        { text: msg.publishTime[theLocale], value: 'publishtime' }
+                    ]
+                },
+                locationName: {
+                    acceptReporters: true,
+                    items: [
+                        msg.taipeiCity[theLocale],
+                        msg.newTaipeiCity[theLocale],
+                        msg.taoyuanCity[theLocale],
+                        msg.taichungCity[theLocale],
+                        msg.tainanCity[theLocale],
+                        msg.kaohsiungCity[theLocale],
+                        msg.keelungCity[theLocale],
+                        msg.hsinchuCounty[theLocale],
+                        msg.hsinchuCity[theLocale],
+                        msg.miaoliCounty[theLocale],
+                        msg.changhuaCounty[theLocale],
+                        msg.nantouCounty[theLocale],
+                        msg.yunlinCounty[theLocale],
+                        msg.chiayiCounty[theLocale],
+                        msg.chiayiCity[theLocale],
+                        msg.pingtungCounty[theLocale],
+                        msg.yilanCounty[theLocale],
+                        msg.hualienCounty[theLocale],
+                        msg.taitungCounty[theLocale],
+                        msg.penghuCounty[theLocale],
+                        msg.kinmenCounty[theLocale],
+                        msg.lienchiangCounty[theLocale],
+                    ]
+                },
+                forecastTime: {
+                    acceptReporters: true,
+                    items: ['12', '24', '36']
+                },
+                weatherAttrs: {
+                    acceptReporters: true,
+                    items: [msg.Wx[theLocale], msg.MaxT[theLocale], msg.MinT[theLocale], msg.CI[theLocale], msg.PoP[theLocale]]
+                },
+            }
+        };
     }
-    return undefined;
-  }
-  async getEPAData(args) {
-    var siteName = args.siteName;
-    var attr = args.attr;
-    const value = await this.fetchEPAData(siteName, attr);
-    return value !== undefined ? value : '';
-  }
-  authorization(args) {
-    var apiKey = args.apiKey;
-    const url = "".concat(WERTHER_URL).concat(apiKey);
-    fetch(url).then(response => {
-      if (!response.ok) {
-        throw new Error('Network response was not ok');
-      }
-      return response.json();
-    }).then(data => {
-      this.weatherData = data;
-    });
-  }
-  getWeatherData(args) {
-    var locationName = args.locationName;
-    var forecastTime = args.forecastTime;
-    var weatherAttrs = args.weatherAttrs;
-    var locationMap = {
-      [msg.taipeiCity[theLocale]]: 5,
-      [msg.newTaipeiCity[theLocale]]: 1,
-      [msg.taoyuanCity[theLocale]]: 13,
-      [msg.taichungCity[theLocale]]: 11,
-      [msg.tainanCity[theLocale]]: 6,
-      [msg.kaohsiungCity[theLocale]]: 15,
-      [msg.keelungCity[theLocale]]: 18,
-      [msg.hsinchuCounty[theLocale]]: 3,
-      [msg.hsinchuCity[theLocale]]: 4,
-      [msg.miaoliCounty[theLocale]]: 8,
-      [msg.changhuaCounty[theLocale]]: 20,
-      [msg.nantouCounty[theLocale]]: 14,
-      [msg.yunlinCounty[theLocale]]: 9,
-      [msg.chiayiCounty[theLocale]]: 0,
-      [msg.chiayiCity[theLocale]]: 2,
-      [msg.pingtungCounty[theLocale]]: 17,
-      [msg.yilanCounty[theLocale]]: 7,
-      [msg.hualienCounty[theLocale]]: 10,
-      [msg.taitungCounty[theLocale]]: 12,
-      [msg.penghuCounty[theLocale]]: 19,
-      [msg.kinmenCounty[theLocale]]: 16,
-      [msg.lienchiangCounty[theLocale]]: 21
-    };
-    locationName = locationMap[locationName];
-    var forecastTimeMap = {
-      '12': 0,
-      '24': 1,
-      '36': 2
-    };
-    forecastTime = forecastTimeMap[forecastTime];
-    var weatherAttrsMap = {
-      [msg.Wx[theLocale]]: 0,
-      [msg.MaxT[theLocale]]: 4,
-      [msg.MinT[theLocale]]: 2,
-      [msg.CI[theLocale]]: 3,
-      [msg.PoP[theLocale]]: 1
-    };
-    weatherAttrs = weatherAttrsMap[weatherAttrs];
-    var jsonData = JSON.stringify(this.weatherData);
-    var parseData = JSON.parse(jsonData);
-    var wx8 = parseData["records"]["location"][locationName]["weatherElement"][weatherAttrs]["time"][forecastTime]["parameter"]["parameterName"];
-    return wx8;
-  }
+
+    openEdiGreen() {
+        window.open("https://airbox.edimaxcloud.com/");
+    }
+
+    openAirBoxDeviceData() {
+        // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
+        window.open(AIRBOX_RELAY_URL);
+    }
+
+    async fetchLASS(args) {
+        const id = args.id;
+        const url = `${LASS_URI}${id}`;
+
+        await fetch(url).then(res => {
+            if (res.ok) {
+                res.json().then(json => {
+                    var jsonData = JSON.stringify(json);
+                    var feeds = JSON.parse(jsonData)["feeds"]
+                    var AirBox = feeds.length == 1 ? feeds[0]["AirBox"] : "設備不存在";
+                    this.fetched = true;
+                    this.LASSData = AirBox;
+                    this.runtime.startHats('gasoLASS_onLASSReceived', {});
+                });
+            }
+        });
+    }
+
+    // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
+    openAirboxFinder() {
+        window.open(AIRBOX_FINDER_URL);
+    }
+
+    // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
+    // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
+    // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
+    // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
+    searchDeviceMAC(args) {
+        const keyword = normalizeName(args.name);
+        if (!keyword) return '';
+        return this._loadAllAirbox()
+            .then(feeds => {
+                const hit = feeds.find(f => normalizeName(f.name) === keyword) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
+                return hit ? hit.device_id : msg.deviceNotFound[theLocale];
+            })
+            .catch(() => msg.deviceNotFound[theLocale]);
+    }
+
+    _loadAllAirbox() {
+        const now = Date.now();
+        if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
+            return Promise.resolve(this._allAirbox);
+        }
+        return fetch(AIRBOX_RELAY_URL)
+            .then(res => res.json())
+            .then(data => {
+                this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
+                this._allAirboxTime = now;
+                return this._allAirbox;
+            });
+    }
+
+    onLASSReceived() {
+        if (this.fetched) return true;
+    }
+
+    parseAttrFromLASS(args) {
+        var attr = args.attr;
+        console.log(this.LASSData);
+        if (this.fetched) {
+            if (attr == "PM2.5")
+                return this.LASSData["s_d0"];
+            if (attr == msg.tempc[theLocale])
+                return this.LASSData["s_t0"];
+            if (attr == msg.humidity[theLocale])
+                return this.LASSData["s_h0"];
+            if (attr == msg.time[theLocale]) {
+                var date = this.LASSData["timestamp"].substring(0, 10);
+                var dateTime = date + " " + this.LASSData["time"];
+                return dateTime;
+            }
+        }
+        return msg.readFromLASSErr[theLocale];
+    }
+
+    get_sitename_items() {
+        return this.siteName;
+    }
+
+    async getEPAStation() {
+        try {
+            const res = await fetch(AQI_URI);
+            if (!res.ok) return;
+
+            const data = await res.json();
+            const records = Array.isArray(data) ? data : (data.records || []);
+            for (var i = 0; i < records.length; i++) {
+                var tmpSitename = records[i]["sitename"];
+                if (tmpSitename && this.siteName.indexOf(tmpSitename) === -1) {
+                    this.siteName.push(tmpSitename);
+                }
+            }
+        } catch (e) {
+            console.warn('getEPAStation failed:', e);
+        }
+    }
+
+    EPAStation() {
+        var siteName = "";
+        for (var i = 0; i < this.siteName.length; i++)
+            siteName += this.siteName[i] + ", ";
+        return siteName;
+    }
+
+    async fetchEPAData(siteName, attr) {
+        const res = await fetch(AQI_URI);
+        if (!res.ok) return undefined;
+        const data = await res.json();
+        // 環保署 API 直接回傳陣列，不是 { records: [...] }
+        const records = Array.isArray(data) ? data : (data.records || []);
+        for (var i = 0; i < records.length; i++) {
+            if (siteName === records[i]["sitename"]) {
+                return records[i][attr];
+            }
+        }
+        return undefined;
+    }
+
+    async getEPAData(args) {
+        var siteName = args.siteName;
+        var attr = args.attr;
+        const value = await this.fetchEPAData(siteName, attr);
+        return value !== undefined ? value : '';
+    }
+
+    authorization(args) {
+        var apiKey = args.apiKey;
+        const url = `${WERTHER_URL}${apiKey}`;
+
+        fetch(url)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+                return response.json();
+            })
+            .then(data => {
+                this.weatherData = data;
+            });
+    }
+
+    getWeatherData(args) {
+        var locationName = args.locationName;
+        var forecastTime = args.forecastTime;
+        var weatherAttrs = args.weatherAttrs;
+
+        var locationMap = {
+            [msg.taipeiCity[theLocale]]: 5,
+            [msg.newTaipeiCity[theLocale]]: 1,
+            [msg.taoyuanCity[theLocale]]: 13,
+            [msg.taichungCity[theLocale]]: 11,
+            [msg.tainanCity[theLocale]]: 6,
+            [msg.kaohsiungCity[theLocale]]: 15,
+            [msg.keelungCity[theLocale]]: 18,
+            [msg.hsinchuCounty[theLocale]]: 3,
+            [msg.hsinchuCity[theLocale]]: 4,
+            [msg.miaoliCounty[theLocale]]: 8,
+            [msg.changhuaCounty[theLocale]]: 20,
+            [msg.nantouCounty[theLocale]]: 14,
+            [msg.yunlinCounty[theLocale]]: 9,
+            [msg.chiayiCounty[theLocale]]: 0,
+            [msg.chiayiCity[theLocale]]: 2,
+            [msg.pingtungCounty[theLocale]]: 17,
+            [msg.yilanCounty[theLocale]]: 7,
+            [msg.hualienCounty[theLocale]]: 10,
+            [msg.taitungCounty[theLocale]]: 12,
+            [msg.penghuCounty[theLocale]]: 19,
+            [msg.kinmenCounty[theLocale]]: 16,
+            [msg.lienchiangCounty[theLocale]]: 21
+        };
+
+        locationName = locationMap[locationName];
+
+        var forecastTimeMap = {
+            '12': 0,
+            '24': 1,
+            '36': 2,
+        };
+
+        forecastTime = forecastTimeMap[forecastTime];
+
+        var weatherAttrsMap = {
+            [msg.Wx[theLocale]]: 0,
+            [msg.MaxT[theLocale]]: 4,
+            [msg.MinT[theLocale]]: 2,
+            [msg.CI[theLocale]]: 3,
+            [msg.PoP[theLocale]]: 1
+        };
+
+        weatherAttrs = weatherAttrsMap[weatherAttrs];
+
+        var jsonData = JSON.stringify(this.weatherData);
+        var parseData = JSON.parse(jsonData);
+
+        var wx8 = parseData["records"]["location"][locationName]["weatherElement"][weatherAttrs]["time"][forecastTime]["parameter"]["parameterName"];
+
+        return wx8;
+    }
 }
+
 module.exports = gasoLASS;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_lass/translation.js ***!
-  \*****************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   CI: () => (/* binding */ CI),
-/* harmony export */   EPAStation: () => (/* binding */ EPAStation),
-/* harmony export */   MaxT: () => (/* binding */ MaxT),
-/* harmony export */   MinT: () => (/* binding */ MinT),
-/* harmony export */   PoP: () => (/* binding */ PoP),
-/* harmony export */   Wx: () => (/* binding */ Wx),
-/* harmony export */   authorization: () => (/* binding */ authorization),
-/* harmony export */   changhuaCounty: () => (/* binding */ changhuaCounty),
-/* harmony export */   chiayiCity: () => (/* binding */ chiayiCity),
-/* harmony export */   chiayiCounty: () => (/* binding */ chiayiCounty),
-/* harmony export */   deviceNotFound: () => (/* binding */ deviceNotFound),
-/* harmony export */   fetchLASS: () => (/* binding */ fetchLASS),
-/* harmony export */   getEPAData: () => (/* binding */ getEPAData),
-/* harmony export */   getWeatherData: () => (/* binding */ getWeatherData),
-/* harmony export */   hsinchuCity: () => (/* binding */ hsinchuCity),
-/* harmony export */   hsinchuCounty: () => (/* binding */ hsinchuCounty),
-/* harmony export */   hualienCounty: () => (/* binding */ hualienCounty),
-/* harmony export */   humidity: () => (/* binding */ humidity),
-/* harmony export */   kaohsiungCity: () => (/* binding */ kaohsiungCity),
-/* harmony export */   keelungCity: () => (/* binding */ keelungCity),
-/* harmony export */   kinmenCounty: () => (/* binding */ kinmenCounty),
-/* harmony export */   lienchiangCounty: () => (/* binding */ lienchiangCounty),
-/* harmony export */   miaoliCounty: () => (/* binding */ miaoliCounty),
-/* harmony export */   nantouCounty: () => (/* binding */ nantouCounty),
-/* harmony export */   newTaipeiCity: () => (/* binding */ newTaipeiCity),
-/* harmony export */   onLASSReceived: () => (/* binding */ onLASSReceived),
-/* harmony export */   openAirBoxDeviceData: () => (/* binding */ openAirBoxDeviceData),
-/* harmony export */   openAirboxFinder: () => (/* binding */ openAirboxFinder),
-/* harmony export */   openEdiGreen: () => (/* binding */ openEdiGreen),
-/* harmony export */   parseAttrFromLASS: () => (/* binding */ parseAttrFromLASS),
-/* harmony export */   penghuCounty: () => (/* binding */ penghuCounty),
-/* harmony export */   pingtungCounty: () => (/* binding */ pingtungCounty),
-/* harmony export */   publishTime: () => (/* binding */ publishTime),
-/* harmony export */   readFromLASSErr: () => (/* binding */ readFromLASSErr),
-/* harmony export */   searchDeviceMAC: () => (/* binding */ searchDeviceMAC),
-/* harmony export */   taichungCity: () => (/* binding */ taichungCity),
-/* harmony export */   tainanCity: () => (/* binding */ tainanCity),
-/* harmony export */   taipeiCity: () => (/* binding */ taipeiCity),
-/* harmony export */   taitungCounty: () => (/* binding */ taitungCounty),
-/* harmony export */   taoyuanCity: () => (/* binding */ taoyuanCity),
-/* harmony export */   tempc: () => (/* binding */ tempc),
-/* harmony export */   time: () => (/* binding */ time),
-/* harmony export */   yilanCounty: () => (/* binding */ yilanCounty),
-/* harmony export */   yunlinCounty: () => (/* binding */ yunlinCounty)
-/* harmony export */ });
-const openEdiGreen = {
-  'en': 'Open the EdiGreen AirBox website',
-  'zh-tw': '開啟 EdiGreen 空氣盒子網站'
+exports.openEdiGreen = {
+    'en': 'Open the EdiGreen AirBox website',
+    'zh-tw': '開啟 EdiGreen 空氣盒子網站'
 };
-const openAirBoxDeviceData = {
-  'en': 'Open the AirBox device data',
-  'zh-tw': '開啟空氣盒子設備資料'
+
+exports.openAirBoxDeviceData = {
+    'en': 'Open the AirBox device data',
+    'zh-tw': '開啟空氣盒子設備資料'
 };
-const fetchLASS = {
-  'en': 'LASS Device [id]',
-  'zh-tw': 'LASS 設備編號 [id]'
+
+exports.fetchLASS = {
+    'en': 'LASS Device [id]',
+    'zh-tw': 'LASS 設備編號 [id]'
 };
-const onLASSReceived = {
-  'en': 'When data is received from LASS',
-  'zh-tw': '當收到 LASS 資料時'
+
+exports.onLASSReceived = {
+    'en': 'When data is received from LASS',
+    'zh-tw': '當收到 LASS 資料時'
 };
-const parseAttrFromLASS = {
-  'en': 'LASS read [attr]',
-  'zh-tw': 'LASS 讀取 [attr]'
+
+exports.parseAttrFromLASS = {
+    'en': 'LASS read [attr]',
+    'zh-tw': 'LASS 讀取 [attr]'
 };
-const EPAStation = {
-  'en': 'EPA Station',
-  'zh-tw': '環保署測站'
+
+exports.EPAStation = {
+    'en': 'EPA Station',
+    'zh-tw': '環保署測站'
 };
-const readFromLASSErr = {
-  'en': 'Error： Data does not exist',
-  'zh-tw': '錯誤： 資料不存在'
+
+exports.readFromLASSErr = {
+    'en': 'Error： Data does not exist',
+    'zh-tw': '錯誤： 資料不存在',
 };
-const tempc = {
-  'en': 'Temperature (°C)',
-  'zh-tw': '溫度 °C'
+
+exports.tempc = {
+    'en': 'Temperature (°C)',
+    'zh-tw': '溫度 °C'
 };
-const humidity = {
-  'en': 'Humidity (%)',
-  'zh-tw': '濕度 %'
+
+exports.humidity = {
+    'en': 'Humidity (%)',
+    'zh-tw': '濕度 %'
 };
-const publishTime = {
-  'en': 'Publish Time',
-  'zh-tw': '發佈時間'
+
+
+exports.publishTime = {
+    'en': 'Publish Time',
+    'zh-tw': '發佈時間'
 };
-const getEPAData = {
-  'en': 'LASS AQI city [siteName] read [attr]',
-  'zh-tw': '環保署測站 [siteName] 讀取 [attr]'
+
+exports.getEPAData = {
+    'en': 'LASS AQI city [siteName] read [attr]',
+    'zh-tw': '環保署測站 [siteName] 讀取 [attr]'
 };
-const time = {
-  'en': 'Date and Time',
-  'zh-tw': '日期與時間'
+
+exports.time = {
+    'en': 'Date and Time',
+    'zh-tw': '日期與時間'
+}
+
+exports.authorization = {
+    'en': 'Open weather data platform authorization key[apiKey]',
+    'zh-tw': '氣象開放資料平臺的授權碼[apiKey]'
+}
+
+exports.getWeatherData = {
+    'en': 'Query the weather forecast for [locationName] in the next [forecastTime] hours with [weatherAttrs]',
+    'zh-tw': '查詢[locationName] 未來 [forecastTime] 小時 [weatherAttrs] 的天氣預報'
+}
+
+exports.taipeiCity = {
+    'en': 'Taipei City',
+    'zh-tw': '臺北市'
 };
-const authorization = {
-  'en': 'Open weather data platform authorization key[apiKey]',
-  'zh-tw': '氣象開放資料平臺的授權碼[apiKey]'
+
+exports.kaohsiungCity = {
+    'en': 'Kaohsiung City',
+    'zh-tw': '高雄市'
 };
-const getWeatherData = {
-  'en': 'Query the weather forecast for [locationName] in the next [forecastTime] hours with [weatherAttrs]',
-  'zh-tw': '查詢[locationName] 未來 [forecastTime] 小時 [weatherAttrs] 的天氣預報'
+
+exports.newTaipeiCity = {
+    'en': 'New Taipei City',
+    'zh-tw': '新北市'
 };
-const taipeiCity = {
-  'en': 'Taipei City',
-  'zh-tw': '臺北市'
+
+exports.taichungCity = {
+    'en': 'Taichung City',
+    'zh-tw': '臺中市'
 };
-const kaohsiungCity = {
-  'en': 'Kaohsiung City',
-  'zh-tw': '高雄市'
+
+exports.tainanCity = {
+    'en': 'Tainan City',
+    'zh-tw': '臺南市'
 };
-const newTaipeiCity = {
-  'en': 'New Taipei City',
-  'zh-tw': '新北市'
+
+exports.taoyuanCity = {
+    'en': 'Taoyuan City',
+    'zh-tw': '桃園市'
 };
-const taichungCity = {
-  'en': 'Taichung City',
-  'zh-tw': '臺中市'
+
+exports.keelungCity = {
+    'en': 'Keelung City',
+    'zh-tw': '基隆市'
 };
-const tainanCity = {
-  'en': 'Tainan City',
-  'zh-tw': '臺南市'
+
+exports.hsinchuCity = {
+    'en': 'Hsinchu City',
+    'zh-tw': '新竹市'
 };
-const taoyuanCity = {
-  'en': 'Taoyuan City',
-  'zh-tw': '桃園市'
+
+exports.chiayiCity = {
+    'en': 'Chiayi City',
+    'zh-tw': '嘉義市'
 };
-const keelungCity = {
-  'en': 'Keelung City',
-  'zh-tw': '基隆市'
+
+exports.yilanCounty = {
+    'en': 'Yilan County',
+    'zh-tw': '宜蘭縣'
 };
-const hsinchuCity = {
-  'en': 'Hsinchu City',
-  'zh-tw': '新竹市'
+
+exports.hsinchuCounty = {
+    'en': 'Hsinchu County',
+    'zh-tw': '新竹縣'
 };
-const chiayiCity = {
-  'en': 'Chiayi City',
-  'zh-tw': '嘉義市'
+
+exports.miaoliCounty = {
+    'en': 'Miaoli County',
+    'zh-tw': '苗栗縣'
 };
-const yilanCounty = {
-  'en': 'Yilan County',
-  'zh-tw': '宜蘭縣'
+
+exports.changhuaCounty = {
+    'en': 'Changhua County',
+    'zh-tw': '彰化縣'
 };
-const hsinchuCounty = {
-  'en': 'Hsinchu County',
-  'zh-tw': '新竹縣'
+
+exports.nantouCounty = {
+    'en': 'Nantou County',
+    'zh-tw': '南投縣'
 };
-const miaoliCounty = {
-  'en': 'Miaoli County',
-  'zh-tw': '苗栗縣'
+
+exports.yunlinCounty = {
+    'en': 'Yunlin County',
+    'zh-tw': '雲林縣'
 };
-const changhuaCounty = {
-  'en': 'Changhua County',
-  'zh-tw': '彰化縣'
+
+exports.chiayiCounty = {
+    'en': 'Chiayi County',
+    'zh-tw': '嘉義縣'
 };
-const nantouCounty = {
-  'en': 'Nantou County',
-  'zh-tw': '南投縣'
+
+exports.pingtungCounty = {
+    'en': 'Pingtung County',
+    'zh-tw': '屏東縣'
 };
-const yunlinCounty = {
-  'en': 'Yunlin County',
-  'zh-tw': '雲林縣'
+
+exports.taitungCounty = {
+    'en': 'Taitung County',
+    'zh-tw': '臺東縣'
 };
-const chiayiCounty = {
-  'en': 'Chiayi County',
-  'zh-tw': '嘉義縣'
+
+exports.hualienCounty = {
+    'en': 'Hualien County',
+    'zh-tw': '花蓮縣'
 };
-const pingtungCounty = {
-  'en': 'Pingtung County',
-  'zh-tw': '屏東縣'
+
+exports.penghuCounty = {
+    'en': 'Penghu County',
+    'zh-tw': '澎湖縣'
 };
-const taitungCounty = {
-  'en': 'Taitung County',
-  'zh-tw': '臺東縣'
+
+exports.kinmenCounty = {
+    'en': 'Kinmen County',
+    'zh-tw': '金門縣'
 };
-const hualienCounty = {
-  'en': 'Hualien County',
-  'zh-tw': '花蓮縣'
+
+exports.lienchiangCounty = {
+    'en': 'Lienchiang County',
+    'zh-tw': '連江縣'
 };
-const penghuCounty = {
-  'en': 'Penghu County',
-  'zh-tw': '澎湖縣'
-};
-const kinmenCounty = {
-  'en': 'Kinmen County',
-  'zh-tw': '金門縣'
-};
-const lienchiangCounty = {
-  'en': 'Lienchiang County',
-  'zh-tw': '連江縣'
-};
-const Wx = {
-  'en': 'Weather Phenomenon',
-  'zh-tw': '天氣現象'
-};
-const MaxT = {
-  'en': '	Maximum Temperature',
-  'zh-tw': '最高溫度'
-};
-const MinT = {
-  'en': 'Minimum Temperature',
-  'zh-tw': '最低溫度'
-};
-const CI = {
-  'en': 'Comfort',
-  'zh-tw': '舒適度'
-};
-const PoP = {
-  'en': 'Rainfall Probability',
-  'zh-tw': '降雨機率'
-};
+
+exports.Wx = {
+    'en': 'Weather Phenomenon',
+    'zh-tw': '天氣現象'
+}
+
+exports.MaxT = {
+    'en': '	Maximum Temperature',
+    'zh-tw': '最高溫度'
+}
+
+exports.MinT = {
+    'en': 'Minimum Temperature',
+    'zh-tw': '最低溫度'
+}
+
+exports.CI = {
+    'en': 'Comfort',
+    'zh-tw': '舒適度'
+}
+
+exports.PoP = {
+    'en': 'Rainfall Probability',
+    'zh-tw': '降雨機率'
+}
 // 2026-11-27 Andrew Yang：用地點名稱查空氣盒子的設備編號（MAC）
-const searchDeviceMAC = {
-  'en': 'device ID of AirBox at [name]',
-  'zh-tw': '地點 [name] 空氣盒子的設備編號'
+exports.searchDeviceMAC = {
+    'en': 'device ID of AirBox at [name]',
+    'zh-tw': '地點 [name] 空氣盒子的設備編號'
 };
-const deviceNotFound = {
-  'en': 'not found',
-  'zh-tw': '找不到'
+
+exports.deviceNotFound = {
+    'en': 'not found',
+    'zh-tw': '找不到'
 };
 
 // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站
-const openAirboxFinder = {
-  'en': 'Look up AirBox device IDs',
-  'zh-tw': '空氣盒子設備編號查詢'
+exports.openAirboxFinder = {
+    'en': 'Look up AirBox device IDs',
+    'zh-tw': '空氣盒子設備編號查詢'
 };
+
 
 /***/ },
 
@@ -101162,10 +106016,8 @@ const seturl = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js"
-/*!*************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js ***!
-  \*************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
@@ -101174,6 +106026,7 @@ const Cast = __webpack_require__(/*! ../../util/cast.js */ "./node_modules/scrat
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const Video = __webpack_require__(/*! ../../io/video */ "./node_modules/scratch-vm/src/io/video.js");
 const StageLayering = __webpack_require__(/*! ../../engine/stage-layering */ "./node_modules/scratch-vm/src/engine/stage-layering.js");
+
 const jsQR = __webpack_require__(/*! jsqr */ "./node_modules/jsqr/dist/jsQR.js"); //https://github.com/cozmo/jsQR
 const encoding = __webpack_require__(/*! encoding-japanese */ "./node_modules/encoding-japanese/src/index.js"); //https://github.com/polygonplanet/encoding.js
 // 2026-11-29 Andrew Yang 修正（原作者 Sugiura Lab，切換鏡頭積木 estea chen）：
@@ -101183,117 +106036,122 @@ const encoding = __webpack_require__(/*! encoding-japanese */ "./node_modules/en
 const qrCore = __webpack_require__(/*! ./qr-core */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js");
 // 2026-11-29 改用 zxing-wasm（CDN 載入，讀得到發票這類小又密、好幾個並排的 QR Code）；載入失敗時用 jsQR
 const qrLoader = __webpack_require__(/*! ./qr-loader */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js");
+
 const blockIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDQwIDQwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjQwcHgiIGhlaWdodD0iNDBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8cmVjdCB3aWR0aD0iMzgiIGhlaWdodD0iMzgiIHN0eWxlPSJmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7IiB4PSIxIiB5PSIxIi8+CiAgPGcgdHJhbnNmb3JtPSJtYXRyaXgoMC4wNjQ0NTMsIDAsIDAsIDAuMDY0NDUzLCAzLjUwMDAzMSwgMy41MDAwMzEpIj4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMCwwdjIzMy43MzloMjMzLjczOVYwSDB6IE0yMDAuMzQ4LDIwMC4zNDhIMzMuMzkxVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cGF0aCBkPSJNMjc4LjI2MSwwdjIzMy43MzlINTEyVjBIMjc4LjI2MXogTTQ3OC42MDksMjAwLjM0OEgzMTEuNjUyVjMzLjM5MWgxNjYuOTU3VjIwMC4zNDh6IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHJlY3QgeD0iMzQ1LjA0MyIgeT0iNjYuNzgzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBhdGggZD0iTTAsMjc4LjI2MVY1MTJoMjMzLjczOVYyNzguMjYxSDB6IE0yMDAuMzQ4LDQ3OC42MDlIMzMuMzkxVjMxMS42NTJoMTY2Ljk1N1Y0NzguNjA5eiIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjY2Ljc4MyIgeT0iMzQ1LjA0MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iMzQ1LjA0MywzMTEuNjUyIDM0NS4wNDMsMjc4LjI2MSAyNzguMjYxLDI3OC4yNjEgMjc4LjI2MSw1MTIgMzQ1LjA0Myw1MTIgMzQ1LjA0Myw0NzguNjA5IDMxMS42NTIsNDc4LjYwOSAmIzEwOyYjOTsmIzk7JiM5OzMxMS42NTIsNDExLjgyNiAzNDUuMDQzLDQxMS44MjYgMzQ1LjA0MywzNzguNDM1IDMxMS42NTIsMzc4LjQzNSAzMTEuNjUyLDMxMS42NTIgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSI0NzguNjA5IiB5PSIyNzguMjYxIiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxwb2x5Z29uIHBvaW50cz0iNDc4LjYwOSwzNTYuMTc0IDQ3OC42MDksNDc4LjYwOSA0NDUuMjE3LDQ3OC42MDkgNDQ1LjIxNyw1MTIgNTEyLDUxMiA1MTIsMzU2LjE3NCAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGc+CiAgICAgIDxnPgogICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjI3OC4yNjEiIHdpZHRoPSI2Ni43ODMiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlOiByZ2IoMCwgMCwgMCk7IHN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgICA8Zz4KICAgICAgPGc+CiAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NDUuMjE3LDM3OC40MzUgNDQ1LjIxNywzNDUuMDQzIDM3OC40MzUsMzQ1LjA0MyAzNzguNDM1LDQ0NS4yMTcgNDQ1LjIxNyw0NDUuMjE3IDQ0NS4yMTcsNDExLjgyNiAmIzEwOyYjOTsmIzk7JiM5OzQxMS44MjYsNDExLjgyNiA0MTEuODI2LDM3OC40MzUgJiM5OyYjOTsiIHN0eWxlPSJzdHJva2U6IHJnYigwLCAwLCAwKTsgc3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgIDwvZz4KICAgIDwvZz4KICAgIDxnPgogICAgICA8Zz4KICAgICAgICA8cmVjdCB4PSIzNzguNDM1IiB5PSI0NzguNjA5IiB3aWR0aD0iMzMuMzkxIiBoZWlnaHQ9IjMzLjM5MSIgc3R5bGU9InN0cm9rZTogcmdiKDAsIDAsIDApOyBzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgPC9nPgogICAgPC9nPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogICAgPGcvPgogIDwvZz4KPC9zdmc+';
+
 const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz4KPHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4PSIwcHgiIHk9IjBweCIgdmlld0JveD0iMCAwIDIwIDIwIiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA1MTIgNTEyOyIgd2lkdGg9IjIwcHgiIGhlaWdodD0iMjBweCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8Zz4KICAgIDxyZWN0IHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgc3R5bGU9InN0cm9rZS13aWR0aDogMHB4OyBmaWxsOiByZ2IoMjU1LCAyNTUsIDI1NSk7Ii8+CiAgICA8ZyB0cmFuc2Zvcm09Im1hdHJpeCgwLjAzNTE1NiwgMCwgMCwgMC4wMzUxNTYsIDEuMDAwMDYzLCAxLjAwMDA2MykiPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0wLDB2MjMzLjczOWgyMzMuNzM5VjBIMHogTTIwMC4zNDgsMjAwLjM0OEgzMy4zOTFWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSI2Ni43ODMiIHk9IjY2Ljc4MyIgd2lkdGg9IjEwMC4xNzQiIGhlaWdodD0iMTAwLjE3NCIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxwYXRoIGQ9Ik0yNzguMjYxLDB2MjMzLjczOUg1MTJWMEgyNzguMjYxeiBNNDc4LjYwOSwyMDAuMzQ4SDMxMS42NTJWMzMuMzkxaDE2Ni45NTdWMjAwLjM0OHoiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cmVjdCB4PSIzNDUuMDQzIiB5PSI2Ni43ODMiIHdpZHRoPSIxMDAuMTc0IiBoZWlnaHQ9IjEwMC4xNzQiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cGF0aCBkPSJNMCwyNzguMjYxVjUxMmgyMzMuNzM5VjI3OC4yNjFIMHogTTIwMC4zNDgsNDc4LjYwOUgzMy4zOTFWMzExLjY1MmgxNjYuOTU3VjQ3OC42MDl6IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iNjYuNzgzIiB5PSIzNDUuMDQzIiB3aWR0aD0iMTAwLjE3NCIgaGVpZ2h0PSIxMDAuMTc0IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSIzNDUuMDQzLDMxMS42NTIgMzQ1LjA0MywyNzguMjYxIDI3OC4yNjEsMjc4LjI2MSAyNzguMjYxLDUxMiAzNDUuMDQzLDUxMiAzNDUuMDQzLDQ3OC42MDkgMzExLjY1Miw0NzguNjA5ICYjMTA7JiM5OyYjOTsmIzk7MzExLjY1Miw0MTEuODI2IDM0NS4wNDMsNDExLjgyNiAzNDUuMDQzLDM3OC40MzUgMzExLjY1MiwzNzguNDM1IDMxMS42NTIsMzExLjY1MiAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjQ3OC42MDkiIHk9IjI3OC4yNjEiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHBvbHlnb24gcG9pbnRzPSI0NzguNjA5LDM1Ni4xNzQgNDc4LjYwOSw0NzguNjA5IDQ0NS4yMTcsNDc4LjYwOSA0NDUuMjE3LDUxMiA1MTIsNTEyIDUxMiwzNTYuMTc0ICYjOTsmIzk7IiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnPgogICAgICAgIDxnPgogICAgICAgICAgPHJlY3QgeD0iMzc4LjQzNSIgeT0iMjc4LjI2MSIgd2lkdGg9IjY2Ljc4MyIgaGVpZ2h0PSIzMy4zOTEiIHN0eWxlPSJzdHJva2Utb3BhY2l0eTogMC4xNTsgZmlsbDogcmdiKDc3LCA3NywgNzcpOyBzdHJva2Utd2lkdGg6IDYuODI2NjhweDsiLz4KICAgICAgICA8L2c+CiAgICAgIDwvZz4KICAgICAgPGc+CiAgICAgICAgPGc+CiAgICAgICAgICA8cG9seWdvbiBwb2ludHM9IjQ0NS4yMTcsMzc4LjQzNSA0NDUuMjE3LDM0NS4wNDMgMzc4LjQzNSwzNDUuMDQzIDM3OC40MzUsNDQ1LjIxNyA0NDUuMjE3LDQ0NS4yMTcgNDQ1LjIxNyw0MTEuODI2ICYjMTA7JiM5OyYjOTsmIzk7NDExLjgyNiw0MTEuODI2IDQxMS44MjYsMzc4LjQzNSAmIzk7JiM5OyIgc3R5bGU9InN0cm9rZS1vcGFjaXR5OiAwLjE1OyBmaWxsOiByZ2IoNzcsIDc3LCA3Nyk7IHN0cm9rZS13aWR0aDogNi44MjY2OHB4OyIvPgogICAgICAgIDwvZz4KICAgICAgPC9nPgogICAgICA8Zz4KICAgICAgICA8Zz4KICAgICAgICAgIDxyZWN0IHg9IjM3OC40MzUiIHk9IjQ3OC42MDkiIHdpZHRoPSIzMy4zOTEiIGhlaWdodD0iMzMuMzkxIiBzdHlsZT0ic3Ryb2tlLW9wYWNpdHk6IDAuMTU7IGZpbGw6IHJnYig3NywgNzcsIDc3KTsgc3Ryb2tlLXdpZHRoOiA2LjgyNjY4cHg7Ii8+CiAgICAgICAgPC9nPgogICAgICA8L2c+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICAgIDxnLz4KICAgICAgPGcvPgogICAgICA8Zy8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=';
+
 const Locales = ['ja', 'ja-Hira', 'en', 'zh-tw'];
+
 const Message = {
-  qrCode: {
-    'ja': 'QRコード',
-    'ja-Hira': 'QRコード',
-    'en': 'QR Code',
-    'zh-tw': '二維條碼'
-  },
-  qrStart: {
-    'ja': '[INPUT]の読み取りを始める',
-    'ja-Hira': '[INPUT]のよみとりをはじめる',
-    'en': 'start scanning [INPUT]',
-    'zh-tw': '開始掃瞄[INPUT]'
-  },
-  qrCameraInput: {
-    'ja': 'カメラ',
-    'ja-Hira': 'カメラ',
-    'en': 'camera',
-    'zh-tw': '相機'
-  },
-  qrStageInput: {
-    'ja': 'ステージ',
-    'ja-Hira': 'ステージ',
-    'en': 'stage',
-    'zh-tw': '舞台'
-  },
-  qrStop: {
-    'ja': '読み取りを止める',
-    'ja-Hira': 'よみとりをとめる',
-    'en': 'stop scanning',
-    'zh-tw': '停止掃瞄'
-  },
-  qrScanning: {
-    'ja': '読み取り中',
-    'ja-Hira': 'よみとりちゅう',
-    'en': 'scanning?',
-    'zh-tw': '掃瞄中?'
-  },
-  qrSetInterval: {
-    'ja': '読み取りの間隔を[INTERVAL]秒にする',
-    'ja-Hira': 'よみとりのかんかくを[INTERVAL]びょうにする',
-    'en': 'set scan interval [INTERVAL] sec',
-    'zh-tw': '設定掃瞄間隔[INTERVAL]秒'
-  },
-  qrData: {
-    'ja': '読み取り結果',
-    'ja-Hira': 'よみとりけっか',
-    'en': 'data',
-    'zh-tw': '條碼內容'
-  },
-  qrASCII: {
-    'ja': '読み取り結果の[INDEX]番目の文字のASCIIコード',
-    'ja-Hira': 'よみとりけっかの[INDEX]ばんめのもじのASCIIコード',
-    'en': 'letter [INDEX] ASCII code of data',
-    'zh-tw': '文字[INDEX]的ASCII碼'
-  },
-  qrCount: {
-    'ja': '読み取ったコードの数',
-    'ja-Hira': 'よみとったコードのかず',
-    'en': 'number of codes',
-    'zh-tw': '條碼數量'
-  },
-  qrDataAt: {
-    'ja': '[INDEX]番目のコードの読み取り結果',
-    'ja-Hira': '[INDEX]ばんめのコードのよみとりけっか',
-    'en': 'data of code [INDEX]',
-    'zh-tw': '第[INDEX]個條碼內容'
-  },
-  qrReset: {
-    'ja': '読み取り結果を消す',
-    'ja-Hira': 'よみとりけっかをけす',
-    'en': 'reset data',
-    'zh-tw': '清除資料'
-  },
-  qrSetCameraTransparency: {
-    'ja': 'カメラの透明度を[TRANSPARENCY]にする',
-    'ja-Hira': 'カメラのとうめいどを[TRANSPARENCY]にする',
-    'en': 'set camera transparency to [TRANSPARENCY]',
-    'zh-tw': '相機透明度設定為[TRANSPARENCY]'
-  },
-  changeUsbWebcam: {
-    'ja': 'カメラを切り替える',
-    'ja-Hira': 'カメラをきりかえる',
-    'en': 'use another camera',
-    'zh-tw': '切換鏡頭'
-  },
-  ue_cam: {
-    'ja': '[WEBCAM]カメラを使う',
-    'ja-Hira': '[WEBCAM]カメラをつかう',
-    'en': 'use the [WEBCAM] camera',
-    'zh-tw': '使用[WEBCAM]鏡頭'
-  },
-  ue_Webcam: {
-    'ja': ['背面', '前面'],
-    'ja-Hira': ['うしろ', 'まえ'],
-    'en': ['back', 'front'],
-    'zh-tw': ['後', '前']
-  },
-  // new/ 注入版（id qrScanner）的積木分類名稱，和原作者的「二維條碼」分開
-  qrScanner: {
-    'ja': 'QRコードスキャナー',
-    'ja-Hira': 'QRコードスキャナー',
-    'en': 'QR Code Scanner',
-    'zh-tw': 'QR Code 掃描'
-  }
+    qrCode : {
+        'ja': 'QRコード',
+        'ja-Hira': 'QRコード',
+        'en': 'QR Code',
+        'zh-tw': '二維條碼'
+    },
+    qrStart : {
+        'ja': '[INPUT]の読み取りを始める',
+        'ja-Hira': '[INPUT]のよみとりをはじめる',
+        'en': 'start scanning [INPUT]',
+        'zh-tw': '開始掃瞄[INPUT]'
+    },
+    qrCameraInput : {
+        'ja': 'カメラ',
+        'ja-Hira': 'カメラ',
+        'en': 'camera',
+        'zh-tw': '相機'
+    },
+    qrStageInput : {
+        'ja': 'ステージ',
+        'ja-Hira': 'ステージ',
+        'en': 'stage',
+        'zh-tw': '舞台'
+    },
+    qrStop : {
+        'ja': '読み取りを止める',
+        'ja-Hira': 'よみとりをとめる',
+        'en': 'stop scanning',
+        'zh-tw': '停止掃瞄'
+    },
+    qrScanning : {
+        'ja': '読み取り中',
+        'ja-Hira': 'よみとりちゅう',
+        'en': 'scanning?',
+        'zh-tw': '掃瞄中?'
+    },
+    qrSetInterval : {
+        'ja': '読み取りの間隔を[INTERVAL]秒にする',
+        'ja-Hira': 'よみとりのかんかくを[INTERVAL]びょうにする',
+        'en': 'set scan interval [INTERVAL] sec',
+        'zh-tw': '設定掃瞄間隔[INTERVAL]秒'
+    },
+    qrData : {
+        'ja': '読み取り結果',
+        'ja-Hira': 'よみとりけっか',
+        'en': 'data',
+        'zh-tw': '條碼內容'
+    },
+    qrASCII : {
+        'ja': '読み取り結果の[INDEX]番目の文字のASCIIコード',
+        'ja-Hira': 'よみとりけっかの[INDEX]ばんめのもじのASCIIコード',
+        'en': 'letter [INDEX] ASCII code of data',
+        'zh-tw': '文字[INDEX]的ASCII碼'
+    },
+    qrCount : {
+        'ja': '読み取ったコードの数',
+        'ja-Hira': 'よみとったコードのかず',
+        'en': 'number of codes',
+        'zh-tw': '條碼數量'
+    },
+    qrDataAt : {
+        'ja': '[INDEX]番目のコードの読み取り結果',
+        'ja-Hira': '[INDEX]ばんめのコードのよみとりけっか',
+        'en': 'data of code [INDEX]',
+        'zh-tw': '第[INDEX]個條碼內容'
+    },
+    qrReset : {
+        'ja': '読み取り結果を消す',
+        'ja-Hira': 'よみとりけっかをけす',
+        'en': 'reset data',
+        'zh-tw': '清除資料'
+    },
+    qrSetCameraTransparency : {
+        'ja': 'カメラの透明度を[TRANSPARENCY]にする',
+        'ja-Hira': 'カメラのとうめいどを[TRANSPARENCY]にする',
+        'en': 'set camera transparency to [TRANSPARENCY]',
+        'zh-tw': '相機透明度設定為[TRANSPARENCY]'
+    },
+    changeUsbWebcam:{
+        'ja': 'カメラを切り替える',
+        'ja-Hira': 'カメラをきりかえる',
+        'en': 'use another camera',
+        'zh-tw': '切換鏡頭'
+    },
+    ue_cam:{
+        'ja': '[WEBCAM]カメラを使う',
+        'ja-Hira': '[WEBCAM]カメラをつかう',
+        'en': 'use the [WEBCAM] camera',
+        'zh-tw': '使用[WEBCAM]鏡頭',
+    },
+    ue_Webcam:{
+        'ja': ['背面', '前面'],
+        'ja-Hira': ['うしろ', 'まえ'],
+        'en': ['back','front'],
+        'zh-tw':['後','前']
+    },
+    // new/ 注入版（id qrScanner）的積木分類名稱，和原作者的「二維條碼」分開
+    qrScanner : {
+        'ja': 'QRコードスキャナー',
+        'ja-Hira': 'QRコードスキャナー',
+        'en': 'QR Code Scanner',
+        'zh-tw': 'QR Code 掃描'
+    }
 };
 
 // ue_cam 選單：後鏡頭、前鏡頭對應的 facingMode
 const FacingModes = ['environment', 'user'];
+
 const DefaultInterval = 300;
 
 // 掃描相機時要求的攝影機寬度（4:3），以及送去辨識的畫面最大寬度
@@ -101302,620 +106160,647 @@ const MaxScanWidth = 1920;
 
 // zxing-wasm 的讀取設定：QR Code（含 Micro QR），反色、旋轉、縮小都試，最多 8 個
 const ZXingOptions = {
-  formats: ['QRCode'],
-  tryHarder: true,
-  tryInvert: true,
-  tryRotate: true,
-  tryDownscale: true,
-  maxNumberOfSymbols: 8
+    formats: ['QRCode'],
+    tryHarder: true,
+    tryInvert: true,
+    tryRotate: true,
+    tryDownscale: true,
+    maxNumberOfSymbols: 8
 };
+
 const DefaultStageWidth = 480;
 const DefaultStageHeight = 360;
+
 const MakerAttributes = {
-  color4f: [0.9, 0.6, 0.2, 0.7],
-  diameter: 5
+    color4f: [0.9, 0.6, 0.2, 0.7],
+    diameter: 5
 };
+
 const Mode = {
-  CAMERA: 1,
-  STAGE: 2
+    CAMERA: 1,
+    STAGE: 2
 };
+
 class Scratch3QRCodeBlocks {
-  constructor(runtime) {
-    this.runtime = runtime;
-    this.locale = this._getViewerLanguageCode();
-    this._scanning = false;
-    this._waiting = false; // 開始掃描相機，正在等攝影機
-    this._timer = null;
-    this._mode = null;
-    this._interval = DefaultInterval;
-    this._data = '';
-    this._binaryData = null;
-    this._codes = []; // 最近一次讀到的所有條碼（由上到下、由左到右）：{text, bytes, corners}
-    this._scanToken = 0; // 停止或重新開始後，還沒讀完的那一次結果不要用
-    this._zxing = null; // zxing-wasm 模組（載入前用 jsQR）
-    this._zxingLoading = null;
-    this._camera = null; // 指定的鏡頭：{deviceId} 或 {facingMode}
-    this._cameraTrack = null; // 已經換成指定鏡頭的畫面
-    this._savedMirror = null; // 開始掃描相機前的鏡像設定，停止時還原
-    this._applying = false; // 正在換攝影機畫面
-    this._transparencyInited = false;
-    this.runtime.on('PROJECT_STOP_ALL', this.qrStop.bind(this));
-    this._penSkinId = this.runtime.renderer.createPenSkin();
-    this._penDrawableId = this.runtime.renderer.createDrawable(StageLayering.SPRITE_LAYER);
-    this.runtime.renderer.updateDrawableProperties(this._penDrawableId, {
-      skinId: this._penSkinId
-    });
-  }
-  getInfo() {
-    // 原作者的設定：這個擴充功能的相機預設不透明（Scratch 預設 50）。
-    // 只在第一次設定，切換語言時重新產生積木不會把使用者設的透明度改回 0
-    const stage = this.runtime.getTargetForStage();
-    if (stage && !this._transparencyInited) {
-      stage.videoTransparency = 0;
-      this._transparencyInited = true;
-    }
-    this.locale = this._getViewerLanguageCode();
-    return {
-      id: 'qrcode',
-      name: Message.qrCode[this.locale],
-      blockIconURI: blockIconURI,
-      menuIconURI: menuIconURI,
-      //docsURI: 'https://',
-      blocks: [{
-        opcode: 'qrStart',
-        text: Message.qrStart[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          INPUT: {
-            type: ArgumentType.STRING,
-            menu: 'inputMenu',
-            defaultValue: Message.qrCameraInput[this.locale]
-          }
-        }
-      }, {
-        opcode: 'changewebcam',
-        text: Message.changeUsbWebcam[this.locale],
-        blockType: BlockType.COMMAND
-      }, {
-        opcode: 'ue_cam',
-        text: Message.ue_cam[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WEBCAM: {
-            menu: 'UE_WEBCAM',
-            type: ArgumentType.STRING,
-            defaultValue: Message.ue_Webcam[this.locale][0]
-          }
-        }
-      }, {
-        opcode: 'qrStop',
-        text: Message.qrStop[this.locale],
-        blockType: BlockType.COMMAND
-      }, {
-        opcode: 'qrSetInterval',
-        text: Message.qrSetInterval[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          INTERVAL: {
-            type: ArgumentType.NUMBER,
-            menu: 'intervalMenu',
-            defaultValue: 0.3
-          }
-        }
-      }, {
-        opcode: 'qrScanning',
-        text: Message.qrScanning[this.locale],
-        blockType: BlockType.BOOLEAN
-      }, '---', {
-        opcode: 'qrData',
-        text: Message.qrData[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'qrASCII',
-        text: Message.qrASCII[this.locale],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          INDEX: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'qrCount',
-        text: Message.qrCount[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'qrDataAt',
-        text: Message.qrDataAt[this.locale],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          INDEX: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'qrReset',
-        text: Message.qrReset[this.locale],
-        blockType: BlockType.COMMAND
-      }, '---', {
-        opcode: 'qrSetCameraTransparency',
-        text: Message.qrSetCameraTransparency[this.locale],
-        arguments: {
-          TRANSPARENCY: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 0
-          }
-        }
-      }],
-      menus: {
-        inputMenu: {
-          acceptReporters: false,
-          items: [Message.qrCameraInput[this.locale], Message.qrStageInput[this.locale]]
-        },
-        intervalMenu: {
-          acceptReporters: false,
-          items: ['0.3', '0.5', '1']
-        },
-        UE_WEBCAM: {
-          acceptReporters: false,
-          items: Message.ue_Webcam[this.locale]
-        }
-      }
-    };
-  }
-  _getViewerLanguageCode() {
-    const locale = formatMessage.setup().locale;
-    if (Locales.includes(locale)) {
-      return locale;
-    }
-    return 'en';
-  }
-  _video() {
-    return this.runtime.ioDevices ? this.runtime.ioDevices.video : null;
-  }
+    constructor (runtime) {
+        this.runtime = runtime;
+        this.locale = this._getViewerLanguageCode();
+        this._scanning = false;
+        this._waiting = false; // 開始掃描相機，正在等攝影機
+        this._timer = null;
+        this._mode = null;
+        this._interval = DefaultInterval;
+        this._data = '';
+        this._binaryData = null;
+        this._codes = []; // 最近一次讀到的所有條碼（由上到下、由左到右）：{text, bytes, corners}
+        this._scanToken = 0; // 停止或重新開始後，還沒讀完的那一次結果不要用
+        this._zxing = null; // zxing-wasm 模組（載入前用 jsQR）
+        this._zxingLoading = null;
+        this._camera = null; // 指定的鏡頭：{deviceId} 或 {facingMode}
+        this._cameraTrack = null; // 已經換成指定鏡頭的畫面
+        this._savedMirror = null; // 開始掃描相機前的鏡像設定，停止時還原
+        this._applying = false; // 正在換攝影機畫面
+        this._transparencyInited = false;
 
-  /** 選單的值 → Mode（不分存檔時的語言） */
-  _inputMode(value) {
-    if (qrCore.matchText(value, Message.qrCameraInput)) return Mode.CAMERA;
-    if (qrCore.matchText(value, Message.qrStageInput)) return Mode.STAGE;
-    return null;
-  }
-  _schedule(fn, ms) {
-    clearTimeout(this._timer);
-    this._timer = setTimeout(fn, ms);
-  }
-  _scan() {
-    this._timer = null;
-    const video = this._video();
-    if (!this._scanning || this._mode == Mode.CAMERA && !(video && video.videoReady)) {
-      this._scanning = false;
-      this._clearMark();
-      return;
-    }
-    let image = null;
-    if (this._mode == Mode.CAMERA) {
-      const provider = video.provider;
-      // 攝影機換成別的畫面（例如其他擴充功能重新開了攝影機）→ 再換回高解析度
-      if (provider && provider._track && provider._track !== this._cameraTrack && !this._applying) {
-        this._applyCamera();
-      }
-      image = this._grabCameraFrame(provider);
-    } else if (this._mode == Mode.STAGE) {
-      image = this._grabStageFrame();
-    }
-    const token = this._scanToken;
-    const started = Date.now();
-    this._detect(image).then(codes => {
-      if (token !== this._scanToken || !this._scanning) return;
-      this._clearMark();
-      if (codes.length > 0) {
-        this._codes = codes;
-        this._data = codes[0].text;
-        this._binaryData = codes[0].bytes;
-        // 橘框移到最上層，免得被 QR Code 角色蓋住
-        const renderer = this.runtime.renderer;
-        if (renderer.setDrawableOrder) {
-          renderer.setDrawableOrder(this._penDrawableId, Infinity, StageLayering.SPRITE_LAYER);
-        }
-        codes.forEach(c => this._drawMark(c.corners, image.width, image.height));
-      }
-      if (this._mode == Mode.STAGE) {
-        this.runtime.renderer.draw();
-      }
-      // 電腦比較慢、一次掃描花很久時，拉長間隔（至少是掃描時間的 2 倍），免得畫面卡住
-      const spent = Date.now() - started;
-      this._schedule(this._scan.bind(this), Math.max(this._interval, spent * 2));
-    });
-  }
+        this.runtime.on('PROJECT_STOP_ALL', this.qrStop.bind(this));
 
-  /**
-   * 讀出畫面裡的條碼：有 zxing-wasm 就用它（一次可讀好幾個），否則用 jsQR（一次一個）
-   * @return {Promise<Array<{text: string, bytes: Array<number>, corners: Array<{x, y}>}>>} 條碼（已排序）
-   */
-  _detect(image) {
-    if (!image) return Promise.resolve([]);
-    if (!this._zxing) return Promise.resolve(this._detectJsQR(image));
-    let imageData = image;
-    if (typeof ImageData !== 'undefined' && !(image instanceof ImageData)) {
-      imageData = new ImageData(image.data, image.width, image.height);
+        this._penSkinId = this.runtime.renderer.createPenSkin();
+        this._penDrawableId = this.runtime.renderer.createDrawable(StageLayering.SPRITE_LAYER);
+        this.runtime.renderer.updateDrawableProperties(this._penDrawableId, {skinId: this._penSkinId});
     }
-    return this._zxing.readBarcodes(imageData, ZXingOptions).then(results => {
-      const codes = results.filter(r => r.isValid !== false).map(r => {
-        const bytes = qrCore.cutAtNull(r.bytes);
-        const p = r.position;
+
+    getInfo () {
+        // 原作者的設定：這個擴充功能的相機預設不透明（Scratch 預設 50）。
+        // 只在第一次設定，切換語言時重新產生積木不會把使用者設的透明度改回 0
+        const stage = this.runtime.getTargetForStage();
+        if (stage && !this._transparencyInited) {
+            stage.videoTransparency = 0;
+            this._transparencyInited = true;
+        }
+
+        this.locale = this._getViewerLanguageCode();
         return {
-          text: r.text || this._decodeBinaryData(bytes, ''),
-          bytes: bytes,
-          corners: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]
-        };
-      });
-      return qrCore.orderCodes(codes);
-    }).catch(err => {
-      console.warn('QR Code: zxing-wasm 讀取失敗，改用 jsQR', err);
-      return this._detectJsQR(image);
-    });
-  }
-  _detectJsQR(image) {
-    let code = null;
-    try {
-      // attemptBoth：白底黑碼、黑底白碼（反色）都讀得到
-      code = jsQR(image.data, image.width, image.height, {
-        inversionAttempts: 'attemptBoth'
-      });
-    } catch (e) {
-      code = null;
-    }
-    if (!code) return [];
-    const bytes = qrCore.cutAtNull(code.binaryData);
-    const l = code.location;
-    return [{
-      text: this._decodeBinaryData(bytes, code.data),
-      bytes: bytes,
-      corners: [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner]
-    }];
-  }
-
-  /**
-   * 舞台畫面（上下翻正）。
-   * 舞台的 WebGL 不保留畫面（preserveDrawingBuffer: false），畫面送出後再讀會是全黑，
-   * 所以先自己重畫一次（不畫橘框，免得框線擋住 QR Code）再立刻讀，讀完畫回有框的畫面
-   * @return {{data: Uint8ClampedArray, width: number, height: number}} 畫面
-   */
-  _grabStageFrame() {
-    const renderer = this.runtime.renderer;
-    const webgl = renderer.gl;
-    renderer.updateDrawableVisible(this._penDrawableId, false);
-    renderer.draw();
-    const width = webgl.drawingBufferWidth;
-    const height = webgl.drawingBufferHeight;
-    const raw = new Uint8Array(width * height * 4);
-    webgl.readPixels(0, 0, width, height, webgl.RGBA, webgl.UNSIGNED_BYTE, raw);
-    renderer.updateDrawableVisible(this._penDrawableId, true);
-    // readPixels 是由下往上，翻成由上往下
-    const data = new Uint8ClampedArray(raw.length);
-    const row = width * 4;
-    for (let y = 0; y < height; y++) {
-      data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
-    }
-    return {
-      data,
-      width,
-      height
+            id: 'qrcode',
+            name: Message.qrCode[this.locale],
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            //docsURI: 'https://',
+            blocks: [
+                {
+                    opcode: 'qrStart',
+                    text: Message.qrStart[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INPUT: {
+                            type: ArgumentType.STRING,
+                            menu: 'inputMenu',
+                            defaultValue: Message.qrCameraInput[this.locale]
+                        }
+                    }
+                },
+                {
+                    opcode:'changewebcam',
+                    text:Message.changeUsbWebcam[this.locale],
+                    blockType:BlockType.COMMAND,
+                },
+                {
+                    opcode:'ue_cam',
+                    text: Message.ue_cam[this.locale],
+                    blockType:BlockType.COMMAND,
+                    arguments: {
+                        WEBCAM: {
+                            menu: 'UE_WEBCAM',
+                            type: ArgumentType.STRING,
+                            defaultValue: Message.ue_Webcam[this.locale][0]
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrStop',
+                    text: Message.qrStop[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                {
+                    opcode: 'qrSetInterval',
+                    text: Message.qrSetInterval[this.locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        INTERVAL: {
+                            type: ArgumentType.NUMBER,
+                            menu: 'intervalMenu',
+                            defaultValue: 0.3
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrScanning',
+                    text: Message.qrScanning[this.locale],
+                    blockType: BlockType.BOOLEAN
+                },
+                '---',
+                {
+                    opcode: 'qrData',
+                    text: Message.qrData[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrASCII',
+                    text: Message.qrASCII[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrCount',
+                    text: Message.qrCount[this.locale],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'qrDataAt',
+                    text: Message.qrDataAt[this.locale],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        INDEX: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        }
+                    }
+                },
+                {
+                    opcode: 'qrReset',
+                    text: Message.qrReset[this.locale],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'qrSetCameraTransparency',
+                    text: Message.qrSetCameraTransparency[this.locale],
+                    arguments: {
+                        TRANSPARENCY: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 0
+                        }
+                    }
+                }
+            ],
+            menus: {
+                inputMenu: {
+                    acceptReporters: false,
+                    items: [Message.qrCameraInput[this.locale], Message.qrStageInput[this.locale]]
+                },
+                intervalMenu: {
+                    acceptReporters: false,
+                    items: ['0.3', '0.5', '1']
+                },
+                UE_WEBCAM: {
+                    acceptReporters: false,
+                    items: Message.ue_Webcam[this.locale]
+                }
+            }
+        }
     };
-  }
 
-  /**
-   * 用攝影機原本的解析度取一張畫面（Scratch 的 getFrame 只有 480×360，發票這類小又密的 QR Code 讀不到）。
-   * 寬度超過 MaxScanWidth 時等比例縮小。取不到時改用 getFrame。
-   * @return {?{data: Uint8ClampedArray, width: number, height: number}} 畫面
-   */
-  _grabCameraFrame(provider) {
-    const v = provider && provider._video;
-    if (v && v.videoWidth > 0 && v.videoHeight > 0 && typeof document !== 'undefined') {
-      const scale = Math.min(1, MaxScanWidth / v.videoWidth);
-      const width = Math.round(v.videoWidth * scale);
-      const height = Math.round(v.videoHeight * scale);
-      if (!this._grabCanvas) {
-        this._grabCanvas = document.createElement('canvas');
-        this._grabContext = this._grabCanvas.getContext('2d', {
-          willReadFrequently: true
+
+    _getViewerLanguageCode () {
+        const locale = formatMessage.setup().locale;
+        if (Locales.includes(locale)) {
+            return locale;
+        }
+        return 'en';
+    }
+
+    _video () {
+        return this.runtime.ioDevices ? this.runtime.ioDevices.video : null;
+    }
+
+    /** 選單的值 → Mode（不分存檔時的語言） */
+    _inputMode (value) {
+        if (qrCore.matchText(value, Message.qrCameraInput)) return Mode.CAMERA;
+        if (qrCore.matchText(value, Message.qrStageInput)) return Mode.STAGE;
+        return null;
+    }
+
+    _schedule (fn, ms) {
+        clearTimeout(this._timer);
+        this._timer = setTimeout(fn, ms);
+    }
+
+    _scan(){
+        this._timer = null;
+        const video = this._video();
+        if(!this._scanning || (this._mode == Mode.CAMERA && !(video && video.videoReady))){
+            this._scanning = false;
+            this._clearMark();
+            return;
+        }
+
+        let image = null;
+        if(this._mode == Mode.CAMERA){
+            const provider = video.provider;
+            // 攝影機換成別的畫面（例如其他擴充功能重新開了攝影機）→ 再換回高解析度
+            if (provider && provider._track && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            image = this._grabCameraFrame(provider);
+        } else if (this._mode == Mode.STAGE){
+            image = this._grabStageFrame();
+        }
+
+        const token = this._scanToken;
+        const started = Date.now();
+        this._detect(image).then(codes => {
+            if (token !== this._scanToken || !this._scanning) return;
+            this._clearMark();
+            if (codes.length > 0) {
+                this._codes = codes;
+                this._data = codes[0].text;
+                this._binaryData = codes[0].bytes;
+                // 橘框移到最上層，免得被 QR Code 角色蓋住
+                const renderer = this.runtime.renderer;
+                if (renderer.setDrawableOrder) {
+                    renderer.setDrawableOrder(this._penDrawableId, Infinity, StageLayering.SPRITE_LAYER);
+                }
+                codes.forEach(c => this._drawMark(c.corners, image.width, image.height));
+            }
+            if (this._mode == Mode.STAGE) {
+                this.runtime.renderer.draw();
+            }
+            // 電腦比較慢、一次掃描花很久時，拉長間隔（至少是掃描時間的 2 倍），免得畫面卡住
+            const spent = Date.now() - started;
+            this._schedule(this._scan.bind(this), Math.max(this._interval, spent * 2));
         });
-      }
-      const canvas = this._grabCanvas;
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      try {
-        this._grabContext.drawImage(v, 0, 0, width, height);
-        return this._grabContext.getImageData(0, 0, width, height);
-      } catch (e) {
-        // 改用 getFrame
-      }
     }
-    const image = this._video().getFrame({
-      format: Video.FORMAT_IMAGE_DATA,
-      dimensions: Video.DIMENSIONS
-    });
-    return image || null;
-  }
 
-  /** 在舞台上畫出條碼的框（corners：畫面座標的四個角，由上往下） */
-  _drawMark(corners, width, height) {
-    const widthScale = DefaultStageWidth / width;
-    const heightScale = DefaultStageHeight / height;
-    const pts = corners.map(p => ({
-      x: (p.x - width / 2) * widthScale,
-      y: (height / 2 - p.y) * heightScale
-    }));
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i];
-      const b = pts[(i + 1) % pts.length];
-      this.runtime.renderer.penLine(this._penSkinId, MakerAttributes, a.x, a.y, b.x, b.y);
+    /**
+     * 讀出畫面裡的條碼：有 zxing-wasm 就用它（一次可讀好幾個），否則用 jsQR（一次一個）
+     * @return {Promise<Array<{text: string, bytes: Array<number>, corners: Array<{x, y}>}>>} 條碼（已排序）
+     */
+    _detect (image) {
+        if (!image) return Promise.resolve([]);
+        if (!this._zxing) return Promise.resolve(this._detectJsQR(image));
+        let imageData = image;
+        if (typeof ImageData !== 'undefined' && !(image instanceof ImageData)) {
+            imageData = new ImageData(image.data, image.width, image.height);
+        }
+        return this._zxing.readBarcodes(imageData, ZXingOptions)
+            .then(results => {
+                const codes = results.filter(r => r.isValid !== false).map(r => {
+                    const bytes = qrCore.cutAtNull(r.bytes);
+                    const p = r.position;
+                    return {
+                        text: r.text || this._decodeBinaryData(bytes, ''),
+                        bytes: bytes,
+                        corners: [p.topLeft, p.topRight, p.bottomRight, p.bottomLeft]
+                    };
+                });
+                return qrCore.orderCodes(codes);
+            })
+            .catch(err => {
+                console.warn('QR Code: zxing-wasm 讀取失敗，改用 jsQR', err);
+                return this._detectJsQR(image);
+            });
     }
-  }
-  _clearMark() {
-    this.runtime.renderer.penClear(this._penSkinId);
-  }
-  _decodeBinaryData(binaryData, fallback) {
-    let detected = false;
-    try {
-      detected = encoding.detect(binaryData);
-    } catch (e) {
-      detected = false;
-    }
-    const decoder = typeof TextDecoder === 'undefined' ? null : TextDecoder;
-    return qrCore.decodeText(binaryData, detected, fallback, decoder);
-  }
-  _getGlobalVideoTransparency() {
-    const stage = this.runtime.getTargetForStage();
-    if (stage) {
-      return stage.videoTransparency;
-    }
-    return 0;
-  }
 
-  /**
-   * 換成 this._camera 指定的鏡頭。
-   * 新版 new/ 的攝影機程式不看 window.now_webcamId，所以這裡自己用 getUserMedia 取得畫面，
-   * 換掉 GUI 攝影機（video provider）的畫面來源；攝影機還沒開時，等開始掃描相機時再換。
-   * @return {Promise<boolean>} 是否換成功
-   */
-  _applyCamera() {
-    const video = this._video();
-    const provider = video && video.provider;
-    if (this._camera) {
-      // 舊版 app/ 的攝影機程式（src/lib/video/camera.js）下次開攝影機時會用這個值
-      window.now_webcamId = this._camera.deviceId || this._camera.facingMode;
+    _detectJsQR (image) {
+        let code = null;
+        try {
+            // attemptBoth：白底黑碼、黑底白碼（反色）都讀得到
+            code = jsQR(image.data, image.width, image.height, {
+                inversionAttempts: 'attemptBoth',
+            });
+        } catch (e) {
+            code = null;
+        }
+        if (!code) return [];
+        const bytes = qrCore.cutAtNull(code.binaryData);
+        const l = code.location;
+        return [{
+            text: this._decodeBinaryData(bytes, code.data),
+            bytes: bytes,
+            corners: [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner]
+        }];
     }
-    if (!provider || !provider.enabled || !provider._video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return Promise.resolve(false);
-    }
-    // Scratch 原本只開 640×480；改開高解析度（4:3，舞台上的預覽才不會變形），小又密的 QR Code 才讀得到。
-    // 攝影機做不到時瀏覽器會給最接近的解析度
-    const constraints = {
-      width: {
-        ideal: CameraWidth
-      },
-      height: {
-        ideal: CameraWidth * 3 / 4
-      },
-      aspectRatio: {
-        ideal: 4 / 3
-      }
-    };
-    if (this._camera && this._camera.deviceId) {
-      constraints.deviceId = {
-        exact: this._camera.deviceId
-      };
-    } else if (this._camera) {
-      constraints.facingMode = this._camera.facingMode;
-    } else if (provider._track && provider._track.getSettings) {
-      // 沒指定鏡頭時沿用目前這顆
-      const now = provider._track.getSettings().deviceId;
-      if (now) constraints.deviceId = {
-        exact: now
-      };
-    }
-    this._applying = true;
-    return navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: constraints
-    }).then(stream => {
-      this._applying = false;
-      const p = video.provider;
-      if (!p || !p.enabled || !p._video) {
-        stream.getTracks().forEach(t => t.stop());
-        return false;
-      }
-      const oldTrack = p._track;
-      p._video.srcObject = stream;
-      const playing = p._video.play();
-      if (playing && playing.catch) playing.catch(() => {});
-      p._track = stream.getVideoTracks()[0];
-      this._cameraTrack = p._track;
-      if (oldTrack && oldTrack !== p._track) oldTrack.stop();
-      return true;
-    }).catch(err => {
-      this._applying = false;
-      // 換不成功就繼續用原本的畫面；記住這個畫面，免得每次掃描都重試
-      const p = video.provider;
-      if (p && p._track) this._cameraTrack = p._track;
-      console.warn('QR Code: 無法切換鏡頭或解析度', err);
-      return false;
-    });
-  }
 
-  /** 開始掃描相機後，等攝影機準備好才開始讀（停止時取消） */
-  _waitCamera() {
-    this._timer = null;
-    if (!this._waiting) return;
-    const video = this._video();
-    if (!video) {
-      this._waiting = false;
-      return;
+    /**
+     * 舞台畫面（上下翻正）。
+     * 舞台的 WebGL 不保留畫面（preserveDrawingBuffer: false），畫面送出後再讀會是全黑，
+     * 所以先自己重畫一次（不畫橘框，免得框線擋住 QR Code）再立刻讀，讀完畫回有框的畫面
+     * @return {{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabStageFrame () {
+        const renderer = this.runtime.renderer;
+        const webgl = renderer.gl;
+        renderer.updateDrawableVisible(this._penDrawableId, false);
+        renderer.draw();
+        const width = webgl.drawingBufferWidth;
+        const height = webgl.drawingBufferHeight;
+        const raw = new Uint8Array(width * height * 4);
+        webgl.readPixels(0, 0, width, height, webgl.RGBA, webgl.UNSIGNED_BYTE, raw);
+        renderer.updateDrawableVisible(this._penDrawableId, true);
+        // readPixels 是由下往上，翻成由上往下
+        const data = new Uint8ClampedArray(raw.length);
+        const row = width * 4;
+        for (let y = 0; y < height; y++) {
+            data.set(raw.subarray((height - 1 - y) * row, (height - y) * row), y * row);
+        }
+        return {data, width, height};
     }
-    if (video.videoReady) {
-      this._waiting = false;
-      this._scanning = true;
-      const provider = video.provider;
-      if (provider && provider._track !== this._cameraTrack && !this._applying) {
-        this._applyCamera();
-      }
-      this._scan();
-    } else {
-      video.enableVideo();
-      this._schedule(this._waitCamera.bind(this), 500);
-    }
-  }
-  _stopScan() {
-    this._scanToken++;
-    clearTimeout(this._timer);
-    this._timer = null;
-    this._scanning = false;
-    this._waiting = false;
-    this._clearMark();
-  }
-  qrStart(args, util) {
-    const mode = this._inputMode(args.INPUT);
-    if (!mode) return;
-    if (this._scanning || this._waiting) {
-      if (mode == this._mode) return;
-      // 相機 ↔ 舞台：先停掉目前的掃描
-      this.qrStop();
-    }
-    this._mode = mode;
-    // 第一次開始掃描時才下載 zxing-wasm（約 1MB）；下載好之前用 jsQR
-    if (!this._zxingLoading) {
-      this._zxingLoading = qrLoader.loadZXing().then(mod => {
-        this._zxing = mod;
-      });
-    }
-    if (this._mode == Mode.CAMERA) {
-      const video = this._video();
-      if (!video) return;
-      if (this._savedMirror === null) this._savedMirror = video.mirror;
-      video.setPreviewGhost(this._getGlobalVideoTransparency());
-      video.mirror = false;
-      video.enableVideo();
-      this._waiting = true;
-      this._waitCamera();
-    } else if (this._mode == Mode.STAGE) {
-      this._scanning = true;
-      this._scan();
-    }
-  }
-  qrStop(args, util) {
-    if (!this._scanning && !this._waiting) {
-      return;
-    }
-    const wasCamera = this._mode == Mode.CAMERA;
-    this._stopScan();
-    // 只關掉掃描相機時開的攝影機（掃舞台時不動攝影機）
-    const video = this._video();
-    if (wasCamera && video) {
-      video.disableVideo();
-      if (this._savedMirror !== null) video.mirror = this._savedMirror;
-      this._savedMirror = null;
-    }
-  }
-  qrSetInterval(args, util) {
-    const sec = Cast.toNumber(args.INTERVAL);
-    // 太短會讓畫面變卡，最短 0.05 秒
-    this._interval = Math.max(50, (sec > 0 ? sec : DefaultInterval / 1000) * 1000);
-  }
-  qrScanning(args, util) {
-    return this._scanning;
-  }
-  qrData(args, util) {
-    return this._data;
-  }
-  qrASCII(args, util) {
-    if (this._data.length == 0 || !this._binaryData || this._binaryData.length == 0) {
-      return 0;
-    }
-    const index = Cast.toNumber(args.INDEX) - 1;
-    if (index < 0 || index >= this._data.length) {
-      return 0;
-    }
-    const encoder = new TextEncoder();
-    const codes = encoder.encode(this._data.charAt(index));
-    if (codes.length != 1 && codes[0] > 127) {
-      return 0;
-    }
-    return codes[0];
-  }
-  qrReset(args, util) {
-    this._data = '';
-    this._binaryData = null;
-    this._codes = [];
-  }
-  qrCount(args, util) {
-    return this._codes.length;
-  }
-  qrDataAt(args, util) {
-    const index = Cast.toNumber(args.INDEX) - 1;
-    const code = this._codes[index];
-    return code ? code.text : '';
-  }
-  qrSetCameraTransparency(args, util) {
-    const transparency = Cast.toNumber(args.TRANSPARENCY);
-    const stage = this.runtime.getTargetForStage();
-    if (stage) {
-      stage.videoTransparency = transparency;
-    }
-    const video = this._video();
-    if (video) video.setPreviewGhost(transparency);
-  }
 
-  /** 切換鏡頭（estea chen）：換成攝影機清單裡的下一顆 */
-  changewebcam() {
-    const video = this._video();
-    const provider = video && video.provider;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
-    const track = provider && provider._track;
-    const settings = track && track.getSettings ? track.getSettings() : {};
-    // 攝影機清單要在取得攝影機權限後才有 deviceId 和名稱，所以每次切換時才讀
-    return navigator.mediaDevices.enumerateDevices().then(devices => {
-      const cameras = devices.filter(d => d.kind == 'videoinput');
-      const current = settings.deviceId || this._camera && this._camera.deviceId || '';
-      const next = qrCore.nextCamera(cameras, current, track ? track.label : '');
-      if (!next) return false;
-      this._camera = {
-        deviceId: next.deviceId
-      };
-      this._cameraTrack = null;
-      return this._applyCamera();
-    }).then(() => {}, err => {
-      console.warn('QR Code: 無法讀取攝影機清單', err);
-    });
-  }
-
-  /** 使用[後／前]鏡頭（estea chen）：用 facingMode 指定 */
-  ue_cam(args) {
-    let facingMode = null;
-    for (let i = 0; i < FacingModes.length; i++) {
-      if (qrCore.matchText(args.WEBCAM, Message.ue_Webcam, i)) {
-        facingMode = FacingModes[i];
-        break;
-      }
+    /**
+     * 用攝影機原本的解析度取一張畫面（Scratch 的 getFrame 只有 480×360，發票這類小又密的 QR Code 讀不到）。
+     * 寬度超過 MaxScanWidth 時等比例縮小。取不到時改用 getFrame。
+     * @return {?{data: Uint8ClampedArray, width: number, height: number}} 畫面
+     */
+    _grabCameraFrame (provider) {
+        const v = provider && provider._video;
+        if (v && v.videoWidth > 0 && v.videoHeight > 0 && typeof document !== 'undefined') {
+            const scale = Math.min(1, MaxScanWidth / v.videoWidth);
+            const width = Math.round(v.videoWidth * scale);
+            const height = Math.round(v.videoHeight * scale);
+            if (!this._grabCanvas) {
+                this._grabCanvas = document.createElement('canvas');
+                this._grabContext = this._grabCanvas.getContext('2d', {willReadFrequently: true});
+            }
+            const canvas = this._grabCanvas;
+            if (canvas.width !== width) canvas.width = width;
+            if (canvas.height !== height) canvas.height = height;
+            try {
+                this._grabContext.drawImage(v, 0, 0, width, height);
+                return this._grabContext.getImageData(0, 0, width, height);
+            } catch (e) {
+                // 改用 getFrame
+            }
+        }
+        const image = this._video().getFrame({
+            format: Video.FORMAT_IMAGE_DATA,
+            dimensions: Video.DIMENSIONS
+        });
+        return image || null;
     }
-    if (!facingMode) return;
-    this._camera = {
-      facingMode: facingMode
-    };
-    this._cameraTrack = null;
-    return this._applyCamera().then(() => {});
-  }
+
+    /** 在舞台上畫出條碼的框（corners：畫面座標的四個角，由上往下） */
+    _drawMark(corners, width, height){
+        const widthScale = DefaultStageWidth / width;
+        const heightScale = DefaultStageHeight / height;
+        const pts = corners.map(p => ({
+            x: (p.x - width / 2) * widthScale,
+            y: (height / 2 - p.y) * heightScale
+        }));
+        for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            this.runtime.renderer.penLine(this._penSkinId, MakerAttributes, a.x, a.y, b.x, b.y);
+        }
+    }
+
+    _clearMark(){
+        this.runtime.renderer.penClear(this._penSkinId);
+    }
+
+    _decodeBinaryData(binaryData, fallback){
+        let detected = false;
+        try {
+            detected = encoding.detect(binaryData);
+        } catch (e) {
+            detected = false;
+        }
+        const decoder = typeof TextDecoder === 'undefined' ? null : TextDecoder;
+        return qrCore.decodeText(binaryData, detected, fallback, decoder);
+    }
+
+    _getGlobalVideoTransparency () {
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            return stage.videoTransparency;
+        }
+        return 0;
+    }
+
+    /**
+     * 換成 this._camera 指定的鏡頭。
+     * 新版 new/ 的攝影機程式不看 window.now_webcamId，所以這裡自己用 getUserMedia 取得畫面，
+     * 換掉 GUI 攝影機（video provider）的畫面來源；攝影機還沒開時，等開始掃描相機時再換。
+     * @return {Promise<boolean>} 是否換成功
+     */
+    _applyCamera () {
+        const video = this._video();
+        const provider = video && video.provider;
+        if (this._camera) {
+            // 舊版 app/ 的攝影機程式（src/lib/video/camera.js）下次開攝影機時會用這個值
+            window.now_webcamId = this._camera.deviceId || this._camera.facingMode;
+        }
+        if (!provider || !provider.enabled || !provider._video ||
+            !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return Promise.resolve(false);
+        }
+        // Scratch 原本只開 640×480；改開高解析度（4:3，舞台上的預覽才不會變形），小又密的 QR Code 才讀得到。
+        // 攝影機做不到時瀏覽器會給最接近的解析度
+        const constraints = {
+            width: {ideal: CameraWidth},
+            height: {ideal: CameraWidth * 3 / 4},
+            aspectRatio: {ideal: 4 / 3}
+        };
+        if (this._camera && this._camera.deviceId) {
+            constraints.deviceId = {exact: this._camera.deviceId};
+        } else if (this._camera) {
+            constraints.facingMode = this._camera.facingMode;
+        } else if (provider._track && provider._track.getSettings) {
+            // 沒指定鏡頭時沿用目前這顆
+            const now = provider._track.getSettings().deviceId;
+            if (now) constraints.deviceId = {exact: now};
+        }
+        this._applying = true;
+        return navigator.mediaDevices.getUserMedia({audio: false, video: constraints}).then(stream => {
+            this._applying = false;
+            const p = video.provider;
+            if (!p || !p.enabled || !p._video) {
+                stream.getTracks().forEach(t => t.stop());
+                return false;
+            }
+            const oldTrack = p._track;
+            p._video.srcObject = stream;
+            const playing = p._video.play();
+            if (playing && playing.catch) playing.catch(() => {});
+            p._track = stream.getVideoTracks()[0];
+            this._cameraTrack = p._track;
+            if (oldTrack && oldTrack !== p._track) oldTrack.stop();
+            return true;
+        })
+            .catch(err => {
+                this._applying = false;
+                // 換不成功就繼續用原本的畫面；記住這個畫面，免得每次掃描都重試
+                const p = video.provider;
+                if (p && p._track) this._cameraTrack = p._track;
+                console.warn('QR Code: 無法切換鏡頭或解析度', err);
+                return false;
+            });
+    }
+
+    /** 開始掃描相機後，等攝影機準備好才開始讀（停止時取消） */
+    _waitCamera () {
+        this._timer = null;
+        if (!this._waiting) return;
+        const video = this._video();
+        if (!video) {
+            this._waiting = false;
+            return;
+        }
+        if (video.videoReady) {
+            this._waiting = false;
+            this._scanning = true;
+            const provider = video.provider;
+            if (provider && provider._track !== this._cameraTrack && !this._applying) {
+                this._applyCamera();
+            }
+            this._scan();
+        } else {
+            video.enableVideo();
+            this._schedule(this._waitCamera.bind(this), 500);
+        }
+    }
+
+    _stopScan () {
+        this._scanToken++;
+        clearTimeout(this._timer);
+        this._timer = null;
+        this._scanning = false;
+        this._waiting = false;
+        this._clearMark();
+    }
+
+    qrStart(args, util) {
+        const mode = this._inputMode(args.INPUT);
+        if (!mode) return;
+        if (this._scanning || this._waiting) {
+            if (mode == this._mode) return;
+            // 相機 ↔ 舞台：先停掉目前的掃描
+            this.qrStop();
+        }
+        this._mode = mode;
+        // 第一次開始掃描時才下載 zxing-wasm（約 1MB）；下載好之前用 jsQR
+        if (!this._zxingLoading) {
+            this._zxingLoading = qrLoader.loadZXing().then(mod => {
+                this._zxing = mod;
+            });
+        }
+
+        if(this._mode == Mode.CAMERA){
+            const video = this._video();
+            if (!video) return;
+            if (this._savedMirror === null) this._savedMirror = video.mirror;
+            video.setPreviewGhost(this._getGlobalVideoTransparency());
+            video.mirror = false;
+            video.enableVideo();
+            this._waiting = true;
+            this._waitCamera();
+        } else if (this._mode == Mode.STAGE){
+            this._scanning = true;
+            this._scan();
+        }
+    }
+
+    qrStop(args, util) {
+        if(!this._scanning && !this._waiting){
+            return;
+        }
+        const wasCamera = this._mode == Mode.CAMERA;
+        this._stopScan();
+        // 只關掉掃描相機時開的攝影機（掃舞台時不動攝影機）
+        const video = this._video();
+        if (wasCamera && video) {
+            video.disableVideo();
+            if (this._savedMirror !== null) video.mirror = this._savedMirror;
+            this._savedMirror = null;
+        }
+    }
+
+    qrSetInterval(args, util){
+        const sec = Cast.toNumber(args.INTERVAL);
+        // 太短會讓畫面變卡，最短 0.05 秒
+        this._interval = Math.max(50, (sec > 0 ? sec : DefaultInterval / 1000) * 1000);
+    }
+
+    qrScanning(args, util){
+        return this._scanning;
+    }
+
+    qrData(args, util) {
+        return this._data;
+    }
+
+    qrASCII(args, util) {
+        if(this._data.length == 0 || !this._binaryData || this._binaryData.length == 0){
+            return 0;
+        }
+        const index = Cast.toNumber(args.INDEX) - 1;
+        if (index < 0 || index >= this._data.length) {
+            return 0;
+        }
+
+        const encoder = new TextEncoder();
+        const codes = encoder.encode(this._data.charAt(index));
+        if(codes.length != 1 && codes[0] > 127){
+            return 0;
+        }
+        return codes[0];
+    }
+
+    qrReset(args, util) {
+        this._data = '';
+        this._binaryData = null;
+        this._codes = [];
+    }
+
+    qrCount(args, util) {
+        return this._codes.length;
+    }
+
+    qrDataAt(args, util) {
+        const index = Cast.toNumber(args.INDEX) - 1;
+        const code = this._codes[index];
+        return code ? code.text : '';
+    }
+
+    qrSetCameraTransparency(args, util) {
+        const transparency = Cast.toNumber(args.TRANSPARENCY);
+        const stage = this.runtime.getTargetForStage();
+        if (stage) {
+            stage.videoTransparency = transparency;
+        }
+        const video = this._video();
+        if (video) video.setPreviewGhost(transparency);
+    }
+
+    /** 切換鏡頭（estea chen）：換成攝影機清單裡的下一顆 */
+    changewebcam(){
+        const video = this._video();
+        const provider = video && video.provider;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        const track = provider && provider._track;
+        const settings = track && track.getSettings ? track.getSettings() : {};
+        // 攝影機清單要在取得攝影機權限後才有 deviceId 和名稱，所以每次切換時才讀
+        return navigator.mediaDevices.enumerateDevices().then(devices => {
+            const cameras = devices.filter(d => d.kind == 'videoinput');
+            const current = settings.deviceId || (this._camera && this._camera.deviceId) || '';
+            const next = qrCore.nextCamera(cameras, current, track ? track.label : '');
+            if (!next) return false;
+            this._camera = {deviceId: next.deviceId};
+            this._cameraTrack = null;
+            return this._applyCamera();
+        })
+            .then(() => {}, err => {
+                console.warn('QR Code: 無法讀取攝影機清單', err);
+            });
+    }
+
+    /** 使用[後／前]鏡頭（estea chen）：用 facingMode 指定 */
+    ue_cam(args){
+        let facingMode = null;
+        for (let i = 0; i < FacingModes.length; i++) {
+            if (qrCore.matchText(args.WEBCAM, Message.ue_Webcam, i)) {
+                facingMode = FacingModes[i];
+                break;
+            }
+        }
+        if (!facingMode) return;
+        this._camera = {facingMode: facingMode};
+        this._cameraTrack = null;
+        return this._applyCamera().then(() => {});
+    }
 }
+
 module.exports = Scratch3QRCodeBlocks;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js"
-/*!***************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-core.js ***!
-  \***************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -101931,19 +106816,20 @@ module.exports = Scratch3QRCodeBlocks;
  * @param {number} [index] texts 是陣列時要比對第幾個
  * @return {boolean} 是否符合
  */
-function matchText(value, texts, index) {
-  const v = String(value).trim().toLowerCase();
-  return Object.keys(texts).some(lang => {
-    const t = typeof index === 'number' ? texts[lang][index] : texts[lang];
-    return typeof t === 'string' && t.toLowerCase() === v;
-  });
+function matchText (value, texts, index) {
+    const v = String(value).trim()
+        .toLowerCase();
+    return Object.keys(texts).some(lang => {
+        const t = typeof index === 'number' ? texts[lang][index] : texts[lang];
+        return typeof t === 'string' && t.toLowerCase() === v;
+    });
 }
 
 /** 去掉 NULL（0）之後的資料（原作者的做法：有些 QR Code 會在結尾補 0） */
-function cutAtNull(bytes) {
-  const list = Array.from(bytes || []);
-  const i = list.indexOf(0);
-  return i === -1 ? list : list.slice(0, i);
+function cutAtNull (bytes) {
+    const list = Array.from(bytes || []);
+    const i = list.indexOf(0);
+    return i === -1 ? list : list.slice(0, i);
 }
 
 /**
@@ -101952,27 +106838,27 @@ function cutAtNull(bytes) {
  * @param {Array<number>} bytes 資料
  * @return {?string} 編碼名稱；無法解碼（BINARY、UTF32 等）時是 null
  */
-function decoderLabel(detected, bytes) {
-  switch (detected) {
+function decoderLabel (detected, bytes) {
+    switch (detected) {
     case 'UTF8':
     case 'ASCII':
-      return 'utf-8';
+        return 'utf-8';
     case 'SJIS':
-      return 'shift_jis';
+        return 'shift_jis';
     case 'EUCJP':
-      return 'euc-jp';
+        return 'euc-jp';
     case 'JIS':
-      return 'iso-2022-jp';
+        return 'iso-2022-jp';
     case 'UTF16BE':
-      return 'utf-16be';
+        return 'utf-16be';
     case 'UTF16LE':
-      return 'utf-16le';
+        return 'utf-16le';
     case 'UTF16':
-      // 有 FF FE（BOM）是 little endian，其他依 UTF-16 預設的 big endian
-      return bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-16be';
+        // 有 FF FE（BOM）是 little endian，其他依 UTF-16 預設的 big endian
+        return bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-16be';
     default:
-      return null;
-  }
+        return null;
+    }
 }
 
 /**
@@ -101983,20 +106869,18 @@ function decoderLabel(detected, bytes) {
  * @param {Function} Decoder TextDecoder
  * @return {string} 文字
  */
-function decodeText(bytes, detected, fallback, Decoder) {
-  const label = decoderLabel(detected, bytes);
-  if (label && Decoder) {
-    try {
-      return new Decoder(label, {
-        fatal: true
-      }).decode(Uint8Array.from(bytes));
-    } catch (e) {
-      // 編碼判斷錯了或瀏覽器不支援這個編碼 → 用 jsQR 的結果
+function decodeText (bytes, detected, fallback, Decoder) {
+    const label = decoderLabel(detected, bytes);
+    if (label && Decoder) {
+        try {
+            return new Decoder(label, {fatal: true}).decode(Uint8Array.from(bytes));
+        } catch (e) {
+            // 編碼判斷錯了或瀏覽器不支援這個編碼 → 用 jsQR 的結果
+        }
     }
-  }
-  if (typeof fallback !== 'string') return '';
-  const i = fallback.indexOf('\u0000');
-  return i === -1 ? fallback : fallback.slice(0, i);
+    if (typeof fallback !== 'string') return '';
+    const i = fallback.indexOf('\u0000');
+    return i === -1 ? fallback : fallback.slice(0, i);
 }
 
 /**
@@ -102006,15 +106890,15 @@ function decodeText(bytes, detected, fallback, Decoder) {
  * @param {string} currentLabel 目前的名稱（可能是空的）
  * @return {?object} 下一顆攝影機；清單是空的時是 null
  */
-function nextCamera(cameras, currentId, currentLabel) {
-  const list = (cameras || []).filter(c => c && c.deviceId);
-  if (list.length === 0) return null;
-  let i = -1;
-  if (currentId) i = list.findIndex(c => c.deviceId === currentId);
-  if (i === -1 && currentLabel) i = list.findIndex(c => c.label === currentLabel);
-  // 不知道目前用哪一顆時，瀏覽器預設的通常是第一顆
-  if (i === -1) i = 0;
-  return list[(i + 1) % list.length];
+function nextCamera (cameras, currentId, currentLabel) {
+    const list = (cameras || []).filter(c => c && c.deviceId);
+    if (list.length === 0) return null;
+    let i = -1;
+    if (currentId) i = list.findIndex(c => c.deviceId === currentId);
+    if (i === -1 && currentLabel) i = list.findIndex(c => c.label === currentLabel);
+    // 不知道目前用哪一顆時，瀏覽器預設的通常是第一顆
+    if (i === -1) i = 0;
+    return list[(i + 1) % list.length];
 }
 
 /**
@@ -102023,39 +106907,32 @@ function nextCamera(cameras, currentId, currentLabel) {
  * @param {Array<{corners: Array<{x: number, y: number}>}>} codes 每個條碼的四個角
  * @return {Array} 排好的新陣列
  */
-function orderCodes(codes) {
-  const info = (codes || []).map(c => {
-    const xs = c.corners.map(p => p.x);
-    const ys = c.corners.map(p => p.y);
-    return {
-      code: c,
-      cx: (Math.min(...xs) + Math.max(...xs)) / 2,
-      cy: (Math.min(...ys) + Math.max(...ys)) / 2,
-      h: Math.max(...ys) - Math.min(...ys)
-    };
-  });
-  info.sort((a, b) => {
-    if (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) / 2) return a.cx - b.cx;
-    return a.cy - b.cy;
-  });
-  return info.map(i => i.code);
+function orderCodes (codes) {
+    const info = (codes || []).map(c => {
+        const xs = c.corners.map(p => p.x);
+        const ys = c.corners.map(p => p.y);
+        return {
+            code: c,
+            cx: (Math.min(...xs) + Math.max(...xs)) / 2,
+            cy: (Math.min(...ys) + Math.max(...ys)) / 2,
+            h: Math.max(...ys) - Math.min(...ys)
+        };
+    });
+    info.sort((a, b) => {
+        if (Math.abs(a.cy - b.cy) < Math.min(a.h, b.h) / 2) return a.cx - b.cx;
+        return a.cy - b.cy;
+    });
+    return info.map(i => i.code);
 }
-module.exports = {
-  matchText,
-  cutAtNull,
-  decoderLabel,
-  decodeText,
-  nextCamera,
-  orderCodes
-};
+
+module.exports = {matchText, cutAtNull, decoderLabel, decodeText, nextCamera, orderCodes};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_qrcode/qr-loader.js ***!
-  \*****************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -102066,14 +106943,15 @@ module.exports = {
  * 不可使用 async/await。
  */
 const ZXING_VERSION = '3.1.7';
-const ZXING_BASE = "https://cdn.jsdelivr.net/npm/zxing-wasm@".concat(ZXING_VERSION, "/dist");
-const ZXING_URL = "".concat(ZXING_BASE, "/es/reader/index.js");
+const ZXING_BASE = `https://cdn.jsdelivr.net/npm/zxing-wasm@${ZXING_VERSION}/dist`;
+const ZXING_URL = `${ZXING_BASE}/es/reader/index.js`;
 
 /** 用動態 import 從 CDN 載入（避開 webpack 打包 ES module 的問題） */
 const defaultImport = url => {
-  const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
-  return dynamicImport(url);
+    const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
+    return dynamicImport(url);
 };
+
 let loading = null;
 
 /**
@@ -102082,27 +106960,27 @@ let loading = null;
  * @return {Promise<?object>} zxing-wasm 模組；失敗時是 null
  */
 const loadZXing = importFn => {
-  if (loading) return loading;
-  loading = (importFn || defaultImport)(ZXING_URL).then(mod => {
-    // wasm 也從同一個 CDN、同一個版本下載
-    const ready = mod.prepareZXingModule({
-      overrides: {
-        locateFile: (path, prefix) => /\.wasm$/.test(path) ? "".concat(ZXING_BASE, "/reader/").concat(path) : prefix + path
-      },
-      fireImmediately: true
-    });
-    return Promise.resolve(ready).then(() => mod);
-  }).catch(err => {
-    console.warn('QR Code: zxing-wasm 載入失敗，改用 jsQR', err);
-    return null;
-  });
-  return loading;
+    if (loading) return loading;
+    loading = (importFn || defaultImport)(ZXING_URL)
+        .then(mod => {
+            // wasm 也從同一個 CDN、同一個版本下載
+            const ready = mod.prepareZXingModule({
+                overrides: {
+                    locateFile: (path, prefix) => (/\.wasm$/.test(path) ? `${ZXING_BASE}/reader/${path}` : prefix + path)
+                },
+                fireImmediately: true
+            });
+            return Promise.resolve(ready).then(() => mod);
+        })
+        .catch(err => {
+            console.warn('QR Code: zxing-wasm 載入失敗，改用 jsQR', err);
+            return null;
+        });
+    return loading;
 };
-module.exports = {
-  loadZXing,
-  ZXING_VERSION,
-  ZXING_URL
-};
+
+module.exports = {loadZXing, ZXING_VERSION, ZXING_URL};
+
 
 /***/ },
 
@@ -107068,10 +111946,8 @@ const SendImageFile = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/index.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/index.js ***!
-  \******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 原始程式：Scratch Foundation（scratch-vm 的 scratch3_text2speech，BSD-3-Clause，Copyright (c) 2016, MIT）
 // Copyright (c) 2026 Andrew Yang（改寫）
@@ -107087,6 +111963,7 @@ const SendImageFile = {
 // 原本 3 塊積木的 opcode、文字（Scratch 官方翻譯）、選單值都不變；語言一樣存在舞台的 textToSpeechLanguage。
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const languageNames = __webpack_require__(/*! scratch-translate-extension-languages */ "./node_modules/scratch-translate-extension-languages/languages.json");
+
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const Cast = __webpack_require__(/*! ../../util/cast */ "./node_modules/scratch-vm/src/util/cast.js");
@@ -107104,8 +111981,9 @@ const fetchWithTimeout = fetchModule.fetchWithTimeout || fetchModule;
 const EXT_ID = 'text2speech';
 const IS_NEW = false;
 const STATE_KEY = 'osep.' + EXT_ID;
-const getLocale = function getLocale() {
-  return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
+
+const getLocale = function () {
+    return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
 };
 
 /**
@@ -107207,1136 +112085,1153 @@ const WELSH_ID = 'cy';
  * @constructor
  */
 class Scratch3Text2SpeechBlocks {
-  constructor(runtime) {
-    /**
-     * The runtime instantiating this block package.
-     * @type {Runtime}
-     */
-    this.runtime = runtime;
+    constructor (runtime) {
+        /**
+         * The runtime instantiating this block package.
+         * @type {Runtime}
+         */
+        this.runtime = runtime;
 
-    /**
-     * Map of soundPlayers by sound id.
-     * @type {Map<string, SoundPlayer>}
-     */
-    this._soundPlayers = new Map();
-    this._stopAllSpeech = this._stopAllSpeech.bind(this);
-    if (this.runtime) {
-      this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
-    }
-    this._onTargetCreated = this._onTargetCreated.bind(this);
-    if (this.runtime) {
-      runtime.on('targetWasCreated', this._onTargetCreated);
-    }
+        /**
+         * Map of soundPlayers by sound id.
+         * @type {Map<string, SoundPlayer>}
+         */
+        this._soundPlayers = new Map();
 
-    /**
-     * A list of all Scratch locales that are supported by the extension.
-     * @type {Array}
-     */
-    this._supportedLocales = this._getSupportedLocales();
-
-    // 瀏覽器內建聲音
-    this._synth = typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
-    this._voices = [];
-    this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
-    this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
-    this._speaking = 0;
-    this._error = '';
-    this._stopToken = 0;
-    this._loadVoices();
-    if (this._synth && this._synth.addEventListener) {
-      this._synth.addEventListener('voiceschanged', () => this._loadVoices());
-    }
-  }
-
-  /**
-   * An object with info for each voice.
-   */
-  get VOICE_INFO() {
-    return {
-      [ALTO_ID]: {
-        name: formatMessage({
-          id: 'text2speech.alto',
-          default: 'alto',
-          description: 'Name for a voice with ambiguous gender.'
-        }),
-        gender: 'female',
-        playbackRate: 1
-      },
-      [TENOR_ID]: {
-        name: formatMessage({
-          id: 'text2speech.tenor',
-          default: 'tenor',
-          description: 'Name for a voice with ambiguous gender.'
-        }),
-        gender: 'male',
-        playbackRate: 1
-      },
-      [SQUEAK_ID]: {
-        name: formatMessage({
-          id: 'text2speech.squeak',
-          default: 'squeak',
-          description: 'Name for a funny voice with a high pitch.'
-        }),
-        gender: 'female',
-        playbackRate: 1.19 // +3 semitones
-      },
-      [GIANT_ID]: {
-        name: formatMessage({
-          id: 'text2speech.giant',
-          default: 'giant',
-          description: 'Name for a funny voice with a low pitch.'
-        }),
-        gender: 'male',
-        playbackRate: 0.84 // -3 semitones
-      },
-      [KITTEN_ID]: {
-        name: formatMessage({
-          id: 'text2speech.kitten',
-          default: 'kitten',
-          description: 'A baby cat.'
-        }),
-        gender: 'female',
-        playbackRate: 1.41 // +6 semitones
-      }
-    };
-  }
-
-  /**
-   * An object with information for each language.
-   *
-   * A note on the different sets of locales referred to in this extension:
-   *
-   * SCRATCH LOCALE
-   *      Set by the editor, and used to store the language state in the project.
-   *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
-   * SUPPORTED LOCALE
-   *      A Scratch locale that has a corresponding extension locale.
-   * EXTENSION LOCALE
-   *      A locale corresponding to one of the available spoken languages
-   *      in the extension. There can be multiple supported locales for a single
-   *      extension locale. For example, for both written versions of chinese,
-   *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
-   *      are two supported locales, with a single extension locale.
-   * SPEECH SYNTH LOCALE
-   *      A different locale code system, used by our speech synthesis service.
-   *      Each extension locale has a speech synth locale.
-   */
-  get LANGUAGE_INFO() {
-    return {
-      [ARABIC_ID]: {
-        name: 'Arabic',
-        locales: ['ar'],
-        speechSynthLocale: 'arb',
-        singleGender: true
-      },
-      [CHINESE_ID]: {
-        name: 'Chinese (Mandarin)',
-        locales: ['zh-cn', 'zh-tw'],
-        speechSynthLocale: 'cmn-CN',
-        singleGender: true
-      },
-      [DANISH_ID]: {
-        name: 'Danish',
-        locales: ['da'],
-        speechSynthLocale: 'da-DK'
-      },
-      [DUTCH_ID]: {
-        name: 'Dutch',
-        locales: ['nl'],
-        speechSynthLocale: 'nl-NL'
-      },
-      [ENGLISH_ID]: {
-        name: 'English',
-        locales: ['en'],
-        speechSynthLocale: 'en-US'
-      },
-      [FRENCH_ID]: {
-        name: 'French',
-        locales: ['fr'],
-        speechSynthLocale: 'fr-FR'
-      },
-      [GERMAN_ID]: {
-        name: 'German',
-        locales: ['de'],
-        speechSynthLocale: 'de-DE'
-      },
-      [HINDI_ID]: {
-        name: 'Hindi',
-        locales: ['hi'],
-        speechSynthLocale: 'hi-IN',
-        singleGender: true
-      },
-      [ICELANDIC_ID]: {
-        name: 'Icelandic',
-        locales: ['is'],
-        speechSynthLocale: 'is-IS'
-      },
-      [ITALIAN_ID]: {
-        name: 'Italian',
-        locales: ['it'],
-        speechSynthLocale: 'it-IT'
-      },
-      [JAPANESE_ID]: {
-        name: 'Japanese',
-        locales: ['ja', 'ja-hira'],
-        speechSynthLocale: 'ja-JP'
-      },
-      [KOREAN_ID]: {
-        name: 'Korean',
-        locales: ['ko'],
-        speechSynthLocale: 'ko-KR',
-        singleGender: true
-      },
-      [NORWEGIAN_ID]: {
-        name: 'Norwegian',
-        locales: ['nb', 'nn'],
-        speechSynthLocale: 'nb-NO',
-        singleGender: true
-      },
-      [POLISH_ID]: {
-        name: 'Polish',
-        locales: ['pl'],
-        speechSynthLocale: 'pl-PL'
-      },
-      [PORTUGUESE_BR_ID]: {
-        name: 'Portuguese (Brazilian)',
-        locales: ['pt-br'],
-        speechSynthLocale: 'pt-BR'
-      },
-      [PORTUGUESE_ID]: {
-        name: 'Portuguese (European)',
-        locales: ['pt'],
-        speechSynthLocale: 'pt-PT'
-      },
-      [ROMANIAN_ID]: {
-        name: 'Romanian',
-        locales: ['ro'],
-        speechSynthLocale: 'ro-RO',
-        singleGender: true
-      },
-      [RUSSIAN_ID]: {
-        name: 'Russian',
-        locales: ['ru'],
-        speechSynthLocale: 'ru-RU'
-      },
-      [SPANISH_ID]: {
-        name: 'Spanish (European)',
-        locales: ['es'],
-        speechSynthLocale: 'es-ES'
-      },
-      [SPANISH_419_ID]: {
-        name: 'Spanish (Latin American)',
-        locales: ['es-419'],
-        speechSynthLocale: 'es-US'
-      },
-      [SWEDISH_ID]: {
-        name: 'Swedish',
-        locales: ['sv'],
-        speechSynthLocale: 'sv-SE',
-        singleGender: true
-      },
-      [TURKISH_ID]: {
-        name: 'Turkish',
-        locales: ['tr'],
-        speechSynthLocale: 'tr-TR',
-        singleGender: true
-      },
-      [WELSH_ID]: {
-        name: 'Welsh',
-        locales: ['cy'],
-        speechSynthLocale: 'cy-GB',
-        singleGender: true
-      }
-    };
-  }
-
-  /**
-   * The key to load & store a target's text2speech state.
-   * @return {string} The key.
-   */
-  static get STATE_KEY() {
-    return STATE_KEY;
-  }
-
-  /**
-   * The default state, to be used when a target has no existing state.
-   * @type {Text2SpeechState}
-   */
-  static get DEFAULT_TEXT2SPEECH_STATE() {
-    return {
-      voiceId: ALTO_ID,
-      engine: 'scratch',
-      // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
-      browserVoice: 'auto',
-      rate: 100,
-      pitch: 100,
-      volume: 100
-    };
-  }
-
-  /**
-   * A default language to use for speech synthesis.
-   * @type {string}
-   */
-  get DEFAULT_LANGUAGE() {
-    return ENGLISH_ID;
-  }
-
-  /**
-   * @param {Target} target - collect  state for this target.
-   * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
-   * @private
-   */
-  _getState(target) {
-    let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
-    if (!state) {
-      state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
-      target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
-    }
-    return state;
-  }
-
-  /**
-   * When a Target is cloned, clone the state.
-   * @param {Target} newTarget - the newly created target.
-   * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
-   * @listens Runtime#event:targetWasCreated
-   * @private
-   */
-  _onTargetCreated(newTarget, sourceTarget) {
-    if (sourceTarget) {
-      const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
-      if (state) {
-        newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
-      }
-    }
-  }
-
-  /**
-   * @returns {object} metadata for this extension and its blocks.
-   */
-  getInfo() {
-    // Only localize the default input to the "speak" block if we are in a
-    // supported language.
-    let defaultTextToSpeak = 'hello';
-    if (this.isSupportedLanguage(this.getEditorLanguage())) {
-      defaultTextToSpeak = formatMessage({
-        id: 'text2speech.defaultTextToSpeak',
-        default: 'hello',
-        description: 'hello: the default text to speak'
-      });
-    }
-    const L = getLocale();
-    return {
-      id: 'text2speech',
-      name: IS_NEW ? msg.nameNew[L] : formatMessage({
-        id: 'text2speech.categoryName',
-        default: 'Text to Speech',
-        description: 'Name of the Text to Speech extension.'
-      }),
-      blockIconURI: blockIconURI,
-      menuIconURI: menuIconURI,
-      blocks: [{
-        opcode: 'speakAndWait',
-        text: formatMessage({
-          id: 'text2speech.speakAndWaitBlock',
-          default: 'speak [WORDS]',
-          description: 'Speak some words.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WORDS: {
-            type: ArgumentType.STRING,
-            defaultValue: defaultTextToSpeak
-          }
+        this._stopAllSpeech = this._stopAllSpeech.bind(this);
+        if (this.runtime) {
+            this.runtime.on('PROJECT_STOP_ALL', this._stopAllSpeech);
         }
-      }, {
-        opcode: 'speak',
-        hideFromPalette: true,
-        // 2026-11-30 使用者要求先隱藏（功能保留）
-        text: msg.speak[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          WORDS: {
-            type: ArgumentType.STRING,
-            defaultValue: defaultTextToSpeak
-          }
+
+        this._onTargetCreated = this._onTargetCreated.bind(this);
+        if (this.runtime) {
+            runtime.on('targetWasCreated', this._onTargetCreated);
         }
-      }, {
-        opcode: 'stopSpeaking',
-        text: msg.stopSpeaking[L],
-        blockType: BlockType.COMMAND
-      }, '---', {
-        opcode: 'setVoice',
-        text: formatMessage({
-          id: 'text2speech.setVoiceBlock',
-          default: 'set voice to [VOICE]',
-          description: 'Set the voice for speech synthesis.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          VOICE: {
-            type: ArgumentType.STRING,
-            menu: 'voices',
-            defaultValue: ALTO_ID
-          }
-        }
-      }, {
-        opcode: 'setBrowserVoice',
-        text: msg.setBrowserVoice[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          NAME: {
-            type: ArgumentType.STRING,
-            menu: 'browserVoices',
-            defaultValue: 'auto'
-          }
-        }
-      }, {
-        opcode: 'setLanguage',
-        text: formatMessage({
-          id: 'text2speech.setLanguageBlock',
-          default: 'set language to [LANGUAGE]',
-          description: 'Set the language for speech synthesis.'
-        }),
-        blockType: BlockType.COMMAND,
-        arguments: {
-          LANGUAGE: {
-            type: ArgumentType.STRING,
-            menu: 'languages',
-            defaultValue: this.getCurrentLanguage()
-          }
-        }
-      }, '---', {
-        opcode: 'setRate',
-        text: msg.setRate[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          RATE: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, {
-        opcode: 'setPitch',
-        text: msg.setPitch[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          PITCH: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, {
-        opcode: 'setVolume',
-        text: msg.setVolume[L],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          VOLUME: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 100
-          }
-        }
-      }, '---', {
-        opcode: 'isSpeaking',
-        text: msg.isSpeaking[L],
-        blockType: BlockType.BOOLEAN
-      }, {
-        opcode: 'currentVoice',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.currentVoice[L],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'voiceCount',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.voiceCount[L],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'voiceNameAt',
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.voiceNameAt[L],
-        blockType: BlockType.REPORTER,
-        arguments: {
-          N: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          }
-        }
-      }, {
-        opcode: 'errorText',
-        text: msg.errorText[L],
-        blockType: BlockType.REPORTER
-      }],
-      menus: {
-        voices: {
-          acceptReporters: true,
-          items: this.getVoiceMenu()
-        },
-        languages: {
-          acceptReporters: true,
-          items: this.getLanguageMenu()
-        },
-        browserVoices: {
-          acceptReporters: true,
-          items: 'getBrowserVoiceMenu'
-        }
-      }
-    };
-  }
 
-  /**
-   * Get the language code currently set in the editor, or fall back to the
-   * browser locale.
-   * @return {string} a Scratch locale code.
-   */
-  getEditorLanguage() {
-    const locale = formatMessage.setup().locale || navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
-    return locale.toLowerCase();
-  }
+        /**
+         * A list of all Scratch locales that are supported by the extension.
+         * @type {Array}
+         */
+        this._supportedLocales = this._getSupportedLocales();
 
-  /**
-   * Get the language code currently set for the extension.
-   * @returns {string} a Scratch locale code.
-   */
-  getCurrentLanguage() {
-    const stage = this.runtime.getTargetForStage();
-    if (!stage) return this.DEFAULT_LANGUAGE;
-    // If no language has been set, set it to the editor locale (or default).
-    if (!stage.textToSpeechLanguage) {
-      this.setCurrentLanguage(this.getEditorLanguage());
-    }
-    return stage.textToSpeechLanguage;
-  }
-
-  /**
-   * Set the language code for the extension.
-   * It is stored in the stage so it can be saved and loaded with the project.
-   * @param {string} locale a locale code.
-   */
-  setCurrentLanguage(locale) {
-    const stage = this.runtime.getTargetForStage();
-    if (!stage) return;
-    if (this.isSupportedLanguage(locale)) {
-      stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
-    }
-
-    // Support language names dropped onto the menu via reporter block
-    // such as a variable containing a language name (in any language),
-    // or the translate extension's language reporter.
-    const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
-    if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
-      stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
-    }
-
-    // If the language is null, set it to the default language.
-    // This can occur e.g. if the extension was loaded with the editor
-    // set to a language that is not in the list.
-    if (!stage.textToSpeechLanguage) {
-      stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
-    }
-  }
-
-  /**
-   * Get the extension locale for a supported locale, or null.
-   * @param {string} locale a locale code.
-   * @returns {?string} a locale supported by the extension.
-   */
-  _getExtensionLocaleForSupportedLocale(locale) {
-    for (const lang in this.LANGUAGE_INFO) {
-      if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
-        return lang;
-      }
-    }
-    log.error("cannot find extension locale for locale ".concat(locale));
-  }
-
-  /**
-   * Get the locale code used by the speech synthesis server corresponding to
-   * the current language code set for the extension.
-   * @returns {string} a speech synthesis locale.
-   */
-  _getSpeechSynthLocale() {
-    let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
-    if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
-      speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
-    }
-    return speechSynthLocale;
-  }
-
-  /**
-   * Get an array of the locales supported by this extension.
-   * @returns {Array} An array of locale strings.
-   */
-  _getSupportedLocales() {
-    return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) => acc.concat(this.LANGUAGE_INFO[lang].locales), []);
-  }
-
-  /**
-   * Check if a Scratch language code is in the list of supported languages for the
-   * speech synthesis service.
-   * @param {string} languageCode the language code to check.
-   * @returns {boolean} true if the language code is supported.
-   */
-  isSupportedLanguage(languageCode) {
-    return this._supportedLocales.includes(languageCode);
-  }
-
-  /**
-   * Get the menu of voices for the "set voice" block.
-   * @return {array} the text and value for each menu item.
-   */
-  getVoiceMenu() {
-    return Object.keys(this.VOICE_INFO).map(voiceId => ({
-      text: this.VOICE_INFO[voiceId].name,
-      value: voiceId
-    }));
-  }
-
-  /**
-   * Get the localized menu of languages for the "set language" block.
-   * For each language:
-   *   if there is a custom translated spoken language name, use that;
-   *   otherwise use the translation in the languageNames menuMap;
-   *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
-   * @return {array} the text and value for each menu item.
-   */
-  getLanguageMenu() {
-    const editorLanguage = this.getEditorLanguage();
-    // Get the array of localized language names
-    const localizedNameMap = {};
-    let nameArray = languageNames.menuMap[editorLanguage];
-    if (nameArray) {
-      // Also get any localized names of spoken languages
-      let spokenNameArray = [];
-      if (languageNames.spokenLanguages) {
-        spokenNameArray = languageNames.spokenLanguages[editorLanguage];
-        nameArray = nameArray.concat(spokenNameArray);
-      }
-      // Create a map of language code to localized name
-      // The localized spoken language names have been concatenated onto
-      // the end of the name array, so the result of the forEach below is
-      // when there is both a written language name (e.g. 'Chinese
-      // (simplified)') and a spoken language name (e.g. 'Chinese
-      // (Mandarin)', we always use the spoken version.
-      nameArray.forEach(lang => {
-        localizedNameMap[lang.code] = lang.name;
-      });
-    }
-    return Object.keys(this.LANGUAGE_INFO).map(key => {
-      let name = this.LANGUAGE_INFO[key].name;
-      const localizedName = localizedNameMap[key];
-      if (localizedName) {
-        name = localizedName;
-      }
-      // Uppercase the first character of the name
-      name = name.charAt(0).toUpperCase() + name.slice(1);
-      return {
-        text: name,
-        value: key
-      };
-    });
-  }
-
-  /**
-   * Set the voice for speech synthesis for this sprite.
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   */
-  setVoice(args, util) {
-    const state = this._getState(util.target);
-    let voice = args.VOICE;
-
-    // If the arg is a dropped number, treat it as a voice index
-    let voiceNum = parseInt(voice, 10);
-    if (!isNaN(voiceNum)) {
-      voiceNum -= 1; // Treat dropped args as one-indexed
-      voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
-      voice = Object.keys(this.VOICE_INFO)[voiceNum];
-    }
-
-    // Only set the voice if the arg is a valid voice id.
-    if (Object.keys(this.VOICE_INFO).includes(voice)) {
-      state.voiceId = voice;
-      state.engine = 'scratch';
-    }
-  }
-
-  /**
-   * Set the language for speech synthesis.
-   * @param  {object} args Block arguments
-   */
-  setLanguage(args) {
-    this.setCurrentLanguage(args.LANGUAGE);
-  }
-
-  /**
-   * Stop all currently playing speech sounds.
-   */
-  _stopAllSpeech() {
-    this._stopToken++;
-    this._soundPlayers.forEach(player => {
-      player.stop();
-    });
-    if (this._synth) {
-      try {
-        this._synth.cancel();
-      } catch (e) {
-        log.warn(e);
-      }
-    }
-    Array.from(this._pending).forEach(entry => entry.resolve());
-    this._pending.clear();
-  }
-
-  // ---------- 瀏覽器內建聲音 ----------
-
-  _loadVoices() {
-    if (!this._synth) return;
-    try {
-      this._voices = this._synth.getVoices() || [];
-    } catch (e) {
-      this._voices = [];
-    }
-  }
-
-  /**
-   * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
-   * @returns {Promise} 載入好（或等不到）就 resolve
-   */
-  _waitVoices() {
-    this._loadVoices();
-    if (!this._synth || this._voices.length) return Promise.resolve();
-    return new Promise(resolve => {
-      let done = false;
-      const finish = () => {
-        if (done) return;
-        done = true;
+        // 瀏覽器內建聲音
+        this._synth = (typeof window !== 'undefined' && window.speechSynthesis &&
+            typeof window.SpeechSynthesisUtterance === 'function') ? window.speechSynthesis : null;
+        this._voices = [];
+        this._utterances = new Set(); // 正在念的 utterance（留著參考，Chrome 才不會提早回收而不叫 onend）
+        this._pending = new Set(); // 等待中的「唸出」，停止時讓它們結束
+        this._speaking = 0;
+        this._error = '';
+        this._stopToken = 0;
         this._loadVoices();
-        resolve();
-      };
-      if (this._synth.addEventListener) {
-        this._synth.addEventListener('voiceschanged', finish);
-      }
-      setTimeout(finish, 1500);
-    });
-  }
-
-  /**
-   * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
-   * @returns {Array<SpeechSynthesisVoice>} 聲音
-   */
-  _langVoices() {
-    this._loadVoices();
-    const lang = this.getCurrentLanguage();
-    const info = this.LANGUAGE_INFO[lang];
-    const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
-    return core.rankVoices(this._voices, prefs);
-  }
-
-  /**
-   * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
-   * @param {object} state 角色的狀態
-   * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
-   * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
-   */
-  _pickVoice(state, report) {
-    if (state.browserVoice && state.browserVoice !== 'auto') {
-      const v = core.findVoice(this._voices, state.browserVoice);
-      if (v) return v;
-      if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
-    }
-    return this._langVoices()[0] || null;
-  }
-
-  /**
-   * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
-   * @returns {Array} 選單項目
-   */
-  getBrowserVoiceMenu() {
-    const L = getLocale();
-    const items = [{
-      text: msg.autoVoice[L],
-      value: 'auto'
-    }];
-    const voices = this._langVoices();
-    voices.forEach(v => {
-      items.push({
-        text: "".concat(core.shortName(v.name, msg.online[L]), " (").concat(v.lang, ")"),
-        value: v.name
-      });
-    });
-    if (!voices.length && !this._voices.length) items.push({
-      text: msg.noVoice[L],
-      value: 'auto'
-    });
-    return items;
-  }
-
-  // ---------- 念 ----------
-
-  /**
-   * Convert the provided text into speech and play it.
-   * 長句會切成幾段依序念。
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   * @return {Promise} A promise that resolves after playing the sound
-   */
-  speakAndWait(args, util) {
-    return this._speak(Cast.toString(args.WORDS), util.target);
-  }
-
-  /**
-   * 開始念，不等念完就往下執行。
-   * @param  {object} args Block arguments
-   * @param {object} util Utility object provided by the runtime.
-   */
-  speak(args, util) {
-    this._speak(Cast.toString(args.WORDS), util.target);
-  }
-  stopSpeaking() {
-    this._stopAllSpeech();
-  }
-  _speak(text, target) {
-    const state = this._getState(target);
-    const token = this._stopToken;
-    this._error = '';
-    let useBrowser = state.engine === 'browser';
-    if (useBrowser && !this._synth) {
-      this._error = msg.errNoBrowser[getLocale()];
-      useBrowser = false;
-    }
-    const chunks = core.splitText(text, core.MAX_CHUNK);
-    if (!chunks.length) return Promise.resolve();
-    this._speaking++;
-    let p = Promise.resolve();
-    chunks.forEach(chunk => {
-      p = p.then(() => {
-        if (token !== this._stopToken) return;
-        return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
-      });
-    });
-    const done = () => {
-      this._speaking = Math.max(0, this._speaking - 1);
-    };
-    return p.then(done, err => {
-      log.warn(err);
-      done();
-    });
-  }
-
-  /**
-   * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
-   * @param {string} text 文字
-   * @param {object} state 角色的狀態
-   * @param {number} token 開始時的停止編號（中途按了停止就不念）
-   * @returns {Promise} 念完就 resolve
-   */
-  _speakBrowser(text, state, token) {
-    return this._waitVoices().then(() => {
-      if (token !== this._stopToken) return;
-      const voice = this._pickVoice(state, true);
-      // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
-      if (!voice) return this._speakScratch(text, state, token);
-      return new Promise(resolve => {
-        const u = new window.SpeechSynthesisUtterance(text);
-        u.voice = voice;
-        u.lang = voice.lang;
-        u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
-        u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
-        u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
-        let finished = false;
-        let started = false;
-        let timer = null;
-        let poll = null;
-        const entry = {};
-        const finish = err => {
-          if (finished) return;
-          finished = true;
-          clearTimeout(timer);
-          clearInterval(poll);
-          this._utterances.delete(u);
-          this._pending.delete(entry);
-          resolve(err || null);
-        };
-        entry.resolve = () => finish(null);
-        this._pending.add(entry);
-        this._utterances.add(u);
-        u.onstart = () => {
-          started = true;
-        };
-        u.onend = () => finish(null);
-        u.onerror = e => finish(e && e.error || 'error');
-
-        // Chrome 有時會卡在暫停狀態
-        if (this._synth.paused) this._synth.resume();
-        this._synth.speak(u);
-        // 保險：瀏覽器有時不叫 onend
-        timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
-        poll = setInterval(() => {
-          if (started && !this._synth.speaking) finish(null);
-        }, 300);
-      }).then(err => {
-        if (!err || err === 'interrupted' || err === 'canceled') return;
-        if (token !== this._stopToken) return;
-        this._error = msg.errBrowser[getLocale()] + err;
-        log.warn(this._error);
-        return this._speakScratch(text, state, token);
-      });
-    });
-  }
-
-  /**
-   * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
-   * @param {string} text 文字（最多 128 字）
-   * @param {object} state 角色的狀態
-   * @param {number} token 開始時的停止編號
-   * @returns {Promise} 念完就 resolve
-   */
-  _speakScratch(text, state, token) {
-    let words = text;
-    let locale = this._getSpeechSynthLocale();
-    const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
-    const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
-    let gender = voiceInfo.gender;
-    let playbackRate = voiceInfo.playbackRate;
-
-    // Special case for voices where the synthesis service only provides a
-    // single gender voice. In that case, always request the female voice,
-    // and set special playback rates for the tenor and giant voices.
-    if (langInfo.singleGender) {
-      gender = 'female';
-      if (state.voiceId === TENOR_ID) {
-        playbackRate = FEMALE_TENOR_RATE;
-      }
-      if (state.voiceId === GIANT_ID) {
-        playbackRate = FEMALE_GIANT_RATE;
-      }
-    }
-    if (state.voiceId === KITTEN_ID) {
-      words = words.replace(/\S+/g, 'meow');
-      locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
-    }
-
-    // 語速：Scratch 語音只能用播放速度調，音高會一起變
-    playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
-    const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
-
-    // Build up URL
-    let path = "".concat(SERVER_HOST, "/synth");
-    path += "?locale=".concat(locale);
-    path += "&gender=".concat(gender);
-    path += "&text=".concat(encodeURIComponent(words.substring(0, 128)));
-
-    // Perform HTTP request to get audio file
-    return fetchWithTimeout(path, {}, SERVER_TIMEOUT).then(res => {
-      if (res.status !== 200) {
-        throw new Error("HTTP ".concat(res.status));
-      }
-      return res.arrayBuffer();
-    }).then(buffer => {
-      if (token !== this._stopToken) return null;
-      // Play the sound
-      const sound = {
-        data: {
-          buffer
+        if (this._synth && this._synth.addEventListener) {
+            this._synth.addEventListener('voiceschanged', () => this._loadVoices());
         }
-      };
-      return this.runtime.audioEngine.decodeSoundPlayer(sound);
-    }).then(soundPlayer => {
-      if (!soundPlayer || token !== this._stopToken) return;
-      this._soundPlayers.set(soundPlayer.id, soundPlayer);
-      soundPlayer.setPlaybackRate(playbackRate);
-
-      // Increase the volume
-      const engine = this.runtime.audioEngine;
-      const chain = engine.createEffectChain();
-      chain.set('volume', volume);
-      soundPlayer.connect(chain);
-      soundPlayer.play();
-      return new Promise(resolve => {
-        soundPlayer.on('stop', () => {
-          this._soundPlayers.delete(soundPlayer.id);
-          resolve();
-        });
-      });
-    }).catch(err => {
-      this._error = "".concat(msg.errService[getLocale()], "\uFF08").concat(err && err.message || err, "\uFF09");
-      log.warn(err);
-    });
-  }
-
-  // ---------- 設定與狀態 ----------
-
-  setBrowserVoice(args, util) {
-    const state = this._getState(util.target);
-    state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
-    state.engine = 'browser';
-  }
-  setRate(args, util) {
-    this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
-  }
-  setPitch(args, util) {
-    this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
-  }
-  setVolume(args, util) {
-    this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
-  }
-  isSpeaking() {
-    return this._speaking > 0;
-  }
-  currentVoice(args, util) {
-    const state = this._getState(util.target);
-    if (state.engine === 'browser' && this._synth) {
-      const v = this._pickVoice(state, false);
-      if (v) return v.name;
     }
-    const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
-    return msg.scratchVoice[getLocale()] + info.name;
-  }
-  voiceCount() {
-    return this._langVoices().length;
-  }
-  voiceNameAt(args) {
-    const voices = this._langVoices();
-    const n = Math.floor(Cast.toNumber(args.N));
-    if (n < 1 || n > voices.length) return '';
-    return voices[n - 1].name;
-  }
-  errorText() {
-    return this._error;
-  }
+
+    /**
+     * An object with info for each voice.
+     */
+    get VOICE_INFO () {
+        return {
+            [ALTO_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.alto',
+                    default: 'alto',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'female',
+                playbackRate: 1
+            },
+            [TENOR_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.tenor',
+                    default: 'tenor',
+                    description: 'Name for a voice with ambiguous gender.'
+                }),
+                gender: 'male',
+                playbackRate: 1
+            },
+            [SQUEAK_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.squeak',
+                    default: 'squeak',
+                    description: 'Name for a funny voice with a high pitch.'
+                }),
+                gender: 'female',
+                playbackRate: 1.19 // +3 semitones
+            },
+            [GIANT_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.giant',
+                    default: 'giant',
+                    description: 'Name for a funny voice with a low pitch.'
+                }),
+                gender: 'male',
+                playbackRate: 0.84 // -3 semitones
+            },
+            [KITTEN_ID]: {
+                name: formatMessage({
+                    id: 'text2speech.kitten',
+                    default: 'kitten',
+                    description: 'A baby cat.'
+                }),
+                gender: 'female',
+                playbackRate: 1.41 // +6 semitones
+            }
+        };
+    }
+
+    /**
+     * An object with information for each language.
+     *
+     * A note on the different sets of locales referred to in this extension:
+     *
+     * SCRATCH LOCALE
+     *      Set by the editor, and used to store the language state in the project.
+     *      Listed in l10n: https://github.com/LLK/scratch-l10n/blob/master/src/supported-locales.js
+     * SUPPORTED LOCALE
+     *      A Scratch locale that has a corresponding extension locale.
+     * EXTENSION LOCALE
+     *      A locale corresponding to one of the available spoken languages
+     *      in the extension. There can be multiple supported locales for a single
+     *      extension locale. For example, for both written versions of chinese,
+     *      zh-cn and zh-tw, we use a single spoken language (Mandarin). So there
+     *      are two supported locales, with a single extension locale.
+     * SPEECH SYNTH LOCALE
+     *      A different locale code system, used by our speech synthesis service.
+     *      Each extension locale has a speech synth locale.
+     */
+    get LANGUAGE_INFO () {
+        return {
+            [ARABIC_ID]: {
+                name: 'Arabic',
+                locales: ['ar'],
+                speechSynthLocale: 'arb',
+                singleGender: true
+            },
+            [CHINESE_ID]: {
+                name: 'Chinese (Mandarin)',
+                locales: ['zh-cn', 'zh-tw'],
+                speechSynthLocale: 'cmn-CN',
+                singleGender: true
+            },
+            [DANISH_ID]: {
+                name: 'Danish',
+                locales: ['da'],
+                speechSynthLocale: 'da-DK'
+            },
+            [DUTCH_ID]: {
+                name: 'Dutch',
+                locales: ['nl'],
+                speechSynthLocale: 'nl-NL'
+            },
+            [ENGLISH_ID]: {
+                name: 'English',
+                locales: ['en'],
+                speechSynthLocale: 'en-US'
+            },
+            [FRENCH_ID]: {
+                name: 'French',
+                locales: ['fr'],
+                speechSynthLocale: 'fr-FR'
+            },
+            [GERMAN_ID]: {
+                name: 'German',
+                locales: ['de'],
+                speechSynthLocale: 'de-DE'
+            },
+            [HINDI_ID]: {
+                name: 'Hindi',
+                locales: ['hi'],
+                speechSynthLocale: 'hi-IN',
+                singleGender: true
+            },
+            [ICELANDIC_ID]: {
+                name: 'Icelandic',
+                locales: ['is'],
+                speechSynthLocale: 'is-IS'
+            },
+            [ITALIAN_ID]: {
+                name: 'Italian',
+                locales: ['it'],
+                speechSynthLocale: 'it-IT'
+            },
+            [JAPANESE_ID]: {
+                name: 'Japanese',
+                locales: ['ja', 'ja-hira'],
+                speechSynthLocale: 'ja-JP'
+            },
+            [KOREAN_ID]: {
+                name: 'Korean',
+                locales: ['ko'],
+                speechSynthLocale: 'ko-KR',
+                singleGender: true
+            },
+            [NORWEGIAN_ID]: {
+                name: 'Norwegian',
+                locales: ['nb', 'nn'],
+                speechSynthLocale: 'nb-NO',
+                singleGender: true
+            },
+            [POLISH_ID]: {
+                name: 'Polish',
+                locales: ['pl'],
+                speechSynthLocale: 'pl-PL'
+            },
+            [PORTUGUESE_BR_ID]: {
+                name: 'Portuguese (Brazilian)',
+                locales: ['pt-br'],
+                speechSynthLocale: 'pt-BR'
+            },
+            [PORTUGUESE_ID]: {
+                name: 'Portuguese (European)',
+                locales: ['pt'],
+                speechSynthLocale: 'pt-PT'
+            },
+            [ROMANIAN_ID]: {
+                name: 'Romanian',
+                locales: ['ro'],
+                speechSynthLocale: 'ro-RO',
+                singleGender: true
+            },
+            [RUSSIAN_ID]: {
+                name: 'Russian',
+                locales: ['ru'],
+                speechSynthLocale: 'ru-RU'
+            },
+            [SPANISH_ID]: {
+                name: 'Spanish (European)',
+                locales: ['es'],
+                speechSynthLocale: 'es-ES'
+            },
+            [SPANISH_419_ID]: {
+                name: 'Spanish (Latin American)',
+                locales: ['es-419'],
+                speechSynthLocale: 'es-US'
+            },
+            [SWEDISH_ID]: {
+                name: 'Swedish',
+                locales: ['sv'],
+                speechSynthLocale: 'sv-SE',
+                singleGender: true
+            },
+            [TURKISH_ID]: {
+                name: 'Turkish',
+                locales: ['tr'],
+                speechSynthLocale: 'tr-TR',
+                singleGender: true
+            },
+            [WELSH_ID]: {
+                name: 'Welsh',
+                locales: ['cy'],
+                speechSynthLocale: 'cy-GB',
+                singleGender: true
+            }
+        };
+    }
+
+    /**
+     * The key to load & store a target's text2speech state.
+     * @return {string} The key.
+     */
+    static get STATE_KEY () {
+        return STATE_KEY;
+    }
+
+    /**
+     * The default state, to be used when a target has no existing state.
+     * @type {Text2SpeechState}
+     */
+    static get DEFAULT_TEXT2SPEECH_STATE () {
+        return {
+            voiceId: ALTO_ID,
+            engine: 'scratch', // scratch：Scratch 語音服務；browser：瀏覽器內建聲音
+            browserVoice: 'auto',
+            rate: 100,
+            pitch: 100,
+            volume: 100
+        };
+    }
+
+    /**
+     * A default language to use for speech synthesis.
+     * @type {string}
+     */
+    get DEFAULT_LANGUAGE () {
+        return ENGLISH_ID;
+    }
+
+    /**
+     * @param {Target} target - collect  state for this target.
+     * @returns {Text2SpeechState} the mutable state associated with that target. This will be created if necessary.
+     * @private
+     */
+    _getState (target) {
+        let state = target.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+        if (!state) {
+            state = Clone.simple(Scratch3Text2SpeechBlocks.DEFAULT_TEXT2SPEECH_STATE);
+            target.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, state);
+        }
+        return state;
+    }
+
+    /**
+     * When a Target is cloned, clone the state.
+     * @param {Target} newTarget - the newly created target.
+     * @param {Target} [sourceTarget] - the target used as a source for the new clone, if any.
+     * @listens Runtime#event:targetWasCreated
+     * @private
+     */
+    _onTargetCreated (newTarget, sourceTarget) {
+        if (sourceTarget) {
+            const state = sourceTarget.getCustomState(Scratch3Text2SpeechBlocks.STATE_KEY);
+            if (state) {
+                newTarget.setCustomState(Scratch3Text2SpeechBlocks.STATE_KEY, Clone.simple(state));
+            }
+        }
+    }
+
+    /**
+     * @returns {object} metadata for this extension and its blocks.
+     */
+    getInfo () {
+        // Only localize the default input to the "speak" block if we are in a
+        // supported language.
+        let defaultTextToSpeak = 'hello';
+        if (this.isSupportedLanguage(this.getEditorLanguage())) {
+            defaultTextToSpeak = formatMessage({
+                id: 'text2speech.defaultTextToSpeak',
+                default: 'hello',
+                description: 'hello: the default text to speak'
+            });
+        }
+
+        const L = getLocale();
+        return {
+            id: 'text2speech',
+            name: IS_NEW ? msg.nameNew[L] : formatMessage({
+                id: 'text2speech.categoryName',
+                default: 'Text to Speech',
+                description: 'Name of the Text to Speech extension.'
+            }),
+            blockIconURI: blockIconURI,
+            menuIconURI: menuIconURI,
+            blocks: [
+                {
+                    opcode: 'speakAndWait',
+                    text: formatMessage({
+                        id: 'text2speech.speakAndWaitBlock',
+                        default: 'speak [WORDS]',
+                        description: 'Speak some words.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'speak',
+                    hideFromPalette: true, // 2026-11-30 使用者要求先隱藏（功能保留）
+                    text: msg.speak[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        WORDS: {
+                            type: ArgumentType.STRING,
+                            defaultValue: defaultTextToSpeak
+                        }
+                    }
+                },
+                {
+                    opcode: 'stopSpeaking',
+                    text: msg.stopSpeaking[L],
+                    blockType: BlockType.COMMAND
+                },
+                '---',
+                {
+                    opcode: 'setVoice',
+                    text: formatMessage({
+                        id: 'text2speech.setVoiceBlock',
+                        default: 'set voice to [VOICE]',
+                        description: 'Set the voice for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOICE: {
+                            type: ArgumentType.STRING,
+                            menu: 'voices',
+                            defaultValue: ALTO_ID
+                        }
+                    }
+                },
+                {
+                    opcode: 'setBrowserVoice',
+                    text: msg.setBrowserVoice[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        NAME: {
+                            type: ArgumentType.STRING,
+                            menu: 'browserVoices',
+                            defaultValue: 'auto'
+                        }
+                    }
+                },
+                {
+                    opcode: 'setLanguage',
+                    text: formatMessage({
+                        id: 'text2speech.setLanguageBlock',
+                        default: 'set language to [LANGUAGE]',
+                        description: 'Set the language for speech synthesis.'
+                    }),
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANGUAGE: {
+                            type: ArgumentType.STRING,
+                            menu: 'languages',
+                            defaultValue: this.getCurrentLanguage()
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'setRate',
+                    text: msg.setRate[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        RATE: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setPitch',
+                    text: msg.setPitch[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        PITCH: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                {
+                    opcode: 'setVolume',
+                    text: msg.setVolume[L],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        VOLUME: {type: ArgumentType.NUMBER, defaultValue: 100}
+                    }
+                },
+                '---',
+                {
+                    opcode: 'isSpeaking',
+                    text: msg.isSpeaking[L],
+                    blockType: BlockType.BOOLEAN
+                },
+                {
+                    opcode: 'currentVoice',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.currentVoice[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceCount',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceCount[L],
+                    blockType: BlockType.REPORTER
+                },
+                {
+                    opcode: 'voiceNameAt',
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.voiceNameAt[L],
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {type: ArgumentType.NUMBER, defaultValue: 1}
+                    }
+                },
+                {
+                    opcode: 'errorText',
+                    text: msg.errorText[L],
+                    blockType: BlockType.REPORTER
+                }
+            ],
+            menus: {
+                voices: {
+                    acceptReporters: true,
+                    items: this.getVoiceMenu()
+                },
+                languages: {
+                    acceptReporters: true,
+                    items: this.getLanguageMenu()
+                },
+                browserVoices: {
+                    acceptReporters: true,
+                    items: 'getBrowserVoiceMenu'
+                }
+            }
+        };
+    }
+
+    /**
+     * Get the language code currently set in the editor, or fall back to the
+     * browser locale.
+     * @return {string} a Scratch locale code.
+     */
+    getEditorLanguage () {
+        const locale = formatMessage.setup().locale ||
+            navigator.language || navigator.userLanguage || this.DEFAULT_LANGUAGE;
+        return locale.toLowerCase();
+    }
+
+    /**
+     * Get the language code currently set for the extension.
+     * @returns {string} a Scratch locale code.
+     */
+    getCurrentLanguage () {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return this.DEFAULT_LANGUAGE;
+        // If no language has been set, set it to the editor locale (or default).
+        if (!stage.textToSpeechLanguage) {
+            this.setCurrentLanguage(this.getEditorLanguage());
+        }
+        return stage.textToSpeechLanguage;
+    }
+
+    /**
+     * Set the language code for the extension.
+     * It is stored in the stage so it can be saved and loaded with the project.
+     * @param {string} locale a locale code.
+     */
+    setCurrentLanguage (locale) {
+        const stage = this.runtime.getTargetForStage();
+        if (!stage) return;
+
+        if (this.isSupportedLanguage(locale)) {
+            stage.textToSpeechLanguage = this._getExtensionLocaleForSupportedLocale(locale);
+        }
+
+        // Support language names dropped onto the menu via reporter block
+        // such as a variable containing a language name (in any language),
+        // or the translate extension's language reporter.
+        const localeForDroppedName = languageNames.nameMap[locale.toLowerCase()];
+        if (localeForDroppedName && this.isSupportedLanguage(localeForDroppedName)) {
+            stage.textToSpeechLanguage =
+                this._getExtensionLocaleForSupportedLocale(localeForDroppedName);
+        }
+
+        // If the language is null, set it to the default language.
+        // This can occur e.g. if the extension was loaded with the editor
+        // set to a language that is not in the list.
+        if (!stage.textToSpeechLanguage) {
+            stage.textToSpeechLanguage = this.DEFAULT_LANGUAGE;
+        }
+    }
+
+    /**
+     * Get the extension locale for a supported locale, or null.
+     * @param {string} locale a locale code.
+     * @returns {?string} a locale supported by the extension.
+     */
+    _getExtensionLocaleForSupportedLocale (locale) {
+        for (const lang in this.LANGUAGE_INFO) {
+            if (this.LANGUAGE_INFO[lang].locales.includes(locale)) {
+                return lang;
+            }
+        }
+        log.error(`cannot find extension locale for locale ${locale}`);
+    }
+
+    /**
+     * Get the locale code used by the speech synthesis server corresponding to
+     * the current language code set for the extension.
+     * @returns {string} a speech synthesis locale.
+     */
+    _getSpeechSynthLocale () {
+        let speechSynthLocale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        if (this.LANGUAGE_INFO[this.getCurrentLanguage()]) {
+            speechSynthLocale = this.LANGUAGE_INFO[this.getCurrentLanguage()].speechSynthLocale;
+        }
+        return speechSynthLocale;
+    }
+
+    /**
+     * Get an array of the locales supported by this extension.
+     * @returns {Array} An array of locale strings.
+     */
+    _getSupportedLocales () {
+        return Object.keys(this.LANGUAGE_INFO).reduce((acc, lang) =>
+            acc.concat(this.LANGUAGE_INFO[lang].locales), []);
+    }
+
+    /**
+     * Check if a Scratch language code is in the list of supported languages for the
+     * speech synthesis service.
+     * @param {string} languageCode the language code to check.
+     * @returns {boolean} true if the language code is supported.
+     */
+    isSupportedLanguage (languageCode) {
+        return this._supportedLocales.includes(languageCode);
+    }
+
+    /**
+     * Get the menu of voices for the "set voice" block.
+     * @return {array} the text and value for each menu item.
+     */
+    getVoiceMenu () {
+        return Object.keys(this.VOICE_INFO).map(voiceId => ({
+            text: this.VOICE_INFO[voiceId].name,
+            value: voiceId
+        }));
+    }
+
+    /**
+     * Get the localized menu of languages for the "set language" block.
+     * For each language:
+     *   if there is a custom translated spoken language name, use that;
+     *   otherwise use the translation in the languageNames menuMap;
+     *   otherwise fall back to the untranslated name in LANGUAGE_INFO.
+     * @return {array} the text and value for each menu item.
+     */
+    getLanguageMenu () {
+        const editorLanguage = this.getEditorLanguage();
+        // Get the array of localized language names
+        const localizedNameMap = {};
+        let nameArray = languageNames.menuMap[editorLanguage];
+        if (nameArray) {
+            // Also get any localized names of spoken languages
+            let spokenNameArray = [];
+            if (languageNames.spokenLanguages) {
+                spokenNameArray = languageNames.spokenLanguages[editorLanguage];
+                nameArray = nameArray.concat(spokenNameArray);
+            }
+            // Create a map of language code to localized name
+            // The localized spoken language names have been concatenated onto
+            // the end of the name array, so the result of the forEach below is
+            // when there is both a written language name (e.g. 'Chinese
+            // (simplified)') and a spoken language name (e.g. 'Chinese
+            // (Mandarin)', we always use the spoken version.
+            nameArray.forEach(lang => {
+                localizedNameMap[lang.code] = lang.name;
+            });
+        }
+
+        return Object.keys(this.LANGUAGE_INFO).map(key => {
+            let name = this.LANGUAGE_INFO[key].name;
+            const localizedName = localizedNameMap[key];
+            if (localizedName) {
+                name = localizedName;
+            }
+            // Uppercase the first character of the name
+            name = name.charAt(0).toUpperCase() + name.slice(1);
+            return {
+                text: name,
+                value: key
+            };
+        });
+    }
+
+    /**
+     * Set the voice for speech synthesis for this sprite.
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    setVoice (args, util) {
+        const state = this._getState(util.target);
+
+        let voice = args.VOICE;
+
+        // If the arg is a dropped number, treat it as a voice index
+        let voiceNum = parseInt(voice, 10);
+        if (!isNaN(voiceNum)) {
+            voiceNum -= 1; // Treat dropped args as one-indexed
+            voiceNum = MathUtil.wrapClamp(voiceNum, 0, Object.keys(this.VOICE_INFO).length - 1);
+            voice = Object.keys(this.VOICE_INFO)[voiceNum];
+        }
+
+        // Only set the voice if the arg is a valid voice id.
+        if (Object.keys(this.VOICE_INFO).includes(voice)) {
+            state.voiceId = voice;
+            state.engine = 'scratch';
+        }
+    }
+
+    /**
+     * Set the language for speech synthesis.
+     * @param  {object} args Block arguments
+     */
+    setLanguage (args) {
+        this.setCurrentLanguage(args.LANGUAGE);
+    }
+
+    /**
+     * Stop all currently playing speech sounds.
+     */
+    _stopAllSpeech () {
+        this._stopToken++;
+        this._soundPlayers.forEach(player => {
+            player.stop();
+        });
+        if (this._synth) {
+            try {
+                this._synth.cancel();
+            } catch (e) {
+                log.warn(e);
+            }
+        }
+        Array.from(this._pending).forEach(entry => entry.resolve());
+        this._pending.clear();
+    }
+
+    // ---------- 瀏覽器內建聲音 ----------
+
+    _loadVoices () {
+        if (!this._synth) return;
+        try {
+            this._voices = this._synth.getVoices() || [];
+        } catch (e) {
+            this._voices = [];
+        }
+    }
+
+    /**
+     * 第一次用的時候聲音清單可能還沒載入（Chrome 會晚一點才給），最多等 1.5 秒。
+     * @returns {Promise} 載入好（或等不到）就 resolve
+     */
+    _waitVoices () {
+        this._loadVoices();
+        if (!this._synth || this._voices.length) return Promise.resolve();
+        return new Promise(resolve => {
+            let done = false;
+            const finish = () => {
+                if (done) return;
+                done = true;
+                this._loadVoices();
+                resolve();
+            };
+            if (this._synth.addEventListener) {
+                this._synth.addEventListener('voiceschanged', finish);
+            }
+            setTimeout(finish, 1500);
+        });
+    }
+
+    /**
+     * 目前念出語言可用的瀏覽器聲音（品質較好的排前面）。
+     * @returns {Array<SpeechSynthesisVoice>} 聲音
+     */
+    _langVoices () {
+        this._loadVoices();
+        const lang = this.getCurrentLanguage();
+        const info = this.LANGUAGE_INFO[lang];
+        const prefs = core.langPrefs(lang, info && info.speechSynthLocale, this.getEditorLanguage());
+        return core.rankVoices(this._voices, prefs);
+    }
+
+    /**
+     * 角色目前要用的瀏覽器聲音：指定的名稱找得到就用，否則依語言自動挑。
+     * @param {object} state 角色的狀態
+     * @param {boolean} [report] 找不到指定的聲音時記錯誤訊息
+     * @returns {?SpeechSynthesisVoice} 聲音；這個語言沒有瀏覽器聲音時是 null
+     */
+    _pickVoice (state, report) {
+        if (state.browserVoice && state.browserVoice !== 'auto') {
+            const v = core.findVoice(this._voices, state.browserVoice);
+            if (v) return v;
+            if (report) this._error = msg.errVoiceNotFound[getLocale()] + state.browserVoice;
+        }
+        return this._langVoices()[0] || null;
+    }
+
+    /**
+     * 「瀏覽器聲音設為」的選單：自動，加上目前念出語言可用的聲音。
+     * @returns {Array} 選單項目
+     */
+    getBrowserVoiceMenu () {
+        const L = getLocale();
+        const items = [{text: msg.autoVoice[L], value: 'auto'}];
+        const voices = this._langVoices();
+        voices.forEach(v => {
+            items.push({text: `${core.shortName(v.name, msg.online[L])} (${v.lang})`, value: v.name});
+        });
+        if (!voices.length && !this._voices.length) items.push({text: msg.noVoice[L], value: 'auto'});
+        return items;
+    }
+
+    // ---------- 念 ----------
+
+    /**
+     * Convert the provided text into speech and play it.
+     * 長句會切成幾段依序念。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     * @return {Promise} A promise that resolves after playing the sound
+     */
+    speakAndWait (args, util) {
+        return this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    /**
+     * 開始念，不等念完就往下執行。
+     * @param  {object} args Block arguments
+     * @param {object} util Utility object provided by the runtime.
+     */
+    speak (args, util) {
+        this._speak(Cast.toString(args.WORDS), util.target);
+    }
+
+    stopSpeaking () {
+        this._stopAllSpeech();
+    }
+
+    _speak (text, target) {
+        const state = this._getState(target);
+        const token = this._stopToken;
+        this._error = '';
+        let useBrowser = state.engine === 'browser';
+        if (useBrowser && !this._synth) {
+            this._error = msg.errNoBrowser[getLocale()];
+            useBrowser = false;
+        }
+        const chunks = core.splitText(text, core.MAX_CHUNK);
+        if (!chunks.length) return Promise.resolve();
+
+        this._speaking++;
+        let p = Promise.resolve();
+        chunks.forEach(chunk => {
+            p = p.then(() => {
+                if (token !== this._stopToken) return;
+                return useBrowser ? this._speakBrowser(chunk, state, token) : this._speakScratch(chunk, state, token);
+            });
+        });
+        const done = () => {
+            this._speaking = Math.max(0, this._speaking - 1);
+        };
+        return p.then(done, err => {
+            log.warn(err);
+            done();
+        });
+    }
+
+    /**
+     * 用瀏覽器內建聲音念一段；念不出來就改用 Scratch 語音服務。
+     * @param {string} text 文字
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號（中途按了停止就不念）
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakBrowser (text, state, token) {
+        return this._waitVoices().then(() => {
+            if (token !== this._stopToken) return;
+            const voice = this._pickVoice(state, true);
+            // 這個語言沒有瀏覽器聲音：用 Scratch 語音服務
+            if (!voice) return this._speakScratch(text, state, token);
+
+            return new Promise(resolve => {
+                const u = new window.SpeechSynthesisUtterance(text);
+                u.voice = voice;
+                u.lang = voice.lang;
+                u.rate = core.clamp(state.rate, 10, 1000, 100) / 100;
+                u.pitch = core.clamp(state.pitch, 0, 200, 100) / 100;
+                u.volume = core.clamp(state.volume, 0, 100, 100) / 100;
+
+                let finished = false;
+                let started = false;
+                let timer = null;
+                let poll = null;
+                const entry = {};
+                const finish = err => {
+                    if (finished) return;
+                    finished = true;
+                    clearTimeout(timer);
+                    clearInterval(poll);
+                    this._utterances.delete(u);
+                    this._pending.delete(entry);
+                    resolve(err || null);
+                };
+                entry.resolve = () => finish(null);
+                this._pending.add(entry);
+                this._utterances.add(u);
+                u.onstart = () => {
+                    started = true;
+                };
+                u.onend = () => finish(null);
+                u.onerror = e => finish((e && e.error) || 'error');
+
+                // Chrome 有時會卡在暫停狀態
+                if (this._synth.paused) this._synth.resume();
+                this._synth.speak(u);
+                // 保險：瀏覽器有時不叫 onend
+                timer = setTimeout(() => finish(null), core.estimateMs(text, u.rate));
+                poll = setInterval(() => {
+                    if (started && !this._synth.speaking) finish(null);
+                }, 300);
+            }).then(err => {
+                if (!err || err === 'interrupted' || err === 'canceled') return;
+                if (token !== this._stopToken) return;
+                this._error = msg.errBrowser[getLocale()] + err;
+                log.warn(this._error);
+                return this._speakScratch(text, state, token);
+            });
+        });
+    }
+
+    /**
+     * 用 Scratch 的語音服務念一段（原本 speakAndWait 的作法）。
+     * @param {string} text 文字（最多 128 字）
+     * @param {object} state 角色的狀態
+     * @param {number} token 開始時的停止編號
+     * @returns {Promise} 念完就 resolve
+     */
+    _speakScratch (text, state, token) {
+        let words = text;
+        let locale = this._getSpeechSynthLocale();
+        const langInfo = this.LANGUAGE_INFO[this.getCurrentLanguage()] || {};
+        const voiceInfo = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+
+        let gender = voiceInfo.gender;
+        let playbackRate = voiceInfo.playbackRate;
+
+        // Special case for voices where the synthesis service only provides a
+        // single gender voice. In that case, always request the female voice,
+        // and set special playback rates for the tenor and giant voices.
+        if (langInfo.singleGender) {
+            gender = 'female';
+            if (state.voiceId === TENOR_ID) {
+                playbackRate = FEMALE_TENOR_RATE;
+            }
+            if (state.voiceId === GIANT_ID) {
+                playbackRate = FEMALE_GIANT_RATE;
+            }
+        }
+
+        if (state.voiceId === KITTEN_ID) {
+            words = words.replace(/\S+/g, 'meow');
+            locale = this.LANGUAGE_INFO[this.DEFAULT_LANGUAGE].speechSynthLocale;
+        }
+
+        // 語速：Scratch 語音只能用播放速度調，音高會一起變
+        playbackRate *= core.clamp(state.rate, 10, 1000, 100) / 100;
+        const volume = SPEECH_VOLUME * core.clamp(state.volume, 0, 100, 100) / 100;
+
+        // Build up URL
+        let path = `${SERVER_HOST}/synth`;
+        path += `?locale=${locale}`;
+        path += `&gender=${gender}`;
+        path += `&text=${encodeURIComponent(words.substring(0, 128))}`;
+
+        // Perform HTTP request to get audio file
+        return fetchWithTimeout(path, {}, SERVER_TIMEOUT)
+            .then(res => {
+                if (res.status !== 200) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                return res.arrayBuffer();
+            })
+            .then(buffer => {
+                if (token !== this._stopToken) return null;
+                // Play the sound
+                const sound = {
+                    data: {
+                        buffer
+                    }
+                };
+                return this.runtime.audioEngine.decodeSoundPlayer(sound);
+            })
+            .then(soundPlayer => {
+                if (!soundPlayer || token !== this._stopToken) return;
+                this._soundPlayers.set(soundPlayer.id, soundPlayer);
+
+                soundPlayer.setPlaybackRate(playbackRate);
+
+                // Increase the volume
+                const engine = this.runtime.audioEngine;
+                const chain = engine.createEffectChain();
+                chain.set('volume', volume);
+                soundPlayer.connect(chain);
+
+                soundPlayer.play();
+                return new Promise(resolve => {
+                    soundPlayer.on('stop', () => {
+                        this._soundPlayers.delete(soundPlayer.id);
+                        resolve();
+                    });
+                });
+            })
+            .catch(err => {
+                this._error = `${msg.errService[getLocale()]}（${(err && err.message) || err}）`;
+                log.warn(err);
+            });
+    }
+
+    // ---------- 設定與狀態 ----------
+
+    setBrowserVoice (args, util) {
+        const state = this._getState(util.target);
+        state.browserVoice = Cast.toString(args.NAME).trim() || 'auto';
+        state.engine = 'browser';
+    }
+
+    setRate (args, util) {
+        this._getState(util.target).rate = core.clamp(args.RATE, 10, 1000, 100);
+    }
+
+    setPitch (args, util) {
+        this._getState(util.target).pitch = core.clamp(args.PITCH, 0, 200, 100);
+    }
+
+    setVolume (args, util) {
+        this._getState(util.target).volume = core.clamp(args.VOLUME, 0, 100, 100);
+    }
+
+    isSpeaking () {
+        return this._speaking > 0;
+    }
+
+    currentVoice (args, util) {
+        const state = this._getState(util.target);
+        if (state.engine === 'browser' && this._synth) {
+            const v = this._pickVoice(state, false);
+            if (v) return v.name;
+        }
+        const info = this.VOICE_INFO[state.voiceId] || this.VOICE_INFO[ALTO_ID];
+        return msg.scratchVoice[getLocale()] + info.name;
+    }
+
+    voiceCount () {
+        return this._langVoices().length;
+    }
+
+    voiceNameAt (args) {
+        const voices = this._langVoices();
+        const n = Math.floor(Cast.toNumber(args.N));
+        if (n < 1 || n > voices.length) return '';
+        return voices[n - 1].name;
+    }
+
+    errorText () {
+        return this._error;
+    }
 }
 module.exports = Scratch3Text2SpeechBlocks;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/translation.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/translation.js ***!
-  \************************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   autoVoice: () => (/* binding */ autoVoice),
-/* harmony export */   currentVoice: () => (/* binding */ currentVoice),
-/* harmony export */   errBrowser: () => (/* binding */ errBrowser),
-/* harmony export */   errNoBrowser: () => (/* binding */ errNoBrowser),
-/* harmony export */   errService: () => (/* binding */ errService),
-/* harmony export */   errVoiceNotFound: () => (/* binding */ errVoiceNotFound),
-/* harmony export */   errorText: () => (/* binding */ errorText),
-/* harmony export */   isSpeaking: () => (/* binding */ isSpeaking),
-/* harmony export */   nameNew: () => (/* binding */ nameNew),
-/* harmony export */   noVoice: () => (/* binding */ noVoice),
-/* harmony export */   online: () => (/* binding */ online),
-/* harmony export */   scratchVoice: () => (/* binding */ scratchVoice),
-/* harmony export */   setBrowserVoice: () => (/* binding */ setBrowserVoice),
-/* harmony export */   setPitch: () => (/* binding */ setPitch),
-/* harmony export */   setRate: () => (/* binding */ setRate),
-/* harmony export */   setVolume: () => (/* binding */ setVolume),
-/* harmony export */   speak: () => (/* binding */ speak),
-/* harmony export */   stopSpeaking: () => (/* binding */ stopSpeaking),
-/* harmony export */   voiceCount: () => (/* binding */ voiceCount),
-/* harmony export */   voiceNameAt: () => (/* binding */ voiceNameAt)
-/* harmony export */ });
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 // 文字轉語音（改寫自 Scratch 官方 text2speech）新增積木的文字。
 // 原本 3 塊積木（唸出、語音設為、語言設為）的文字沿用 Scratch 官方翻譯（format-message 的 text2speech.* 訊息）。
 
 // new/ 注入版（id textToSpeech）的積木分類名稱，和官方的「文字轉語音」分開
-const nameNew = {
-  'en': 'Read Aloud',
-  'zh-tw': '語音朗讀'
+exports.nameNew = {
+    'en': 'Read Aloud',
+    'zh-tw': '語音朗讀'
 };
-const speak = {
-  'en': 'start speaking [WORDS]',
-  'zh-tw': '開始唸 [WORDS]'
+
+exports.speak = {
+    'en': 'start speaking [WORDS]',
+    'zh-tw': '開始唸 [WORDS]'
 };
-const setBrowserVoice = {
-  'en': 'set browser voice to [NAME]',
-  'zh-tw': '瀏覽器聲音設為 [NAME]'
+
+exports.setBrowserVoice = {
+    'en': 'set browser voice to [NAME]',
+    'zh-tw': '瀏覽器聲音設為 [NAME]'
 };
-const autoVoice = {
-  'en': 'auto (by language)',
-  'zh-tw': '自動（依語言）'
+
+exports.autoVoice = {
+    'en': 'auto (by language)',
+    'zh-tw': '自動（依語言）'
 };
-const noVoice = {
-  'en': '(no browser voices)',
-  'zh-tw': '（沒有瀏覽器聲音）'
+
+exports.noVoice = {
+    'en': '(no browser voices)',
+    'zh-tw': '（沒有瀏覽器聲音）'
 };
-const online = {
-  'en': ' (online)',
-  'zh-tw': '（線上）'
+
+exports.online = {
+    'en': ' (online)',
+    'zh-tw': '（線上）'
 };
-const setRate = {
-  'en': 'set speed to [RATE] %',
-  'zh-tw': '語速設為 [RATE] %'
+
+exports.setRate = {
+    'en': 'set speed to [RATE] %',
+    'zh-tw': '語速設為 [RATE] %'
 };
-const setPitch = {
-  'en': 'set pitch to [PITCH] %',
-  'zh-tw': '音高設為 [PITCH] %'
+
+exports.setPitch = {
+    'en': 'set pitch to [PITCH] %',
+    'zh-tw': '音高設為 [PITCH] %'
 };
-const setVolume = {
-  'en': 'set speech volume to [VOLUME] %',
-  'zh-tw': '朗讀音量設為 [VOLUME] %'
+
+exports.setVolume = {
+    'en': 'set speech volume to [VOLUME] %',
+    'zh-tw': '朗讀音量設為 [VOLUME] %'
 };
-const stopSpeaking = {
-  'en': 'stop speaking',
-  'zh-tw': '停止唸'
+
+exports.stopSpeaking = {
+    'en': 'stop speaking',
+    'zh-tw': '停止唸'
 };
-const isSpeaking = {
-  'en': 'speaking?',
-  'zh-tw': '正在唸？'
+
+exports.isSpeaking = {
+    'en': 'speaking?',
+    'zh-tw': '正在唸？'
 };
-const currentVoice = {
-  'en': 'current voice',
-  'zh-tw': '目前聲音'
+
+exports.currentVoice = {
+    'en': 'current voice',
+    'zh-tw': '目前聲音'
 };
-const voiceCount = {
-  'en': 'number of browser voices',
-  'zh-tw': '瀏覽器聲音數量'
+
+exports.voiceCount = {
+    'en': 'number of browser voices',
+    'zh-tw': '瀏覽器聲音數量'
 };
-const voiceNameAt = {
-  'en': 'browser voice [N]',
-  'zh-tw': '第 [N] 個瀏覽器聲音'
+
+exports.voiceNameAt = {
+    'en': 'browser voice [N]',
+    'zh-tw': '第 [N] 個瀏覽器聲音'
 };
-const errorText = {
-  'en': 'speech error',
-  'zh-tw': '朗讀錯誤訊息'
+
+exports.errorText = {
+    'en': 'speech error',
+    'zh-tw': '朗讀錯誤訊息'
 };
-const scratchVoice = {
-  'en': 'Scratch voice: ',
-  'zh-tw': 'Scratch 語音：'
+
+exports.scratchVoice = {
+    'en': 'Scratch voice: ',
+    'zh-tw': 'Scratch 語音：'
 };
-const errNoBrowser = {
-  'en': 'This browser has no built-in voices; using the Scratch voice instead.',
-  'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
+
+exports.errNoBrowser = {
+    'en': 'This browser has no built-in voices; using the Scratch voice instead.',
+    'zh-tw': '這個瀏覽器沒有內建聲音，改用 Scratch 語音'
 };
-const errVoiceNotFound = {
-  'en': 'Voice not found: ',
-  'zh-tw': '找不到聲音：'
+
+exports.errVoiceNotFound = {
+    'en': 'Voice not found: ',
+    'zh-tw': '找不到聲音：'
 };
-const errService = {
-  'en': 'Could not reach the Scratch speech service',
-  'zh-tw': '連不上 Scratch 語音服務'
+
+exports.errService = {
+    'en': 'Could not reach the Scratch speech service',
+    'zh-tw': '連不上 Scratch 語音服務'
 };
-const errBrowser = {
-  'en': 'The browser could not speak: ',
-  'zh-tw': '瀏覽器唸不出來：'
+
+exports.errBrowser = {
+    'en': 'The browser could not speak: ',
+    'zh-tw': '瀏覽器唸不出來：'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_text2speech/tts-core.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_text2speech/tts-core.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -108356,30 +113251,31 @@ const WEAK = /[，,、：:]/;
  * @param {number} [max] 每段最多幾個字
  * @returns {Array<string>} 每段文字（去掉前後空白，不含空字串）
  */
-const splitText = function splitText(text, max) {
-  max = max || MAX_CHUNK;
-  const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ').trim();
-  if (!s) return [];
-  const out = [];
-  let rest = s;
-  while (rest.length > max) {
-    let cut = -1;
-    const findLast = function findLast(re) {
-      for (let i = max - 1; i >= Math.floor(max / 3); i--) {
-        if (re.test(rest[i])) return i + 1;
-      }
-      return -1;
-    };
-    cut = findLast(STRONG);
-    if (cut < 0) cut = findLast(WEAK);
-    if (cut < 0) cut = findLast(/ /);
-    if (cut < 0) cut = max;
-    const piece = rest.slice(0, cut).trim();
-    if (piece) out.push(piece);
-    rest = rest.slice(cut).trim();
-  }
-  if (rest) out.push(rest);
-  return out;
+const splitText = function (text, max) {
+    max = max || MAX_CHUNK;
+    const s = String(text === null || typeof text === 'undefined' ? '' : text).replace(/\s+/g, ' ')
+        .trim();
+    if (!s) return [];
+    const out = [];
+    let rest = s;
+    while (rest.length > max) {
+        let cut = -1;
+        const findLast = function (re) {
+            for (let i = max - 1; i >= Math.floor(max / 3); i--) {
+                if (re.test(rest[i])) return i + 1;
+            }
+            return -1;
+        };
+        cut = findLast(STRONG);
+        if (cut < 0) cut = findLast(WEAK);
+        if (cut < 0) cut = findLast(/ /);
+        if (cut < 0) cut = max;
+        const piece = rest.slice(0, cut).trim();
+        if (piece) out.push(piece);
+        rest = rest.slice(cut).trim();
+    }
+    if (rest) out.push(rest);
+    return out;
 };
 
 /**
@@ -108390,13 +113286,15 @@ const splitText = function splitText(text, max) {
  * @param {number} def 預設
  * @returns {number} 結果
  */
-const clamp = function clamp(value, min, max, def) {
-  const n = Number(value);
-  if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
-  return Math.min(max, Math.max(min, n));
+const clamp = function (value, min, max, def) {
+    const n = Number(value);
+    if (value === '' || value === null || typeof value === 'undefined' || !isFinite(n)) return def;
+    return Math.min(max, Math.max(min, n));
 };
-const normLang = function normLang(lang) {
-  return String(lang || '').replace(/_/g, '-').toLowerCase();
+
+const normLang = function (lang) {
+    return String(lang || '').replace(/_/g, '-')
+        .toLowerCase();
 };
 
 /**
@@ -108407,34 +113305,35 @@ const normLang = function normLang(lang) {
  * @param {string} editorLocale 介面語言（例如 zh-tw）
  * @returns {Array<string>} BCP 47 語言代碼，小寫
  */
-const langPrefs = function langPrefs(extLang, synthLocale, editorLocale) {
-  const ext = normLang(extLang);
-  const editor = normLang(editorLocale);
-  if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
-    if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
-    return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
-  }
-  const prefs = [];
-  const add = function add(l) {
-    l = normLang(l);
-    if (l && prefs.indexOf(l) < 0) prefs.push(l);
-  };
-  if (ext === 'es-419') {
-    add('es-mx');
-    add('es-us');
-  }
-  if (ext === 'nb' || ext === 'nn') {
-    add('nb-no');
-    add('no');
-  }
-  if (ext === 'ar') add('ar-sa');
-  add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
-  add(ext);
-  add(ext.split('-')[0]);
-  return prefs;
+const langPrefs = function (extLang, synthLocale, editorLocale) {
+    const ext = normLang(extLang);
+    const editor = normLang(editorLocale);
+    if (ext === 'zh-cn' || ext === 'zh-tw' || ext === 'zh') {
+        if (editor === 'zh-tw' || ext === 'zh-tw') return ['zh-tw', 'zh-hk', 'zh-cn', 'zh'];
+        return ['zh-cn', 'zh-tw', 'zh-hk', 'zh'];
+    }
+    const prefs = [];
+    const add = function (l) {
+        l = normLang(l);
+        if (l && prefs.indexOf(l) < 0) prefs.push(l);
+    };
+    if (ext === 'es-419') {
+        add('es-mx');
+        add('es-us');
+    }
+    if (ext === 'nb' || ext === 'nn') {
+        add('nb-no');
+        add('no');
+    }
+    if (ext === 'ar') add('ar-sa');
+    add(synthLocale && !/^(arb|cmn)/i.test(synthLocale) ? synthLocale : '');
+    add(ext);
+    add(ext.split('-')[0]);
+    return prefs;
 };
-const isNatural = function isNatural(voice) {
-  return /natural|neural|online|google/i.test(voice.name || '');
+
+const isNatural = function (voice) {
+    return /natural|neural|online|google/i.test(voice.name || '');
 };
 
 /**
@@ -108444,26 +113343,22 @@ const isNatural = function isNatural(voice) {
  * @param {Array<string>} prefs langPrefs() 的結果
  * @returns {Array<object>} 符合的聲音
  */
-const rankVoices = function rankVoices(voices, prefs) {
-  const scored = [];
-  (voices || []).forEach((v, i) => {
-    const lang = normLang(v.lang);
-    let best = -1;
-    for (let p = 0; p < prefs.length; p++) {
-      const want = prefs[p];
-      if (lang === want || want.indexOf('-') < 0 && lang.split('-')[0] === want) {
-        best = p;
-        break;
-      }
-    }
-    if (best >= 0) scored.push({
-      v,
-      score: best * 2 + (isNatural(v) ? 0 : 1),
-      i
+const rankVoices = function (voices, prefs) {
+    const scored = [];
+    (voices || []).forEach((v, i) => {
+        const lang = normLang(v.lang);
+        let best = -1;
+        for (let p = 0; p < prefs.length; p++) {
+            const want = prefs[p];
+            if (lang === want || (want.indexOf('-') < 0 && lang.split('-')[0] === want)) {
+                best = p;
+                break;
+            }
+        }
+        if (best >= 0) scored.push({v, score: (best * 2) + (isNatural(v) ? 0 : 1), i});
     });
-  });
-  scored.sort((a, b) => a.score - b.score || a.i - b.i);
-  return scored.map(s => s.v);
+    scored.sort((a, b) => (a.score - b.score) || (a.i - b.i));
+    return scored.map(s => s.v);
 };
 
 /**
@@ -108474,17 +113369,17 @@ const rankVoices = function rankVoices(voices, prefs) {
  * @param {string} [onlineLabel] 線上聲音的標記
  * @returns {string} 短名稱
  */
-const shortName = function shortName(name, onlineLabel) {
-  let s = String(name || '');
-  let online = false;
-  s = s.replace(/\s+-\s+.*$/, '');
-  s = s.replace(/^Microsoft\s+/i, '');
-  if (/\s+Online\s*\(Natural\)/i.test(s)) {
-    online = true;
-    s = s.replace(/\s+Online\s*\(Natural\)/i, '');
-  }
-  s = s.trim() || String(name || '');
-  return online && onlineLabel ? s + onlineLabel : s;
+const shortName = function (name, onlineLabel) {
+    let s = String(name || '');
+    let online = false;
+    s = s.replace(/\s+-\s+.*$/, '');
+    s = s.replace(/^Microsoft\s+/i, '');
+    if (/\s+Online\s*\(Natural\)/i.test(s)) {
+        online = true;
+        s = s.replace(/\s+Online\s*\(Natural\)/i, '');
+    }
+    s = s.trim() || String(name || '');
+    return online && onlineLabel ? s + onlineLabel : s;
 };
 
 /**
@@ -108493,35 +113388,36 @@ const shortName = function shortName(name, onlineLabel) {
  * @param {string} wanted 名稱
  * @returns {?object} 找到的聲音
  */
-const findVoice = function findVoice(voices, wanted) {
-  const w = String(wanted || '').trim();
-  if (!w) return null;
-  const lw = w.toLowerCase();
-  let found = null;
-  (voices || []).some(v => {
-    if (v.name === w) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  if (found) return found;
-  (voices || []).some(v => {
-    if (shortName(v.name).toLowerCase() === lw) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  if (found) return found;
-  (voices || []).some(v => {
-    if (String(v.name).toLowerCase().indexOf(lw) >= 0) {
-      found = v;
-      return true;
-    }
-    return false;
-  });
-  return found;
+const findVoice = function (voices, wanted) {
+    const w = String(wanted || '').trim();
+    if (!w) return null;
+    const lw = w.toLowerCase();
+    let found = null;
+    (voices || []).some(v => {
+        if (v.name === w) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (shortName(v.name).toLowerCase() === lw) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    if (found) return found;
+    (voices || []).some(v => {
+        if (String(v.name).toLowerCase()
+            .indexOf(lw) >= 0) {
+            found = v;
+            return true;
+        }
+        return false;
+    });
+    return found;
 };
 
 /**
@@ -108530,29 +113426,29 @@ const findVoice = function findVoice(voices, wanted) {
  * @param {number} rate 語速倍數（1 是正常）
  * @returns {number} 毫秒
  */
-const estimateMs = function estimateMs(text, rate) {
-  const n = String(text || '').length;
-  const r = rate > 0 ? rate : 1;
-  return Math.round(n * 450 / r + 8000);
+const estimateMs = function (text, rate) {
+    const n = String(text || '').length;
+    const r = rate > 0 ? rate : 1;
+    return Math.round(((n * 450) / r) + 8000);
 };
+
 module.exports = {
-  MAX_CHUNK,
-  splitText,
-  clamp,
-  langPrefs,
-  rankVoices,
-  shortName,
-  findVoice,
-  estimateMs
+    MAX_CHUNK,
+    splitText,
+    clamp,
+    langPrefs,
+    rankVoices,
+    shortName,
+    findVoice,
+    estimateMs
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/index.js"
-/*!********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/index.js ***!
-  \********************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 原始插件：estea8968/osep_web_serial 的 textSentiment（TYiC）；2026 年由 Andrew Yang 改寫
 // SPDX-License-Identifier: BSD-3-Clause
@@ -108560,199 +113456,215 @@ const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-ty
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/translation.js");
-const _require = __webpack_require__(/*! ./sentiment-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/sentiment-core.js"),
-  SentimentAnalyzer = _require.SentimentAnalyzer;
-const menuIconURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAADPgAAAz4Bpn7PwAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAA/wSURBVHic7Z1/sBxVlcc/5yVEfsQg7hIlRBOKXyEUBaImCGJesKIGiWEX2ey6VYvrblFQ/uAPkNJStBBKBX8VIoKwK+WumC3YtcjD4CK78tiIgaBb4kswEC0IgRcxyg8lSn4e/zi3k+47PTM9Mz19u2f6W3XrzdzXfe855565P889R1SVskBE5gJHArNiyf8uwK+BrbG/8c9PqupjBZNeWUhIBRCRA4BRYLlLs3MqejPwPeAuYFxVd+RU7sChcAUQkRnAUuBc9/fQPlf5EnAvphCrVfXZPtdXKRSmACJyHnAh9oufVkiljVBgHLhSVe8PREOp0HcFEJEzgWuB0zI8/jwwAUy6tDX2OUoARzRJR7p6Ds5Q173AJ1V1XVZeBhKq2pcEzAfGsF9dq/QUcD3wdmBqDvUeCJwN3OjKblf/KuDkfsmh7Cn3HkBEZgFXAv8ITGny2HrgTuBOVf1prgQ00nMysMylBU0eU+AO4FNDt4LI8Rc/Anwa2E7zX9vtwLxQ2g4sBH7Qgr4dwEWhf5WFyiQnwc4AVrcQ7DiwIDSzMXoXAWta0Pst4KDQdFZCAYCjgQ1NBLkeOCc0ky1ofyfwcBPaHwGOCU1jqRUAWAz8LkV4k8AHgCmhGczIx98CL6Tw8QKwPDR9pVQA4GJgV4rQfgTMDM1YF/wcA/wshZ+9wOeAkdA0lkIBgKnADU26zX8FpoVmqgclOAi4tQlvN4amrywKkNb4u4FLQjOToyL8M/CnFD4/EZq2oArgun1fKM8BS0Iz0gcleAPwRAq/7w9NW54p80aQiCzG1tBTY9m/BM5W1U2ZCqkYRORo4MfAzFj2bmCZqv53GKryRSYFcIJYB7w6lv08sHBQGz+CiLwZ28eIny9sB0ZV9SdBiMoRI+0ecMe3YyQbfw+wYtAbH0BVH8aWiXti2YcAq90Po9JoqQAiMgKsxA524rhUVe/tG1Ulg6reBXzIy54JfFtEJABJuaFdD3AFdrIWxzdV9bo+0VNaqOpN2H5AHKdhh16VRdM5gDvV20Ry7HsAOEtVdxZAW+ngfu2rsJPFCNuA41X1+TBU9YZWPcCVJBt/K/DXw9r4AGq/lg8Df4xlHw5cFYai3pGqACIyn8au7ZOq+pv+k1RuqOpm4Gov+yIROSUEPb0idQgQkTGS3dwGzGpmT8PDQwgRmQb8HDg+lv1j4K2adWOlJGjoAZwN3zIv+2N14++HGwY/6GWfDlwQgJye0NADiMhakgac96vqaJFEVQUi8h/AiljW46p6fLPny4iEAjjT7f/0nlmow2452wRNVkqnq+raQCR1DH8IuND7fkfd+M2hqpPAd73sSg0D+3oAt+W7jeSljRNUdWMIwqoCEVmCHZJFeAF4rVbkOlq8B1hKsvHX142fCf8LPBP7/irsnmMlEFeAc73/3VkkIVWFqu4FbvOyKzMMiKpGt3S3kbyo+Sbt86WNQYGInIhZQEfYA8xW1V8HIikzoh5glGTjb6kbPztUdQPw/7GsKcDfBSKnI0QK4I9Zq4omZADwbe/7wiBUdIhmClCP/53DX/v7NhSlhABzMePHCM9jdv27g1BUUYjIodgSMMJO4OCyb6GPYHfq45ioG79zqOqLJJeD07Brc6XGCOZ4KY7JtAdrZMKj3vfSDwO1AuSLgVCArSEIGRD4CnBiECo6wFQa5wC59QAiMgf4PHYfH+B+zLZgc151FElPBj+Gr/NeWSoi15D0cfSMqj7ZCx9544ckrz6N5nS1ag7Nr1zPKfoKVDf0AAcAS4CvAVtS3u02bXFlLgEOKFoWHo9s9Ig7LqeCV7YQwMoAjGaiB/N2ssI9n6YweacXXF0rgBkhFOD3HkHTcyp4sgXTkwEYbUkPcB5wD+YnqN+N3iztcDScV5RcBPgDMJ39eKWqvkSPEJFJzHdfGraqqj/57Cva0LML6+7bIasfw1leOiL2+STgsAx1PQhcrqprMjzbEzaR1MJji+xyC+wBWtHTKj0FfBU4i3z8GE7FfCJeTzY/hmPA/D7Khf/zKnxbTgXPoRqTwLQ0gV32eGMBdJ0KfAYzM29Gz27gFmBWPxTgdq+yFTkLfSX7u8eVIRrf0TICfMUJs5mgQ/sxnJfSHvG0HfPFmJu/IoDrvEoGxtVLjMmq+TFc4GhqRu9qcloxjGCBFuJoNlGqJNwd/rU03nIGu/G0TFVHtUTWz6q6Tu0uxjKMRh9nA2vz8E8wQuPW78AogHNrs47GPfmtwD9h192+VzhhGeFoOxmj1W+n+cA6x2NPeBfJ7uV/QneBOXWjg+bHcKaj3ednF3BxD+VyglfgS8ArQjPcA0OD7MdwmuMhjbcb6GKZGhXs73O/MzSzPQhpGPwYXkL6auaGbhXgRq+g60Mz2aVghsmP4RLHm89vR8NBVNi7vUKeCM1gFwJZnDLmbyKnnc0yJuBYGndydwGLs5YRXQw5EPP6Hb/lepKqxi87lBZD7sfwWOAhkucLz2H7Gr9q9/4IgKq+jN1xi+OcvIjsJ2o/hroJO0qOWx+/GhhzsmmJ+N1Afz1cegWo/RgaHK+XetnzgZVORi1fjsaTWSTHkr2UPJoWti/esNQLTVdAeaQtET/d8h2vgAe8l8dCM9WC2Vk0Bqj6ERVe5+cgk2k0bhZtp8Upol/AO1I0aGFoxpowe4tH5yQV3OHrg1xm0mj9dEsmBXAFjHsv/yAQI4dgy9MvYOP8D7GDkQ3AT90QFafzA13UMYeSHFc7el6XBz1YvCZ/IyzVqCTt5TNSeoFFBQrhbGxF0olt3no6DFBF+QxWZpMegKtjerDr6euzDOfNCvDPztcUIIBRbD2btdHjqePQdFTLZK1jerBVnF/OmVkV4A0pXex7+sj85dg6tpvGH++yzkpZLXdZ5rhXztpMCuBe9k2Tfgu8vg+M++cQ8fQMZib9ReD9wEdTnunKkmdIFGBBSlkJk/NWL8/D7rjHX36YHI+KsWtV/i9/N/Ad4JSU5+/xnr29h7oHegiIlev/kO/JpADu5Q+mENN0SdEFcYdjrtejsp8lZZxyz86gcWLYtQEnAzwJ9Mqd55W3g5g9YZYC/j2FqI6XXC3K/wcsTu/XMc9azZ5b4dEwkUPdcxjAZWBKuROe7PZZfmd5+WDXQPEC/kQBNvMeHX4XeVWohqpawu44pA4pWcPGHQP8hKQruc3YufMTbQvoEbUfw94gIm/E2i/Ci8Dhqrqrbdg4AFX9JdZVx7VlDvCgiLwpN0qbY5Taj2HXcLLaEss6FJNp+7iBsULGgM962TOBcRF5d480tkPtx7B3+DJbDh0ogMOngG94eYcAq0TEdzWfJ2o/hr3Dl5nJtMtJxRWkr1ev7sMEZq5Xx3PkcEt32BJmLu8bkc7ttAeIlOYq7LaK70/wEyLyXRHx/Q71gtqPYQ5wMpvwso/sSgFcgd/EupHt3r/+CtgoIpe52XuvqN3Y5QdfdrO6VgAAVb0bM8fe5v1rOnaO/zMRGe2lDmoFyBP5KgCAWnTt0zEjDR/zgftE5DYR6fbSae3HMD/4sutdAWDfPsEC4CJsouHjfcDjIvIvIrKow4jbffNjOITwZdf9HMCHqu5V1W8Ax2FLxb3eI9OxieM48ISIXCUix2Uouh4C8kPDEJBpK7gbuO3HG2gfOOEh7MBpDRZ48WWvnI0kQ7Qer6qP50nrsMD94B6LZT3WNwVwFQoWhPoKbD3fDnuBJ4FfxNL1JK+s5eLGbhghItMxt4AR/tBXBYhVLMBbsfOE80nu63eKQhVARJZjt44fAb6kPUZQF5HDgI9gsQS+pgW6pklTgBA7UgdiSjBGo8VRlpSLK9uMtP4F5jAjqnsLcGoP5Z2CRWeJynuaAi+yYPOzuCw35jYJzApVfVlV71DV92ATvA9jZksTmLVKOxTpYfRg4KDY99nAAyLyZRc3OBNE5AgR+QIWYn5u7F+vxQJNFoWGCXUhQ0BWiMgU4CjMbU2UzgH+MvbY36vqdwqk6VbMINXHDmzvY72XwOIExNNC4BUpZfybql6QM8lNISLvIxnk8rYgBxMddlvXkOy2Liu4fgE+R+dDVbv0JXJ0+JiRl8s8Gq4pfAjoAv7atVA3dmr4OPA3JKOrdYvNWC92qVrY2SLhy26yigpQqJfxCKp6B7YfcTHQ1vNGCjYCF2Iuawobwjw0zAGmBiGjM5RCAQBUdRdwE3CTs5N8B2ZaNRt4jUtg5u3PYt7A78Mu2PbddjIDyj0JTIOL0xMXXh3YsguIyFTgNyR9CR1V+iFALcDS07Gsw9gf9KlGdiwi2fhPq+qTpVcAB9+g8dwgVFQbvsxWQedGoaGQatFaoyOkWlaXfg4A9cWQXtHzxZDQcLPv73vZ9TCQHb6svu9kWpkhABrt2msFyA5fVvtkWYkhAPZ5BN2GuUKLcIKqbgxEUiUgIvMwu4oIO7Hu//dQoR7AETzuZX8mAClVgy+j8ajxoUIK4HCz9/18EVkQhJIKwMnmfC87IcPKDAERRGQtcFos6361AEs1PIjIOMlNswdV9S3xZ6rWA4B5FItjkYiU3rF10XAy8XdMfdlVrwcAEJExLKRahA2YY+s9TV4ZKjjDmkcwY5QIdzkrrASq2AMAfIykf/wTgcIsayqAC0g2/h5MZg2opAKo6qPArV721SIyMwQ9ZYKTwdVe9q1OZo3PV3EIAHBGmZtI3hl4ADhLVXeGoSosRGQa5lT7jFj2HzEjlNQbVZXsAQAcQ9d62WdgnkeHFTeSbHyAa5s1PtCdh5CyJEyB04JCD0yMwA5kcUmKHFbTxvC0skNABLdFvJZk3KA9wFIdkrhBIrIEOyybEst+FHiLxnb9Ut+tugJAHTaOXsPGVR2O0feS9Fl0GHC3E9BAwvF2N8nG3w28N0vjw4AoAICq3odduozjGOAh10UOFBxPD2E8xvERJ4tsCD156cNkqA4e3UlZoZnpg3Dq8PHDrAAxYV1MYzBpxeLqVS68HOaW148JqI7HjiKGD4UCOKEtJj0IwyQWWq2jSGOBeJjiaE0LKfM7OogUPnQK4AR4NHZamNZtrqeLiGMF0n4OjeHforQBOLrnOkIzWZAgZ5C+YxilcboMPtUnehfQGPHL3+GbkUtdoZktUKgjWLBpP95wPN1OD3GIcqBxHo1BnuJpu+MhN78CwRsmgJBnYXGH05ZRUZrAwqz0PSwOcCpmuPnzFvTsdjQ3DQJdK0Dngp+POapqJvQoPQV8FTiLHNzUY8vUt2Pu757KUP8YTeL+5pEG4iygF4jImdix8mntnsXOFybYH9Vra+xzlMB6mXg6Ivb5JJJbt83wIHC5qq7Jyks3GHoFiCAi52EePEZJXj4pEjuxyd/NqvpfRVRYK4AHd7y8FLtOtZTenFpmwYvYUe6d2J29lse3eaNWgBZwt5JHsavVyzFXMHngaex69irsps6unMrtGLUCdADnruZIkuO7/x2Sc4Jn/O9qXk9KgT8DE0TnMDEQQ54AAAAASUVORK5CYII=";
+const {SentimentAnalyzer} = __webpack_require__(/*! ./sentiment-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/sentiment-core.js");
+
+const menuIconURI = `data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAADPgAAAz4Bpn7PwAAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAA/wSURBVHic7Z1/sBxVlcc/5yVEfsQg7hIlRBOKXyEUBaImCGJesKIGiWEX2ey6VYvrblFQ/uAPkNJStBBKBX8VIoKwK+WumC3YtcjD4CK78tiIgaBb4kswEC0IgRcxyg8lSn4e/zi3k+47PTM9Mz19u2f6W3XrzdzXfe855565P889R1SVskBE5gJHArNiyf8uwK+BrbG/8c9PqupjBZNeWUhIBRCRA4BRYLlLs3MqejPwPeAuYFxVd+RU7sChcAUQkRnAUuBc9/fQPlf5EnAvphCrVfXZPtdXKRSmACJyHnAh9oufVkiljVBgHLhSVe8PREOp0HcFEJEzgWuB0zI8/jwwAUy6tDX2OUoARzRJR7p6Ds5Q173AJ1V1XVZeBhKq2pcEzAfGsF9dq/QUcD3wdmBqDvUeCJwN3OjKblf/KuDkfsmh7Cn3HkBEZgFXAv8ITGny2HrgTuBOVf1prgQ00nMysMylBU0eU+AO4FNDt4LI8Rc/Anwa2E7zX9vtwLxQ2g4sBH7Qgr4dwEWhf5WFyiQnwc4AVrcQ7DiwIDSzMXoXAWta0Pst4KDQdFZCAYCjgQ1NBLkeOCc0ky1ofyfwcBPaHwGOCU1jqRUAWAz8LkV4k8AHgCmhGczIx98CL6Tw8QKwPDR9pVQA4GJgV4rQfgTMDM1YF/wcA/wshZ+9wOeAkdA0lkIBgKnADU26zX8FpoVmqgclOAi4tQlvN4amrywKkNb4u4FLQjOToyL8M/CnFD4/EZq2oArgun1fKM8BS0Iz0gcleAPwRAq/7w9NW54p80aQiCzG1tBTY9m/BM5W1U2ZCqkYRORo4MfAzFj2bmCZqv53GKryRSYFcIJYB7w6lv08sHBQGz+CiLwZ28eIny9sB0ZV9SdBiMoRI+0ecMe3YyQbfw+wYtAbH0BVH8aWiXti2YcAq90Po9JoqQAiMgKsxA524rhUVe/tG1Ulg6reBXzIy54JfFtEJABJuaFdD3AFdrIWxzdV9bo+0VNaqOpN2H5AHKdhh16VRdM5gDvV20Ry7HsAOEtVdxZAW+ngfu2rsJPFCNuA41X1+TBU9YZWPcCVJBt/K/DXw9r4AGq/lg8Df4xlHw5cFYai3pGqACIyn8au7ZOq+pv+k1RuqOpm4Gov+yIROSUEPb0idQgQkTGS3dwGzGpmT8PDQwgRmQb8HDg+lv1j4K2adWOlJGjoAZwN3zIv+2N14++HGwY/6GWfDlwQgJye0NADiMhakgac96vqaJFEVQUi8h/AiljW46p6fLPny4iEAjjT7f/0nlmow2452wRNVkqnq+raQCR1DH8IuND7fkfd+M2hqpPAd73sSg0D+3oAt+W7jeSljRNUdWMIwqoCEVmCHZJFeAF4rVbkOlq8B1hKsvHX142fCf8LPBP7/irsnmMlEFeAc73/3VkkIVWFqu4FbvOyKzMMiKpGt3S3kbyo+Sbt86WNQYGInIhZQEfYA8xW1V8HIikzoh5glGTjb6kbPztUdQPw/7GsKcDfBSKnI0QK4I9Zq4omZADwbe/7wiBUdIhmClCP/53DX/v7NhSlhABzMePHCM9jdv27g1BUUYjIodgSMMJO4OCyb6GPYHfq45ioG79zqOqLJJeD07Brc6XGCOZ4KY7JtAdrZMKj3vfSDwO1AuSLgVCArSEIGRD4CnBiECo6wFQa5wC59QAiMgf4PHYfH+B+zLZgc151FElPBj+Gr/NeWSoi15D0cfSMqj7ZCx9544ckrz6N5nS1ag7Nr1zPKfoKVDf0AAcAS4CvAVtS3u02bXFlLgEOKFoWHo9s9Ig7LqeCV7YQwMoAjGaiB/N2ssI9n6YweacXXF0rgBkhFOD3HkHTcyp4sgXTkwEYbUkPcB5wD+YnqN+N3iztcDScV5RcBPgDMJ39eKWqvkSPEJFJzHdfGraqqj/57Cva0LML6+7bIasfw1leOiL2+STgsAx1PQhcrqprMjzbEzaR1MJji+xyC+wBWtHTKj0FfBU4i3z8GE7FfCJeTzY/hmPA/D7Khf/zKnxbTgXPoRqTwLQ0gV32eGMBdJ0KfAYzM29Gz27gFmBWPxTgdq+yFTkLfSX7u8eVIRrf0TICfMUJs5mgQ/sxnJfSHvG0HfPFmJu/IoDrvEoGxtVLjMmq+TFc4GhqRu9qcloxjGCBFuJoNlGqJNwd/rU03nIGu/G0TFVHtUTWz6q6Tu0uxjKMRh9nA2vz8E8wQuPW78AogHNrs47GPfmtwD9h192+VzhhGeFoOxmj1W+n+cA6x2NPeBfJ7uV/QneBOXWjg+bHcKaj3ednF3BxD+VyglfgS8ArQjPcA0OD7MdwmuMhjbcb6GKZGhXs73O/MzSzPQhpGPwYXkL6auaGbhXgRq+g60Mz2aVghsmP4RLHm89vR8NBVNi7vUKeCM1gFwJZnDLmbyKnnc0yJuBYGndydwGLs5YRXQw5EPP6Hb/lepKqxi87lBZD7sfwWOAhkucLz2H7Gr9q9/4IgKq+jN1xi+OcvIjsJ2o/hroJO0qOWx+/GhhzsmmJ+N1Afz1cegWo/RgaHK+XetnzgZVORi1fjsaTWSTHkr2UPJoWti/esNQLTVdAeaQtET/d8h2vgAe8l8dCM9WC2Vk0Bqj6ERVe5+cgk2k0bhZtp8Upol/AO1I0aGFoxpowe4tH5yQV3OHrg1xm0mj9dEsmBXAFjHsv/yAQI4dgy9MvYOP8D7GDkQ3AT90QFafzA13UMYeSHFc7el6XBz1YvCZ/IyzVqCTt5TNSeoFFBQrhbGxF0olt3no6DFBF+QxWZpMegKtjerDr6euzDOfNCvDPztcUIIBRbD2btdHjqePQdFTLZK1jerBVnF/OmVkV4A0pXex7+sj85dg6tpvGH++yzkpZLXdZ5rhXztpMCuBe9k2Tfgu8vg+M++cQ8fQMZib9ReD9wEdTnunKkmdIFGBBSlkJk/NWL8/D7rjHX36YHI+KsWtV/i9/N/Ad4JSU5+/xnr29h7oHegiIlev/kO/JpADu5Q+mENN0SdEFcYdjrtejsp8lZZxyz86gcWLYtQEnAzwJ9Mqd55W3g5g9YZYC/j2FqI6XXC3K/wcsTu/XMc9azZ5b4dEwkUPdcxjAZWBKuROe7PZZfmd5+WDXQPEC/kQBNvMeHX4XeVWohqpawu44pA4pWcPGHQP8hKQruc3YufMTbQvoEbUfw94gIm/E2i/Ci8Dhqrqrbdg4AFX9JdZVx7VlDvCgiLwpN0qbY5Taj2HXcLLaEss6FJNp+7iBsULGgM962TOBcRF5d480tkPtx7B3+DJbDh0ogMOngG94eYcAq0TEdzWfJ2o/hr3Dl5nJtMtJxRWkr1ev7sMEZq5Xx3PkcEt32BJmLu8bkc7ttAeIlOYq7LaK70/wEyLyXRHx/Q71gtqPYQ5wMpvwso/sSgFcgd/EupHt3r/+CtgoIpe52XuvqN3Y5QdfdrO6VgAAVb0bM8fe5v1rOnaO/zMRGe2lDmoFyBP5KgCAWnTt0zEjDR/zgftE5DYR6fbSae3HMD/4sutdAWDfPsEC4CJsouHjfcDjIvIvIrKow4jbffNjOITwZdf9HMCHqu5V1W8Ax2FLxb3eI9OxieM48ISIXCUix2Uouh4C8kPDEJBpK7gbuO3HG2gfOOEh7MBpDRZ48WWvnI0kQ7Qer6qP50nrsMD94B6LZT3WNwVwFQoWhPoKbD3fDnuBJ4FfxNL1JK+s5eLGbhghItMxt4AR/tBXBYhVLMBbsfOE80nu63eKQhVARJZjt44fAb6kPUZQF5HDgI9gsQS+pgW6pklTgBA7UgdiSjBGo8VRlpSLK9uMtP4F5jAjqnsLcGoP5Z2CRWeJynuaAi+yYPOzuCw35jYJzApVfVlV71DV92ATvA9jZksTmLVKOxTpYfRg4KDY99nAAyLyZRc3OBNE5AgR+QIWYn5u7F+vxQJNFoWGCXUhQ0BWiMgU4CjMbU2UzgH+MvbY36vqdwqk6VbMINXHDmzvY72XwOIExNNC4BUpZfybql6QM8lNISLvIxnk8rYgBxMddlvXkOy2Liu4fgE+R+dDVbv0JXJ0+JiRl8s8Gq4pfAjoAv7atVA3dmr4OPA3JKOrdYvNWC92qVrY2SLhy26yigpQqJfxCKp6B7YfcTHQ1vNGCjYCF2Iuawobwjw0zAGmBiGjM5RCAQBUdRdwE3CTs5N8B2ZaNRt4jUtg5u3PYt7A78Mu2PbddjIDyj0JTIOL0xMXXh3YsguIyFTgNyR9CR1V+iFALcDS07Gsw9gf9KlGdiwi2fhPq+qTpVcAB9+g8dwgVFQbvsxWQedGoaGQatFaoyOkWlaXfg4A9cWQXtHzxZDQcLPv73vZ9TCQHb6svu9kWpkhABrt2msFyA5fVvtkWYkhAPZ5BN2GuUKLcIKqbgxEUiUgIvMwu4oIO7Hu//dQoR7AETzuZX8mAClVgy+j8ajxoUIK4HCz9/18EVkQhJIKwMnmfC87IcPKDAERRGQtcFos6361AEs1PIjIOMlNswdV9S3xZ6rWA4B5FItjkYiU3rF10XAy8XdMfdlVrwcAEJExLKRahA2YY+s9TV4ZKjjDmkcwY5QIdzkrrASq2AMAfIykf/wTgcIsayqAC0g2/h5MZg2opAKo6qPArV721SIyMwQ9ZYKTwdVe9q1OZo3PV3EIAHBGmZtI3hl4ADhLVXeGoSosRGQa5lT7jFj2HzEjlNQbVZXsAQAcQ9d62WdgnkeHFTeSbHyAa5s1PtCdh5CyJEyB04JCD0yMwA5kcUmKHFbTxvC0skNABLdFvJZk3KA9wFIdkrhBIrIEOyybEst+FHiLxnb9Ut+tugJAHTaOXsPGVR2O0feS9Fl0GHC3E9BAwvF2N8nG3w28N0vjw4AoAICq3odduozjGOAh10UOFBxPD2E8xvERJ4tsCD156cNkqA4e3UlZoZnpg3Dq8PHDrAAxYV1MYzBpxeLqVS68HOaW148JqI7HjiKGD4UCOKEtJj0IwyQWWq2jSGOBeJjiaE0LKfM7OogUPnQK4AR4NHZamNZtrqeLiGMF0n4OjeHforQBOLrnOkIzWZAgZ5C+YxilcboMPtUnehfQGPHL3+GbkUtdoZktUKgjWLBpP95wPN1OD3GIcqBxHo1BnuJpu+MhN78CwRsmgJBnYXGH05ZRUZrAwqz0PSwOcCpmuPnzFvTsdjQ3DQJdK0Dngp+POapqJvQoPQV8FTiLHNzUY8vUt2Pu757KUP8YTeL+5pEG4iygF4jImdix8mntnsXOFybYH9Vra+xzlMB6mXg6Ivb5JJJbt83wIHC5qq7Jyks3GHoFiCAi52EePEZJXj4pEjuxyd/NqvpfRVRYK4AHd7y8FLtOtZTenFpmwYvYUe6d2J29lse3eaNWgBZwt5JHsavVyzFXMHngaex69irsps6unMrtGLUCdADnruZIkuO7/x2Sc4Jn/O9qXk9KgT8DE0TnMDEQQ54AAAAASUVORK5CYII=`;
 const blockIconURI = menuIconURI;
+
 let theLocale = null;
+
 class textSentiment {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.text = '';
-    this.confidence = 0; // 正面機率 0~1（沿用舊版積木的意義）
-    this.result = null; // {language, label, score, confidence}
-    this.lastLanguage = null; // 最近一次分析/載入的語言，用來顯示模型狀態
-    this._requestId = 0;
-    this.analyzer = new SentimentAnalyzer();
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+
+        this.text = '';
+        this.confidence = 0; // 正面機率 0~1（沿用舊版積木的意義）
+        this.result = null; // {language, label, score, confidence}
+        this.lastLanguage = null; // 最近一次分析/載入的語言，用來顯示模型狀態
+        this._requestId = 0;
+
+        this.analyzer = new SentimentAnalyzer();
     }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'textSentiment',
-      name: msg.title[theLocale],
-      color1: '#3AACFD',
-      color2: '#3AACFD',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'preloadModel',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          LANG: {
-            type: ArgumentType.STRING,
-            menu: 'modelMenu',
-            defaultValue: 'all'
-          }
-        },
-        text: msg.preloadModel[theLocale]
-      }, {
-        opcode: 'isModelReady',
-        blockType: BlockType.BOOLEAN,
-        arguments: {
-          LANG: {
-            type: ArgumentType.STRING,
-            menu: 'modelMenu',
-            defaultValue: 'all'
-          }
-        },
-        text: msg.modelReady[theLocale]
-      }, {
-        opcode: 'getModelStatus',
-        blockType: BlockType.REPORTER,
-        text: msg.modelStatus[theLocale]
-      }, '---', {
-        opcode: 'inputText',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          defaultText: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.defaultText[theLocale]
-          }
-        },
-        text: msg.inputText[theLocale]
-      }, {
-        opcode: 'startTextSentiment',
-        blockType: BlockType.COMMAND,
-        text: msg.startTextSentiment[theLocale]
-      }, '---', {
-        opcode: 'getSentiment',
-        blockType: BlockType.REPORTER,
-        text: msg.sentiment[theLocale]
-      }, {
-        opcode: 'getConfidence',
-        blockType: BlockType.REPORTER,
-        text: msg.confidence[theLocale]
-      }, {
-        opcode: 'getLanguage',
-        blockType: BlockType.REPORTER,
-        text: msg.language[theLocale]
-      }],
-      menus: {
-        modelMenu: {
-          acceptReporters: false,
-          items: [{
-            text: msg.menuAll[theLocale],
-            value: 'all'
-          }, {
-            text: msg.langZh[theLocale],
-            value: 'zh'
-          }, {
-            text: msg.langEn[theLocale],
-            value: 'en'
-          }]
-        }
-      }
-    };
-  }
 
-  /** 設定要分析的文字（不再需要翻譯） */
-  inputText(args) {
-    this.text = String(args.defaultText);
-  }
-
-  /** 分析目前的文字；回傳 Promise，Scratch 會等分析完成才執行下一個積木 */
-  startTextSentiment() {
-    const requestId = ++this._requestId;
-    return this.analyzer.analyze(this.text).then(result => {
-      if (result.language) this.lastLanguage = result.language;
-      // 只採用最新一次請求的結果，避免較慢的舊請求覆蓋新結果
-      if (requestId !== this._requestId) return;
-      this.result = result;
-      this.confidence = result.score;
-    }).catch(err => {
-      // eslint-disable-next-line no-console
-      console.error('[textSentiment] analyze failed:', err);
-    });
-  }
-  preloadModel(args) {
-    const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
-    this.lastLanguage = langs.length === 1 ? langs[0] : null; // 全部 → 狀態顯示兩種語言
-    return Promise.all(langs.map(lang => this.analyzer.load(lang).catch(err => {
-      // eslint-disable-next-line no-console
-      console.error("[textSentiment] load ".concat(lang, " model failed:"), err);
-    })));
-  }
-
-  /** 模型是否已可使用（只查詢，不會開始載入）；可搭配「等待直到」 */
-  isModelReady(args) {
-    const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
-    return this.analyzer.isReady(langs);
-  }
-  getConfidence() {
-    return Number(this.confidence.toFixed(2));
-  }
-  getSentiment() {
-    if (!this.result) return '';
-    const key = {
-      positive: 'positive',
-      negative: 'negative',
-      neutral: 'neutral'
-    }[this.result.label];
-    return msg[key][theLocale];
-  }
-  getLanguage() {
-    if (!this.result || !this.result.language) return '';
-    return this.result.language === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
-  }
-  getModelStatus() {
-    const order = this.lastLanguage ? [this.lastLanguage] : ['zh', 'en'];
-    const parts = order.map(lang => {
-      const s = this.analyzer.status[lang];
-      const name = lang === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
-      let state;
-      switch (s.state) {
-        case 'loading':
-          state = "".concat(msg.statusLoading[theLocale], " ").concat(s.progress, "%");
-          break;
-        case 'initializing':
-          state = msg.statusInitializing[theLocale];
-          break;
-        case 'ready':
-          state = msg.statusReady[theLocale];
-          break;
-        case 'error':
-          state = msg.statusError[theLocale];
-          break;
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
         default:
-          state = msg.statusIdle[theLocale];
-      }
-      return "".concat(name, ":").concat(state);
-    });
-    return parts.join(' / ');
-  }
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'textSentiment',
+            name: msg.title[theLocale],
+            color1: '#3AACFD',
+            color2: '#3AACFD',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'preloadModel',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            menu: 'modelMenu',
+                            defaultValue: 'all'
+                        }
+                    },
+                    text: msg.preloadModel[theLocale]
+                },
+                {
+                    opcode: 'isModelReady',
+                    blockType: BlockType.BOOLEAN,
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            menu: 'modelMenu',
+                            defaultValue: 'all'
+                        }
+                    },
+                    text: msg.modelReady[theLocale]
+                },
+                {
+                    opcode: 'getModelStatus',
+                    blockType: BlockType.REPORTER,
+                    text: msg.modelStatus[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'inputText',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        defaultText: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.defaultText[theLocale]
+                        }
+                    },
+                    text: msg.inputText[theLocale]
+                },
+                {
+                    opcode: 'startTextSentiment',
+                    blockType: BlockType.COMMAND,
+                    text: msg.startTextSentiment[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'getSentiment',
+                    blockType: BlockType.REPORTER,
+                    text: msg.sentiment[theLocale]
+                },
+                {
+                    opcode: 'getConfidence',
+                    blockType: BlockType.REPORTER,
+                    text: msg.confidence[theLocale]
+                },
+                {
+                    opcode: 'getLanguage',
+                    blockType: BlockType.REPORTER,
+                    text: msg.language[theLocale]
+                }
+            ],
+            menus: {
+                modelMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: msg.menuAll[theLocale], value: 'all'},
+                        {text: msg.langZh[theLocale], value: 'zh'},
+                        {text: msg.langEn[theLocale], value: 'en'}
+                    ]
+                }
+            }
+        };
+    }
+
+    /** 設定要分析的文字（不再需要翻譯） */
+    inputText (args) {
+        this.text = String(args.defaultText);
+    }
+
+    /** 分析目前的文字；回傳 Promise，Scratch 會等分析完成才執行下一個積木 */
+    startTextSentiment () {
+        const requestId = ++this._requestId;
+        return this.analyzer.analyze(this.text)
+            .then(result => {
+                if (result.language) this.lastLanguage = result.language;
+                // 只採用最新一次請求的結果，避免較慢的舊請求覆蓋新結果
+                if (requestId !== this._requestId) return;
+                this.result = result;
+                this.confidence = result.score;
+            })
+            .catch(err => {
+                // eslint-disable-next-line no-console
+                console.error('[textSentiment] analyze failed:', err);
+            });
+    }
+
+    preloadModel (args) {
+        const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
+        this.lastLanguage = langs.length === 1 ? langs[0] : null; // 全部 → 狀態顯示兩種語言
+        return Promise.all(langs.map(lang => this.analyzer.load(lang).catch(err => {
+            // eslint-disable-next-line no-console
+            console.error(`[textSentiment] load ${lang} model failed:`, err);
+        })));
+    }
+
+    /** 模型是否已可使用（只查詢，不會開始載入）；可搭配「等待直到」 */
+    isModelReady (args) {
+        const langs = args.LANG === 'all' ? ['zh', 'en'] : [args.LANG];
+        return this.analyzer.isReady(langs);
+    }
+
+    getConfidence () {
+        return Number(this.confidence.toFixed(2));
+    }
+
+    getSentiment () {
+        if (!this.result) return '';
+        const key = {positive: 'positive', negative: 'negative', neutral: 'neutral'}[this.result.label];
+        return msg[key][theLocale];
+    }
+
+    getLanguage () {
+        if (!this.result || !this.result.language) return '';
+        return this.result.language === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
+    }
+
+    getModelStatus () {
+        const order = this.lastLanguage ? [this.lastLanguage] : ['zh', 'en'];
+        const parts = order.map(lang => {
+            const s = this.analyzer.status[lang];
+            const name = lang === 'zh' ? msg.langZh[theLocale] : msg.langEn[theLocale];
+            let state;
+            switch (s.state) {
+            case 'loading':
+                state = `${msg.statusLoading[theLocale]} ${s.progress}%`;
+                break;
+            case 'initializing':
+                state = msg.statusInitializing[theLocale];
+                break;
+            case 'ready':
+                state = msg.statusReady[theLocale];
+                break;
+            case 'error':
+                state = msg.statusError[theLocale];
+                break;
+            default:
+                state = msg.statusIdle[theLocale];
+            }
+            return `${name}:${state}`;
+        });
+        return parts.join(' / ');
+    }
 }
+
 module.exports = textSentiment;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/sentiment-core.js"
-/*!*****************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/sentiment-core.js ***!
-  \*****************************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -108763,27 +113675,28 @@ module.exports = textSentiment;
  * - 模型以 transformers.js 在瀏覽器端執行（ONNX / WASM），不需翻譯 API
  * - transformers.js 於執行期由 CDN 載入，不需要修改專案的 package.json
  */
-const _require = __webpack_require__(/*! ./t2s */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/t2s.js"),
-  toSimplified = _require.toSimplified;
+const {toSimplified} = __webpack_require__(/*! ./t2s */ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/t2s.js");
+
 const TRANSFORMERS_VERSION = '4.3.2';
-const TRANSFORMERS_URL = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@".concat(TRANSFORMERS_VERSION, "/dist/transformers.min.js");
+const TRANSFORMERS_URL =
+    `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}/dist/transformers.min.js`;
+
 const MODELS = {
-  zh: {
-    // IDEA-CCNL Erlangshen-Roberta-110M-Sentiment（8 個中文情緒資料集、約 22 萬筆訓練）
-    id: 'onnx-community/Erlangshen-Roberta-110M-Sentiment-ONNX',
-    dtype: 'q8',
-    // int8 量化，約 103 MB
-    // 模型以簡體語料訓練，繁體先逐字轉簡體可再提升一點準確度
-    preprocess: toSimplified
-  },
-  en: {
-    // DistilBERT fine-tuned on SST-2
-    id: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english',
-    dtype: 'q8',
-    // 約 67 MB
-    preprocess: text => text
-  }
+    zh: {
+        // IDEA-CCNL Erlangshen-Roberta-110M-Sentiment（8 個中文情緒資料集、約 22 萬筆訓練）
+        id: 'onnx-community/Erlangshen-Roberta-110M-Sentiment-ONNX',
+        dtype: 'q8', // int8 量化，約 103 MB
+        // 模型以簡體語料訓練，繁體先逐字轉簡體可再提升一點準確度
+        preprocess: toSimplified
+    },
+    en: {
+        // DistilBERT fine-tuned on SST-2
+        id: 'Xenova/distilbert-base-uncased-finetuned-sst-2-english',
+        dtype: 'q8', // 約 67 MB
+        preprocess: text => text
+    }
 };
+
 const MAX_CHARS = 500; // 模型上限 512 tokens，過長的輸入先截斷
 const LARGE_FILE_BYTES = 5 * 1024 * 1024; // 超過此大小視為模型權重檔
 
@@ -108796,199 +113709,181 @@ const LATIN_WORD_RE = /[A-Za-z]+/g;
  * @returns {'zh'|'en'|null} 沒有中文字也沒有英文字時回傳 null
  */
 const detectLanguage = text => {
-  const s = String(text === null || typeof text === 'undefined' ? '' : text);
-  const cjk = (s.match(CJK_RE) || []).length;
-  const latin = (s.match(LATIN_WORD_RE) || []).length;
-  if (cjk === 0 && latin === 0) return null;
-  // 中英夾雜時，以中文字數與英文單字數比較
-  return cjk >= latin ? 'zh' : 'en';
+    const s = String(text === null || typeof text === 'undefined' ? '' : text);
+    const cjk = (s.match(CJK_RE) || []).length;
+    const latin = (s.match(LATIN_WORD_RE) || []).length;
+    if (cjk === 0 && latin === 0) return null;
+    // 中英夾雜時，以中文字數與英文單字數比較
+    return cjk >= latin ? 'zh' : 'en';
 };
 
 /** 把模型輸出（所有類別分數）換算成「正面機率」 */
 const positiveProbability = outputs => {
-  let pos = 0;
-  let neg = 0;
-  for (const o of outputs) {
-    if (/pos/i.test(o.label)) pos += o.score;else if (/neg/i.test(o.label)) neg += o.score;
-  }
-  const total = pos + neg;
-  return total > 0 ? pos / total : 0.5;
+    let pos = 0;
+    let neg = 0;
+    for (const o of outputs) {
+        if (/pos/i.test(o.label)) pos += o.score;
+        else if (/neg/i.test(o.label)) neg += o.score;
+    }
+    const total = pos + neg;
+    return total > 0 ? pos / total : 0.5;
 };
 
 /** 瀏覽器預設：從 CDN 動態載入 transformers.js（避開 webpack 4 的打包） */
 // 注意：本檔不使用 async/await —— 專案的 babel 設定會把它轉成需要
 // regeneratorRuntime 的程式碼，而 GUI 沒有載入它，會導致插件無法載入。
 const defaultPipelineFactory = () => {
-  // eslint-disable-next-line no-new-func
-  const dynamicImport = new Function('url', 'return import(url)');
-  return dynamicImport(TRANSFORMERS_URL).then(mod => {
-    // 不要向網站本身的 /models/ 路徑找模型（避免一連串 404）
-    mod.env.allowLocalModels = false;
-    return mod.pipeline;
-  });
+    // eslint-disable-next-line no-new-func
+    const dynamicImport = new Function('url', 'return import(url)');
+    return dynamicImport(TRANSFORMERS_URL).then(mod => {
+        // 不要向網站本身的 /models/ 路徑找模型（避免一連串 404）
+        mod.env.allowLocalModels = false;
+        return mod.pipeline;
+    });
 };
+
 class SentimentAnalyzer {
-  /**
-   * @param {object} [options]
-   * @param {Function} [options.pipelineFactory] async () => transformers.js 的 pipeline 函式
-   * @param {object} [options.models] 覆寫模型設定（測試用）
-   * @param {Function} [options.onStatus] (lang, status) => void
-   */
-  constructor() {
-    let options = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-    this.pipelineFactory = options.pipelineFactory || defaultPipelineFactory;
-    this.models = options.models || MODELS;
-    this.onStatus = options.onStatus || (() => {});
-    this._pipelineFnPromise = null;
-    this._classifiers = {}; // lang -> Promise<classifier>
-    this.status = {};
-    for (const lang of Object.keys(this.models)) {
-      this.status[lang] = {
-        state: 'idle',
-        progress: 0,
-        error: null
-      };
+    /**
+     * @param {object} [options]
+     * @param {Function} [options.pipelineFactory] async () => transformers.js 的 pipeline 函式
+     * @param {object} [options.models] 覆寫模型設定（測試用）
+     * @param {Function} [options.onStatus] (lang, status) => void
+     */
+    constructor (options = {}) {
+        this.pipelineFactory = options.pipelineFactory || defaultPipelineFactory;
+        this.models = options.models || MODELS;
+        this.onStatus = options.onStatus || (() => {});
+        this._pipelineFnPromise = null;
+        this._classifiers = {}; // lang -> Promise<classifier>
+        this.status = {};
+        for (const lang of Object.keys(this.models)) {
+            this.status[lang] = {state: 'idle', progress: 0, error: null};
+        }
     }
-  }
-  _setStatus(lang, patch) {
-    this.status[lang] = Object.assign({}, this.status[lang], patch);
-    this.onStatus(lang, this.status[lang]);
-  }
-  _getPipelineFn() {
-    if (!this._pipelineFnPromise) {
-      this._pipelineFnPromise = Promise.resolve().then(() => this.pipelineFactory()).catch(err => {
-        this._pipelineFnPromise = null; // 允許下次重試
-        throw err;
-      });
+
+    _setStatus (lang, patch) {
+        this.status[lang] = Object.assign({}, this.status[lang], patch);
+        this.onStatus(lang, this.status[lang]);
     }
-    return this._pipelineFnPromise;
-  }
 
-  /**
-   * 指定語言的模型是否都已可用（不會觸發載入）。
-   * @param {string[]} langs 語言列表
-   * @returns {boolean} 全部就緒才回傳 true
-   */
-  isReady(langs) {
-    return langs.every(lang => this.status[lang] && this.status[lang].state === 'ready');
-  }
-
-  /**
-   * 載入（或取得已載入的）某語言模型。同一語言只會下載一次。
-   * @param {'zh'|'en'} lang 語言
-   * @returns {Promise<Function>} classifier
-   */
-  load(lang) {
-    const cfg = this.models[lang];
-    if (!cfg) return Promise.reject(new Error("Unsupported language: ".concat(lang)));
-    if (this._classifiers[lang]) return this._classifiers[lang];
-
-    // 模型由多個檔案組成（設定檔、tokenizer、ONNX 權重），會陸續開始下載。
-    // 若只用「目前已知的檔案」計算，小檔先下載完時會短暫顯示 99%，
-    // 之後大檔出現又掉回去。因此：
-    //   1. 在大檔（模型權重）出現前不顯示百分比
-    //   2. 百分比只增不減
-    //   3. 所有檔案下載完後改顯示「初始化中」，直到模型真的可用
-    const files = {}; // file -> {loaded, total}
-    let sawLargeFile = false;
-    const onProgress = p => {
-      if (!p || !p.file || p.status !== 'progress' || !p.total) return;
-      if (this.status[lang].state === 'ready' || this.status[lang].state === 'error') return;
-      files[p.file] = {
-        loaded: p.loaded,
-        total: p.total
-      };
-      if (p.total >= LARGE_FILE_BYTES) sawLargeFile = true;
-      if (!sawLargeFile) return;
-      let loaded = 0;
-      let total = 0;
-      for (const f of Object.values(files)) {
-        loaded += Math.min(f.loaded, f.total);
-        total += f.total;
-      }
-      if (loaded >= total) {
-        this._setStatus(lang, {
-          state: 'initializing',
-          progress: 100
-        });
-        return;
-      }
-      const pct = Math.min(99, Math.floor(100 * loaded / total));
-      if (pct > this.status[lang].progress) this._setStatus(lang, {
-        progress: pct
-      });
-    };
-    this._setStatus(lang, {
-      state: 'loading',
-      progress: 0,
-      error: null
-    });
-    this._classifiers[lang] = this._getPipelineFn().then(pipeline => pipeline('text-classification', cfg.id, {
-      dtype: cfg.dtype,
-      progress_callback: onProgress
-    })).then(classifier => {
-      this._setStatus(lang, {
-        state: 'ready',
-        progress: 100
-      });
-      return classifier;
-    }).catch(err => {
-      delete this._classifiers[lang]; // 允許下次重試
-      this._setStatus(lang, {
-        state: 'error',
-        error: err
-      });
-      throw err;
-    });
-    return this._classifiers[lang];
-  }
-
-  /**
-   * 分析一段文字。
-   * @param {string} text 輸入文字
-   * @returns {Promise<{language: ?string, label: string, score: number, confidence: number}>}
-   *   score = 正面機率 (0~1)；confidence = 對結果的把握度 (0.5~1)
-   */
-  analyze(text) {
-    const raw = String(text === null || typeof text === 'undefined' ? '' : text).trim();
-    const language = detectLanguage(raw);
-    if (!language) {
-      return Promise.resolve({
-        language: null,
-        label: 'neutral',
-        score: 0.5,
-        confidence: 0
-      });
+    _getPipelineFn () {
+        if (!this._pipelineFnPromise) {
+            this._pipelineFnPromise = Promise.resolve()
+                .then(() => this.pipelineFactory())
+                .catch(err => {
+                    this._pipelineFnPromise = null; // 允許下次重試
+                    throw err;
+                });
+        }
+        return this._pipelineFnPromise;
     }
-    const cfg = this.models[language];
-    return this.load(language).then(classifier => classifier(cfg.preprocess(raw).slice(0, MAX_CHARS), {
-      top_k: null
-    })).then(outputs => {
-      const score = positiveProbability(Array.isArray(outputs) ? outputs : [outputs]);
-      return {
-        language,
-        label: score >= 0.5 ? 'positive' : 'negative',
-        score,
-        confidence: Math.max(score, 1 - score)
-      };
-    });
-  }
+
+    /**
+     * 指定語言的模型是否都已可用（不會觸發載入）。
+     * @param {string[]} langs 語言列表
+     * @returns {boolean} 全部就緒才回傳 true
+     */
+    isReady (langs) {
+        return langs.every(lang => this.status[lang] && this.status[lang].state === 'ready');
+    }
+
+    /**
+     * 載入（或取得已載入的）某語言模型。同一語言只會下載一次。
+     * @param {'zh'|'en'} lang 語言
+     * @returns {Promise<Function>} classifier
+     */
+    load (lang) {
+        const cfg = this.models[lang];
+        if (!cfg) return Promise.reject(new Error(`Unsupported language: ${lang}`));
+        if (this._classifiers[lang]) return this._classifiers[lang];
+
+        // 模型由多個檔案組成（設定檔、tokenizer、ONNX 權重），會陸續開始下載。
+        // 若只用「目前已知的檔案」計算，小檔先下載完時會短暫顯示 99%，
+        // 之後大檔出現又掉回去。因此：
+        //   1. 在大檔（模型權重）出現前不顯示百分比
+        //   2. 百分比只增不減
+        //   3. 所有檔案下載完後改顯示「初始化中」，直到模型真的可用
+        const files = {}; // file -> {loaded, total}
+        let sawLargeFile = false;
+        const onProgress = p => {
+            if (!p || !p.file || p.status !== 'progress' || !p.total) return;
+            if (this.status[lang].state === 'ready' || this.status[lang].state === 'error') return;
+            files[p.file] = {loaded: p.loaded, total: p.total};
+            if (p.total >= LARGE_FILE_BYTES) sawLargeFile = true;
+            if (!sawLargeFile) return;
+            let loaded = 0;
+            let total = 0;
+            for (const f of Object.values(files)) {
+                loaded += Math.min(f.loaded, f.total);
+                total += f.total;
+            }
+            if (loaded >= total) {
+                this._setStatus(lang, {state: 'initializing', progress: 100});
+                return;
+            }
+            const pct = Math.min(99, Math.floor((100 * loaded) / total));
+            if (pct > this.status[lang].progress) this._setStatus(lang, {progress: pct});
+        };
+
+        this._setStatus(lang, {state: 'loading', progress: 0, error: null});
+        this._classifiers[lang] = this._getPipelineFn()
+            .then(pipeline => pipeline('text-classification', cfg.id, {
+                dtype: cfg.dtype,
+                progress_callback: onProgress
+            }))
+            .then(classifier => {
+                this._setStatus(lang, {state: 'ready', progress: 100});
+                return classifier;
+            })
+            .catch(err => {
+                delete this._classifiers[lang]; // 允許下次重試
+                this._setStatus(lang, {state: 'error', error: err});
+                throw err;
+            });
+        return this._classifiers[lang];
+    }
+
+    /**
+     * 分析一段文字。
+     * @param {string} text 輸入文字
+     * @returns {Promise<{language: ?string, label: string, score: number, confidence: number}>}
+     *   score = 正面機率 (0~1)；confidence = 對結果的把握度 (0.5~1)
+     */
+    analyze (text) {
+        const raw = String(text === null || typeof text === 'undefined' ? '' : text).trim();
+        const language = detectLanguage(raw);
+        if (!language) {
+            return Promise.resolve({language: null, label: 'neutral', score: 0.5, confidence: 0});
+        }
+        const cfg = this.models[language];
+        return this.load(language)
+            .then(classifier => classifier(cfg.preprocess(raw).slice(0, MAX_CHARS), {top_k: null}))
+            .then(outputs => {
+                const score = positiveProbability(Array.isArray(outputs) ? outputs : [outputs]);
+                return {
+                    language,
+                    label: score >= 0.5 ? 'positive' : 'negative',
+                    score,
+                    confidence: Math.max(score, 1 - score)
+                };
+            });
+    }
 }
+
 module.exports = {
-  SentimentAnalyzer,
-  detectLanguage,
-  positiveProbability,
-  MODELS,
-  TRANSFORMERS_URL
+    SentimentAnalyzer,
+    detectLanguage,
+    positiveProbability,
+    MODELS,
+    TRANSFORMERS_URL
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/t2s.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/t2s.js ***!
-  \******************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 對照表資料由 OpenCC 字典產生，依 OpenCC 的授權
 // SPDX-License-Identifier: Apache-2.0
@@ -109000,150 +113895,144 @@ module.exports = {
  */
 const FROM = "㑯㑳㑶㓨㗲㘚㜄㜏㜢㠏㠣㥮㩜㩳㩵㺏䁪䁻䃮䊷䋙䋚䋹䋻䍦䎱䓣䙡䜀䝼䡵䥇䥑䥕䥱䦛䦟䧢䮄䯀䰾䱷䱽䲁䲘䴉丟並乾亂亙亞佇佈佔併來侖侶侷俁係俔俠俥俬倀倆倈倉個們倖倫倲偉偑側偵偽傌傑傖傘備傢傭傯傳傴債傷傾僂僅僉僑僕僞僤僥僨僱價儀儁儂億儈儉儎儐儔儕儘償優儲儷儸儺儻儼兇兌兒兗內兩冊冑冪凈凍凜凱別刪剄則剋剎剗剛剝剮剴創剷劃劄劇劉劊劌劍劏劑劚勁動務勛勝勞勢勣勩勱勳勵勸勻匭匯匱區協卹卻卽厙厠厤厭厲厴參叄叢吒吳吶呂咼員唄唸問啓啞啟啢喎喚喪喫喬單喲嗆嗇嗊嗎嗚嗩嗰嗶嘆嘍嘓嘔嘖嘗嘜嘩嘮嘯嘰嘵嘸嘽噁噓噚噝噠噥噦噯噲噴噸噹嚀嚇嚌嚐嚕嚙嚥嚦嚧嚨嚮嚲嚳嚴嚶囀囁囂囅囈囉囌囑囪圇國圍園圓圖團垻埡埨埰執堅堊堖堝堯報場塊塋塏塒塗塚塢塤塵塸塹塿墊墜墠墮墰墳墶墻墾壇壋壎壓壗壘壙壚壜壞壟壠壢壩壪壯壺壼壽夠夢夥夾奐奧奩奪奬奮奼妝姍姦娙娛婁婦婭媧媯媰媼媽嫋嫗嫵嫺嫻嫿嬀嬃嬈嬋嬌嬙嬡嬤嬪嬰嬸孃孋孌孫學孻孿宮寀寢實寧審寫寬寵寶將專尋對導尷屆屍屓屜屢層屨屬岡峯峴島峽崍崑崗崙崢崬嵐嵗嵽嵾嶁嶄嶇嶔嶗嶠嶢嶧嶨嶮嶸嶺嶼嶽巋巒巔巖巘巰巹帥師帳帶幀幃幓幗幘幟幣幫幬幷幹幾庫廁廂廄廈廎廕廚廝廞廟廠廡廢廣廩廬廳弒弔弳張強彄彆彈彌彎彔彙彠彥彫彲彿後徑從徠復徵徹恆恥悅悞悵悶悽惡惱惲惻愛愜愨愴愷愾慄態慍慘慚慟慣慤慪慫慮慳慶慺慼慾憂憊憐憑憒憖憚憤憫憮憲憶懇應懌懍懞懟懣懤懨懲懶懷懸懺懼懾戀戇戔戧戩戰戱戲戶扞拋拚挩挱挾捨捫捱捲掃掄掆掗掙掛採揀揚換揮揯損搖搗搧搵搶摑摜摟摯摳摶摺摻撈撏撐撓撝撟撣撥撫撲撳撻撾撿擁擄擇擊擋擓擔據擠擡擣擬擯擰擱擲擴擷擺擻擼擽擾攄攆攏攔攖攙攛攜攝攢攣攤攪攬敎敓敗敘敵數斂斃斆斕斬斷於旂旣昇時晉晛晝暈暉暐暘暢暫曄曆曇曉曏曖曠曥曨曬書會朥朧朮東枴柵柺査桱桿梔梘梜條梟梲棄棊棖棗棟棡棧棲棶椏椲楊楓楨業極榘榦榪榮榲榿構槍槓槤槧槨槮槳槶槼樁樂樅樑樓標樞樢樣樧樫樳樸樹樺樿橈橋機橢橫橯檁檉檔檜檟檢檣檮檯檳檸檻櫃櫍櫓櫚櫛櫝櫞櫟櫥櫧櫨櫪櫫櫬櫱櫳櫸櫻欄欅權欏欒欓欖欞欽歎歐歟歡歲歷歸歿殘殞殤殨殫殭殮殯殰殲殺殻殼毀毆毿氂氈氌氣氫氬氳氾汎汙決沒沖況泝洩洶浹浿涇涗涼淒淚淥淨淩淪淵淶淺渙減渢渦測渾湊湋湞湧湯溈準溝溫溮溳溼滄滅滌滎滙滬滯滲滷滸滻滾滿漁漊漍漚漢漣漬漲漵漸漿潁潑潔潕潙潚潛潤潯潰潷潿澀澆澇澐澗澠澤澦澩澫澮澱澾濁濃濄濆濕濘濚濛濜濟濤濧濫濰濱濺濼濾瀂瀅瀆瀇瀉瀋瀏瀕瀘瀝瀟瀠瀦瀧瀨瀰瀲瀾灃灄灑灒灕灘灙灝灡灣灤灧灩災為烏烴無煉煒煙煢煥煩煬煱熅熒熗熰熱熲熾燀燁燈燉燒燖燙燜營燦燬燭燴燶燻燼燾爍爐爛爭爲爺爾牀牆牘牴牽犖犛犢犧狀狹狽猙猶猻獁獃獄獅獎獨獪獫獮獰獱獲獵獷獸獺獻獼玀現琱琺琿瑋瑒瑣瑤瑩瑪瑲璉璊璕璗璡璣璦璫璯環璵璸璽璿瓅瓊瓏瓔瓚瓛甌甕產産畝畢畫異畵當疇疊痙痠痾瘂瘋瘍瘓瘞瘡瘧瘮瘲瘺瘻療癆癇癉癒癘癟癡癢癤癥癧癩癬癭癮癰癱癲發皁皚皰皸皺盃盜盞盡監盤盧盪眞眥眾睍睏睜睞瞘瞜瞞瞶瞼矇矓矚矯硃硜硤硨硯碕碩碭碸確碼碽磑磚磠磣磧磯磽磾礄礎礐礙礦礪礫礬礱祕祿禍禎禕禡禦禪禮禰禱禿秈稅稈稏稜稟種稱穀穇穌積穎穠穡穢穩穫穭窩窪窮窯窵窶窺竄竅竇竈竊竪競筆筍筧筴箇箋箏箚節範築篋篔篠篢篤篩篳篸簀簍簑簞簡簣簫簹簽簾籃籅籌籔籙籛籜籟籠籤籩籪籬籮籲粵糉糝糞糧糰糲糴糶糹糾紀紂紃約紅紆紇紈紉紋納紐紓純紕紖紗紘紙級紛紜紝紞紡紬紮細紱紲紳紵紹紺紼紿絀終絃組絅絆絎結絕絛絝絞絡絢給絨絪絰統絲絳絶絹絺綁綃綄綆綈綉綌綎綏綐綑經綖綜綝綞綠綡綢綣綧綪綫綬維綯綰綱網綳綴綵綸綹綺綻綽綾綿緄緇緊緋緑緒緓緔緗緘緙線緝緞締緡緣緦編緩緬緯緱緲練緶緹緻緼縈縉縊縋縐縑縕縗縛縝縞縟縣縧縫縭縮縯縱縲縳縴縵縶縷縹總績繃繅繆繒織繕繚繞繡繢繩繪繫繭繮繯繰繳繶繸繹繻繼繽繾繿纁纆纇纈纊續纍纏纓纔纕纖纘纜缽罃罈罌罎罰罵罷羅羆羈羋羣羥羨義羶習翫翬翹翽耬耮聖聞聯聰聲聳聵聶職聹聽聾肅脅脈脛脣脩脫脹腎腖腡腦腫腳腸膃膕膚膞膠膢膩膽膾膿臉臍臏臘臚臟臠臢臥臨臺與興舉舊舖舘艙艤艦艫艱艷芻苧茲荊莊莖莢莧華菴菸萇萊萬萴萵葉葒葤葦葯葷蒍蒐蒓蒔蒕蒞蒼蓀蓆蓋蓮蓯蓴蓽蔄蔔蔘蔞蔣蔥蔦蔭蔯蔿蕁蕆蕎蕒蕓蕕蕘蕢蕩蕪蕭蕷薀薈薊薌薑薔薘薟薦薩薳薴薵薹薺藍藎藝藥藪藭藴藶藹藺蘀蘄蘆蘇蘊蘋蘚蘞蘟蘢蘭蘺蘿虆虉處虛虜號虧虯蛺蛻蜆蝀蝕蝟蝦蝨蝸螄螞螢螮螻螿蟄蟈蟎蟣蟬蟯蟲蟳蟶蟻蠁蠅蠆蠍蠐蠑蠔蠟蠣蠨蠱蠶蠻衆衊術衕衚衛衝袞袷裊裏補裝裡製複褌褘褲褳褸褻襀襇襉襏襖襝襠襤襪襬襯襲襴覈見覎規覓視覘覡覥覦親覬覯覲覷覺覽覿觀觴觶觸訁訂訃計訊訌討訏訐訒訓訕訖託記訛訝訟訢訣訥訩訪設許訴訶診註証詀詁詆詎詐詒詔評詖詗詘詛詝詞詠詡詢詣試詩詪詫詬詭詮詰話該詳詵詷詼詿誄誅誆誇誌認誑誒誕誘誚語誠誡誣誤誥誦誨說説誰課誶誹誼誾調諂諄談諉請諍諏諑諒諓論諗諛諜諝諞諟諡諢諤諦諧諫諭諮諱諲諳諴諶諷諸諺諼諾謀謁謂謄謅謊謎謏謐謔謖謗謙謚講謝謠謡謨謫謬謭謳謹謾譁證譎譏譓譖識譙譚譜譞譟譫譭譯議譴護譸譽譾讀讅變讋讌讎讒讓讕讖讚讜讞谿豈豎豐豔豬豶貍貓貙貝貞貟負財貢貧貨販貪貫責貯貰貲貳貴貶買貸貺費貼貽貿賀賁賂賃賄賅資賈賊賑賒賓賕賙賚賜賞賠賡賢賣賤賦賧質賫賬賭賰賴賵賺賻購賽賾贄贅贇贈贊贋贍贏贐贓贔贖贗贛贜赬趕趙趨趲跡踐踰踴蹌蹕蹟蹠蹣蹤蹺躂躉躊躋躍躎躑躒躓躕躚躡躥躦躪軀車軋軌軍軏軑軒軔軛軝軟軤軫軲軸軹軺軻軼軾較輄輅輇輈載輊輋輒輓輔輕輗輛輜輝輞輟輥輦輩輪輬輮輯輳輶輸輻輼輾輿轀轂轄轅轆轉轍轎轔轟轡轢轤辦辭辮辯農迴逕這連週進遊運過達違遙遜遞遠遡適遲遶遷選遺遼邁還邇邊邏邐郟郵鄆鄉鄒鄔鄖鄧鄩鄭鄰鄲鄳鄴鄶鄺酇酈醃醖醜醞醟醣醫醬醱醲釀釁釃釅釋釐釒釓釔釕釗釘釙針釣釤釦釧釩釴釵釷釹釺釾釿鈀鈁鈃鈄鈅鈇鈈鈉鈍鈎鈐鈑鈒鈔鈕鈞鈡鈣鈥鈦鈧鈮鈰鈳鈴鈷鈸鈹鈺鈽鈾鈿鉀鉅鉆鉈鉉鉊鉋鉍鉑鉕鉗鉚鉛鉝鉞鉢鉤鉥鉦鉧鉬鉭鉮鉳鉶鉷鉸鉺鉻鉿銀銃銅銈銍銑銓銖銘銚銛銜銠銣銥銦銨銩銪銫銬銱銳銶銷銹銻銼鋁鋃鋅鋇鋌鋏鋐鋒鋗鋙鋝鋟鋣鋤鋥鋦鋨鋩鋪鋭鋮鋯鋰鋱鋶鋸鋹鋼錀錁錄錆錇錈錏錐錒錕錘錙錚錛錞錟錠錡錢錤錦錨錩錫錮錯録錳錶錸錼鍀鍁鍃鍅鍆鍇鍈鍊鍋鍍鍔鍘鍚鍛鍠鍤鍥鍩鍬鍭鍰鍵鍶鍺鍼鍾鎂鎄鎇鎊鎌鎓鎔鎖鎘鎚鎛鎝鎡鎢鎣鎦鎧鎩鎪鎬鎭鎮鎰鎲鎳鎵鎶鎸鎿鏃鏇鏈鏌鏍鏏鏐鏑鏗鏘鏜鏝鏞鏟鏡鏢鏤鏨鏰鏵鏷鏹鏺鏻鏽鐃鐄鐇鐋鐍鐏鐐鐒鐓鐔鐘鐙鐝鐠鐥鐦鐧鐨鐩鐫鐮鐯鐲鐳鐵鐶鐸鐺鐽鐿鑄鑊鑌鑑鑒鑔鑕鑞鑠鑣鑥鑪鑭鑰鑱鑲鑷鑹鑼鑽鑾鑿钁钂長門閂閃閆閈閉開閌閎閏閑閒間閔閘閡閣閤閥閨閩閫閬閭閱閲閶閹閻閼閽閾閿闃闆闇闈闉闊闋闌闍闐闑闒闓闔闕闖關闞闠闡闢闤闥陘陝陞陣陰陳陸陽隉隊階隑隕際隤隨險隮隯隱隴隸隻雋雖雙雛雜雞離難雲電霑霢霧霽靂靄靆靈靉靚靜靝靦靨鞏鞝鞦鞽韁韃韆韉韋韌韍韓韙韜韝韞韻響頁頂頃項順頇須頊頌頍頎頏預頑頒頓頔頗領頜頠頡頤頦頫頭頮頰頲頴頵頷頸頹頻頽顆題額顎顏顒顓顔顗願顙顛類顢顥顧顫顬顯顰顱顳顴風颭颮颯颱颳颶颸颺颻颼飀飄飆飈飛飠飢飣飥飩飪飫飭飯飱飲飴飼飽飾飿餃餄餅餈餉養餌餎餏餑餒餓餕餖餗餘餚餛餜餞餡館餬餱餳餵餶餷餸餺餼餾餿饁饃饅饈饉饊饋饌饑饒饗饘饜饞饢馬馭馮馱馳馴馹馼駁駃駉駐駑駒駓駔駕駘駙駛駝駟駡駢駪駭駰駱駸駼駿騁騂騄騅騊騌騍騎騏騑騖騙騞騠騤騧騫騭騮騰騱騵騶騷騸騾驀驁驂驃驄驅驊驌驍驎驏驕驗驚驛驟驢驤驥驦驪驫骯髏髒體髕髖髮鬆鬍鬚鬢鬥鬧鬨鬩鬮鬱鬹魎魘魚魛魟魢魨魯魴魷魺鮀鮁鮃鮆鮈鮊鮋鮍鮎鮐鮑鮒鮓鮚鮜鮝鮞鮟鮠鮡鮣鮦鮪鮫鮭鮮鮳鮶鮸鮺鯀鯁鯇鯉鯊鯒鯔鯕鯖鯗鯛鯝鯡鯢鯤鯧鯨鯪鯫鯰鯴鯷鯻鯽鯿鰁鰂鰃鰆鰈鰉鰊鰌鰍鰏鰐鰒鰓鰛鰜鰟鰠鰣鰤鰥鰧鰨鰩鰭鰮鰱鰲鰳鰵鰶鰷鰹鰺鰻鰼鰾鱀鱂鱅鱇鱈鱉鱒鱔鱖鱗鱘鱚鱝鱟鱠鱣鱤鱧鱨鱭鱯鱲鱷鱸鱺鳥鳧鳩鳬鳲鳳鳴鳶鳾鴆鴇鴉鴒鴕鴛鴝鴞鴟鴣鴦鴨鴯鴰鴴鴷鴻鴿鵁鵂鵃鵏鵐鵑鵒鵓鵜鵝鵟鵠鵡鵪鵬鵮鵯鵰鵲鵷鵾鶄鶇鶉鶊鶓鶖鶘鶚鶠鶡鶥鶩鶪鶬鶯鶱鶲鶴鶹鶺鶻鶼鶿鷀鷁鷂鷄鷉鷊鷓鷖鷗鷙鷚鷟鷥鷦鷫鷭鷯鷲鷳鷴鷸鷹鷺鷽鸂鸇鸊鸌鸏鸑鸕鸘鸚鸛鸝鸞鹵鹹鹺鹼鹽麗麥麩麪麫麬麯麳麴麵麼麽黃黌點黨黲黴黶黷黽黿鼂鼉鼕鼴齊齋齎齏齒齔齕齗齘齙齜齟齠齡齣齦齧齪齬齮齯齲齶齷齼龍龎龐龑龔龕龜鿁鿓𠁞𠗣𡃕𡅏𡑍𡑭𡓾𡔖𡞵𡠹𡢃𡮉𡮣𡳳𡻕𡾱𢣚𢶫𢹿𣈶𣙎𣞻𣠩𣠲𣯶𣾷𤁣𤅶𤓩𤪺𤫩𤳸𥊝𥌃𥕥𥖅𥗽𥢢𥸠𥼽𦘧𦣎𦪙𧜗𧜵𧝞𧟀𧩙𧵳𧶧𨊰𨊸𨋢𨤻𨦫𨧀𨧜𨨏𨭆𨭎𨯅𩞯𩠴𩣑𩶘𰻞么潀痺睪簷著";
 const TO = "㑔㑇㐹刾𠵾㘎㚯㛣𡞱㟆𫵷㤘㨫㧐擜𤠋𥇢䀥鿎䌶䌺䌻䌿䌾䍠䎬𬜯䙌䜧䞍𫟦䦂鿏𬭯䥾䦶䦷𨸟𫠊䯅鲃䲣䲝鳚鳤鹮丢并干乱亘亚伫布占并来仑侣局俣系伣侠伡私伥俩俫仓个们幸伦㑈伟㐽侧侦伪㐷杰伧伞备家佣偬传伛债伤倾偻仅佥侨仆伪𫢸侥偾雇价仪俊侬亿侩俭傤傧俦侪尽偿优储俪㑩傩傥俨凶兑儿兖内两册胄幂净冻凛凯别删刭则克刹刬刚剥剐剀创铲划札剧刘刽刿剑㓥剂㔉劲动务勋胜劳势𪟝勚劢勋励劝匀匦汇匮区协恤却即厍厕历厌厉厣参叁丛咤吴呐吕呙员呗念问启哑启唡㖞唤丧吃乔单哟呛啬唝吗呜唢𠮶哔叹喽啯呕啧尝唛哗唠啸叽哓呒啴恶嘘㖊咝哒哝哕嗳哙喷吨当咛吓哜尝噜啮咽呖𠰷咙向亸喾严嘤啭嗫嚣冁呓啰苏嘱囱囵国围园圆图团坝垭𫭢采执坚垩垴埚尧报场块茔垲埘涂冢坞埙尘𫭟堑𪣻垫坠𫮃堕坛坟垯墙垦坛垱埙压𡋤垒圹垆坛坏垄垅坜坝塆壮壶壸寿够梦伙夹奂奥奁夺奖奋姹妆姗奸𫰛娱娄妇娅娲妫㛀媪妈袅妪妩娴娴婳妫媭娆婵娇嫱嫒嬷嫔婴婶娘㛤娈孙学𡥧孪宫采寝实宁审写宽宠宝将专寻对导尴届尸屃屉屡层屦属冈峰岘岛峡崃昆岗仑峥岽岚岁𫶇㟥嵝崭岖嵚崂峤峣峄峃崄嵘岭屿岳岿峦巅岩𪩘巯卺帅师帐带帧帏㡎帼帻帜币帮帱并干几库厕厢厩厦庼荫厨厮𫷷庙厂庑废广廪庐厅弑吊弪张强𫸩别弹弥弯录汇彟彦雕彨佛后径从徕复征彻恒耻悦悮怅闷凄恶恼恽恻爱惬悫怆恺忾栗态愠惨惭恸惯悫怄怂虑悭庆㥪戚欲忧惫怜凭愦慭惮愤悯怃宪忆恳应怿懔蒙怼懑㤽恹惩懒怀悬忏惧慑恋戆戋戗戬战戯戏户捍抛拼捝挲挟舍扪挨卷扫抡㧏挜挣挂采拣扬换挥搄损摇捣扇揾抢掴掼搂挚抠抟折掺捞挦撑挠㧑挢掸拨抚扑揿挞挝捡拥掳择击挡㧟担据挤抬捣拟摈拧搁掷扩撷摆擞撸㧰扰摅撵拢拦撄搀撺携摄攒挛摊搅揽教敚败叙敌数敛毙敩斓斩断于旗既升时晋𬀪昼晕晖𬀩旸畅暂晔历昙晓向暧旷𣆐昽晒书会𦛨胧术东拐栅拐查𣐕杆栀枧𬂩条枭棁弃棋枨枣栋㭎栈栖梾桠㭏杨枫桢业极矩干杩荣榅桤构枪杠梿椠椁椮桨椢椝桩乐枞梁楼标枢㭤样榝㭴桪朴树桦椫桡桥机椭横𣓿檩柽档桧槚检樯梼台槟柠槛柜𬃊橹榈栉椟橼栎橱槠栌枥橥榇蘖栊榉樱栏榉权椤栾𣗋榄棂钦叹欧欤欢岁历归殁残殒殇㱮殚僵殓殡㱩歼杀壳壳毁殴毵牦毡氇气氢氩氲泛泛污决没冲况溯泄汹浃𬇙泾涚凉凄泪渌净凌沦渊涞浅涣减沨涡测浑凑𣲗浈涌汤沩准沟温浉涢湿沧灭涤荥汇沪滞渗卤浒浐滚满渔溇𬇹沤汉涟渍涨溆渐浆颍泼洁𣲘沩㴋潜润浔溃滗涠涩浇涝沄涧渑泽滪泶𬇕浍淀㳠浊浓㳡𣸣湿泞溁蒙浕济涛㳔滥潍滨溅泺滤澛滢渎㲿泻沈浏濒泸沥潇潆潴泷濑弥潋澜沣滠洒𪷽漓滩𣺼灏㳕湾滦滟滟灾为乌烃无炼炜烟茕焕烦炀㶽煴荧炝𬉼热颎炽𬊤烨灯炖烧𬊈烫焖营灿毁烛烩㶶熏烬焘烁炉烂争为爷尔床墙牍抵牵荦牦犊牺状狭狈狰犹狲犸呆狱狮奖独狯猃狝狞㺍获猎犷兽獭献猕猡现雕珐珲玮玚琐瑶莹玛玱琏𫞩𬍤𬍡琎玑瑷珰㻅环玙瑸玺璇𬍛琼珑璎瓒𤩽瓯瓮产产亩毕画异画当畴叠痉酸疴痖疯疡痪瘗疮疟瘆疭瘘瘘疗痨痫瘅愈疠瘪痴痒疖症疬癞癣瘿瘾痈瘫癫发皂皑疱皲皱杯盗盏尽监盘卢荡真眦众𪾢困睁睐眍䁖瞒瞆睑蒙眬瞩矫朱硁硖砗砚埼硕砀砜确码䂵硙砖硵碜碛矶硗䃅硚础𬒈碍矿砺砾矾砻秘禄祸祯祎祃御禅礼祢祷秃籼税秆䅉棱禀种称谷䅟稣积颖秾穑秽稳获穞窝洼穷窑窎窭窥窜窍窦灶窃竖竞笔笋笕䇲个笺筝札节范筑箧筼筿𬕂笃筛筚𥮾箦篓蓑箪简篑箫筜签帘篮𥫣筹䉤箓篯箨籁笼签笾簖篱箩吁粤粽糁粪粮团粝籴粜纟纠纪纣𬘓约红纡纥纨纫纹纳纽纾纯纰纼纱纮纸级纷纭纴𬘘纺䌷扎细绂绁绅纻绍绀绋绐绌终弦组䌹绊绗结绝绦绔绞络绚给绒𬘡绖统丝绛绝绢𫄨绑绡𬘫绠绨绣绤𬘩绥䌼捆经𫄧综𬘭缍绿𫟅绸绻𬘯𬘬线绶维绹绾纲网绷缀彩纶绺绮绽绰绫绵绲缁紧绯绿绪绬绱缃缄缂线缉缎缔缗缘缌编缓缅纬缑缈练缏缇致缊萦缙缢缒绉缣缊缞缚缜缟缛县绦缝缡缩𬙂纵缧䌸纤缦絷缕缥总绩绷缫缪缯织缮缭绕绣缋绳绘系茧缰缳缲缴𫄷䍁绎𦈡继缤缱䍀𫄸𬙊颣缬纩续累缠缨才𬙋纤缵缆钵䓨坛罂坛罚骂罢罗罴羁芈群羟羡义膻习玩翚翘翙耧耢圣闻联聪声耸聩聂职聍听聋肃胁脉胫唇修脱胀肾胨脶脑肿脚肠腽腘肤䏝胶𦝼腻胆脍脓脸脐膑腊胪脏脔臜卧临台与兴举旧铺馆舱舣舰舻艰艳刍苎兹荆庄茎荚苋华庵烟苌莱万荝莴叶荭荮苇药荤𫇭搜莼莳蒀莅苍荪席盖莲苁莼荜𬜬卜参蒌蒋葱茑荫𫈟𫇭荨蒇荞荬芸莸荛蒉荡芜萧蓣蕰荟蓟芗姜蔷荙莶荐萨䓕苧䓓苔荠蓝荩艺药薮䓖蕴苈蔼蔺萚蕲芦苏蕴苹藓蔹𦻕茏兰蓠萝蔂𬟁处虚虏号亏虬蛱蜕蚬𬟽蚀猬虾虱蜗蛳蚂萤䗖蝼螀蛰蝈螨虮蝉蛲虫𫊻蛏蚁蚃蝇虿蝎蛴蝾蚝蜡蛎蟏蛊蚕蛮众蔑术同胡卫冲衮夹袅里补装里制复裈袆裤裢褛亵𫌀裥裥袯袄裣裆褴袜摆衬袭襕核见觃规觅视觇觋觍觎亲觊觏觐觑觉览觌观觞觯触讠订讣计讯讧讨𬣙讦讱训讪讫托记讹讶讼䜣诀讷讻访设许诉诃诊注证𧮪诂诋讵诈诒诏评诐诇诎诅𬣞词咏诩询诣试诗𬣳诧诟诡诠诘话该详诜𫍣诙诖诔诛诓夸志认诳诶诞诱诮语诚诫诬误诰诵诲说说谁课谇诽谊訚调谄谆谈诿请诤诹诼谅𬣡论谂谀谍谞谝𬤊谥诨谔谛谐谏谕咨讳𬤇谙𫍯谌讽诸谚谖诺谋谒谓誊诌谎谜𫍲谧谑谡谤谦谥讲谢谣谣谟谪谬谫讴谨谩哗证谲讥𬤝谮识谯谭谱𫍽噪谵毁译议谴护诪誉谫读谉变詟䜩雠谗让谰谶赞谠谳溪岂竖丰艳猪豮狸猫䝙贝贞贠负财贡贫货贩贪贯责贮贳赀贰贵贬买贷贶费贴贻贸贺贲赂赁贿赅资贾贼赈赊宾赇赒赉赐赏赔赓贤卖贱赋赕质赍账赌䞐赖赗赚赙购赛赜贽赘赟赠赞赝赡赢赆赃赑赎赝赣赃赪赶赵趋趱迹践逾踊跄跸迹跖蹒踪跷跶趸踌跻跃䟢踯跞踬蹰跹蹑蹿躜躏躯车轧轨军𫐄轪轩轫轭𬨂软轷轸轱轴轵轺轲轶轼较𨐈辂辁辀载轾𪨶辄挽辅轻𫐐辆辎辉辋辍辊辇辈轮辌𫐓辑辏𬨎输辐辒辗舆辒毂辖辕辘转辙轿辚轰辔轹轳办辞辫辩农回径这连周进游运过达违遥逊递远溯适迟绕迁选遗辽迈还迩边逻逦郏邮郓乡邹邬郧邓𬩽郑邻郸𫑡邺郐邝酂郦腌酝丑酝蒏糖医酱酦𬪩酿衅酾酽释厘钅钆钇钌钊钉钋针钓钐扣钏钒𬬩钗钍钕钎䥺𬬱钯钫钘钭钥𫓧钚钠钝钩钤钣钑钞钮钧钟钙钬钛钪铌铈钶铃钴钹铍钰钸铀钿钾巨钻铊铉𬬿铇铋铂钷钳铆铅𫟷钺钵钩𬬸钲𬭁钼钽𬬹锫铏𫟹铰铒铬铪银铳铜𫓯铚铣铨铢铭铫铦衔铑铷铱铟铵铥铕铯铐铞锐𨱇销锈锑锉铝锒锌钡铤铗𬭎锋𫓶铻锊锓铘锄锃锔锇铓铺锐铖锆锂铽锍锯𬬮钢𬬭锞录锖锫锩铔锥锕锟锤锱铮锛𬭚锬锭锜钱𫓹锦锚锠锡锢错录锰表铼镎锝锨锪钫钔锴锳炼锅镀锷铡钖锻锽锸锲锘锹𬭤锾键锶锗针钟镁锿镅镑镰𬭩镕锁镉锤镈𨱏镃钨蓥镏铠铩锼镐镇镇镒镋镍镓鿔镌镎镞旋链镆镙𬭬镠镝铿锵镗镘镛铲镜镖镂錾镚铧镤镪䥽𬭸锈铙𨱑𫔍铴𫔎𨱔镣铹镦镡钟镫镢镨䦅锎锏镄𬭼镌镰䦃镯镭铁镮铎铛𫟼镱铸镬镔鉴鉴镲锧镴铄镳镥𬬻镧钥镵镶镊镩锣钻銮凿镢镋长门闩闪闫闬闭开闶闳闰闲闲间闵闸阂阁合阀闺闽阃阆闾阅阅阊阉阎阏阍阈阌阒板暗闱𬮱阔阕阑阇阗𫔶阘闿阖阙闯关阚阓阐辟阛闼陉陕升阵阴陈陆阳陧队阶𬮿陨际𬯎随险𬯀陦隐陇隶只隽虽双雏杂鸡离难云电沾霡雾霁雳霭叇灵叆靓静靔腼靥巩绱秋鞒缰鞑千鞯韦韧韨韩韪韬鞲韫韵响页顶顷项顺顸须顼颂𫠆颀颃预顽颁顿𬱖颇领颌𬱟颉颐颏𫖯头颒颊颋颕𫖳颔颈颓频颓颗题额颚颜颙颛颜𫖮愿颡颠类颟颢顾颤颥显颦颅颞颧风飐飑飒台刮飓飔飏飖飕飗飘飙飚飞饣饥饤饦饨饪饫饬饭飧饮饴饲饱饰饳饺饸饼糍饷养饵饹饻饽馁饿馂饾𫗧余肴馄馃饯馅馆糊糇饧喂馉馇𩠌馎饩馏馊馌馍馒馐馑馓馈馔饥饶飨𫗴餍馋馕马驭冯驮驰驯驲𫘜驳𫘝𬳶驻驽驹𬳵驵驾骀驸驶驼驷骂骈𬳽骇骃骆骎𬳿骏骋骍𫘧骓𫘦骔骒骑骐𬴂骛骗𬴃𫘨骙䯄骞骘骝腾𫘬𫘪驺骚骟骡蓦骜骖骠骢驱骅骕骁𬴊骣骄验惊驿骤驴骧骥骦骊骉肮髅脏体髌髋发松胡须鬓斗闹哄阋阄郁鬶魉魇鱼鱽𫚉鱾鲀鲁鲂鱿鲄𬶍鲅鲆𫚖𬶋鲌鲉鲏鲇鲐鲍鲋鲊鲒鲘鲞鲕𩽾𬶏𬶐䲟鲖鲔鲛鲑鲜鲓鲪𩾃鲝鲧鲠鲩鲤鲨鲬鲻鲯鲭鲞鲷鲴鲱鲵鲲鲳鲸鲮鲰鲶鲺鳀𬶟鲫鳊鳈鲗鳂䲠鲽鳇𬶠䲡鳅鲾鳄鳆鳃鳁鳒鳑鳋鲥𫚕鳏䲢鳎鳐鳍鳁鲢鳌鳓鳘𬶭鲦鲣鲹鳗鳛鳔𬶨鳉鳙𩾌鳕鳖鳟鳝鳜鳞鲟𬶮鲼鲎鲙鳣鳡鳢鲿鲚鳠𫚭鳄鲈鲡鸟凫鸠凫鸤凤鸣鸢䴓鸩鸨鸦鸰鸵鸳鸲鸮鸱鸪鸯鸭鸸鸹鸻䴕鸿鸽䴔鸺鸼𬷕鹀鹃鹆鹁鹈鹅𫛭鹄鹉鹌鹏鹐鹎雕鹊鹓鹍䴖鸫鹑鹒鹋鹙鹕鹗𬸘鹖鹛鹜䴗鸧莺𬸣鹟鹤鹠鹡鹘鹣鹚鹚鹢鹞鸡䴘鹝鹧鹥鸥鸷鹨𬸦鸶鹪鹔𬸪鹩鹫鹇鹇鹬鹰鹭鸴㶉鹯䴙鹱鹲𬸚鸬鹴鹦鹳鹂鸾卤咸鹾碱盐丽麦麸面面𤿲曲𪎌曲面么么黄黉点党黪霉黡黩黾鼋鼌鼍冬鼹齐斋赍齑齿龀龁龂𬹼龅龇龃龆龄出龈啮龊龉𬺈𫠜龋腭龌𬺓龙厐庞䶮龚龛龟䜤鿒𠀾㓆𠴛𠲥𫭼𡋗𡋀𡍣㛟㛿㛠𡭜𡭬𡳃岁㟜𢘝𢫞𢬦暅㭣𣘓𣞎𣑶毶㳢𣺽𣷷𤊰㻘㻏𤳄𥅿𥅘𥐰𥐯𬒗䅪𥮋𥹥𡳒𦟗䑽䘞䙊䘛𧝧䜥䞌䞎䢀䢁䢂𨤰䦀𬭊䦁𬭛𬭶𬭳䥿䭪𩠠䯃䲞𰻝幺潨痹睾檐着";
+
 let table = null;
 const buildTable = () => {
-  table = new Map();
-  const f = Array.from(FROM);
-  const t = Array.from(TO);
-  for (let i = 0; i < f.length; i++) table.set(f[i], t[i]);
+    table = new Map();
+    const f = Array.from(FROM);
+    const t = Array.from(TO);
+    for (let i = 0; i < f.length; i++) table.set(f[i], t[i]);
 };
+
 const toSimplified = text => {
-  if (!table) buildTable();
-  let out = '';
-  for (const ch of String(text)) out += table.get(ch) || ch;
-  return out;
+    if (!table) buildTable();
+    let out = '';
+    for (const ch of String(text)) out += table.get(ch) || ch;
+    return out;
 };
-module.exports = {
-  toSimplified
-};
+
+module.exports = {toSimplified};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/translation.js"
-/*!**************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_textSentiment/translation.js ***!
-  \**************************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   confidence: () => (/* binding */ confidence),
-/* harmony export */   defaultText: () => (/* binding */ defaultText),
-/* harmony export */   inputText: () => (/* binding */ inputText),
-/* harmony export */   langEn: () => (/* binding */ langEn),
-/* harmony export */   langZh: () => (/* binding */ langZh),
-/* harmony export */   language: () => (/* binding */ language),
-/* harmony export */   menuAll: () => (/* binding */ menuAll),
-/* harmony export */   modelReady: () => (/* binding */ modelReady),
-/* harmony export */   modelStatus: () => (/* binding */ modelStatus),
-/* harmony export */   negative: () => (/* binding */ negative),
-/* harmony export */   neutral: () => (/* binding */ neutral),
-/* harmony export */   positive: () => (/* binding */ positive),
-/* harmony export */   preloadModel: () => (/* binding */ preloadModel),
-/* harmony export */   sentiment: () => (/* binding */ sentiment),
-/* harmony export */   startTextSentiment: () => (/* binding */ startTextSentiment),
-/* harmony export */   statusError: () => (/* binding */ statusError),
-/* harmony export */   statusIdle: () => (/* binding */ statusIdle),
-/* harmony export */   statusInitializing: () => (/* binding */ statusInitializing),
-/* harmony export */   statusLoading: () => (/* binding */ statusLoading),
-/* harmony export */   statusReady: () => (/* binding */ statusReady),
-/* harmony export */   title: () => (/* binding */ title)
-/* harmony export */ });
 // 原始插件：estea8968/osep_web_serial 的 textSentiment（TYiC）；2026 年由 Andrew Yang 改寫
 // SPDX-License-Identifier: BSD-3-Clause
-const title = {
-  'en': 'Text Sentiment',
-  'zh-tw': '文字情緒辨識'
+exports.title = {
+    'en': 'Text Sentiment',
+    'zh-tw': '文字情緒辨識'
 };
-const inputText = {
-  'en': 'Enter text sentiment[defaultText]',
-  'zh-tw': '輸入文字情緒[defaultText]'
+
+exports.inputText = {
+    'en': 'Enter text sentiment[defaultText]',
+    'zh-tw': '輸入文字情緒[defaultText]'
 };
-const defaultText = {
-  'en': 'Please enter text',
-  'zh-tw': '請輸入文字'
+
+exports.defaultText = {
+    'en': 'Please enter text',
+    'zh-tw': '請輸入文字'
 };
-const startTextSentiment = {
-  'en': 'Start Text Emotion Recognition',
-  'zh-tw': '開始文字情緒辨識'
+
+exports.startTextSentiment = {
+    'en': 'Start Text Emotion Recognition',
+    'zh-tw': '開始文字情緒辨識'
 };
-const confidence = {
-  'en': 'Text Emotion Confidence',
-  'zh-tw': '文字情緒置信度'
+
+exports.confidence = {
+    'en': 'Text Emotion Confidence',
+    'zh-tw': '文字情緒置信度'
 };
-const sentiment = {
-  'en': 'Sentiment result',
-  'zh-tw': '情緒結果'
+
+exports.sentiment = {
+    'en': 'Sentiment result',
+    'zh-tw': '情緒結果'
 };
-const language = {
-  'en': 'Detected language',
-  'zh-tw': '偵測到的語言'
+
+exports.language = {
+    'en': 'Detected language',
+    'zh-tw': '偵測到的語言'
 };
-const preloadModel = {
-  'en': 'Preload [LANG] model',
-  'zh-tw': '預先載入[LANG]模型'
+
+exports.preloadModel = {
+    'en': 'Preload [LANG] model',
+    'zh-tw': '預先載入[LANG]模型'
 };
-const modelReady = {
-  'en': '[LANG] model ready?',
-  'zh-tw': '[LANG]模型已就緒？'
+
+exports.modelReady = {
+    'en': '[LANG] model ready?',
+    'zh-tw': '[LANG]模型已就緒？'
 };
-const modelStatus = {
-  'en': 'Model status',
-  'zh-tw': '模型狀態'
+
+exports.modelStatus = {
+    'en': 'Model status',
+    'zh-tw': '模型狀態'
 };
-const menuAll = {
-  'en': 'all',
-  'zh-tw': '全部'
+
+exports.menuAll = {
+    'en': 'all',
+    'zh-tw': '全部'
 };
-const langZh = {
-  'en': 'Chinese',
-  'zh-tw': '中文'
+
+exports.langZh = {
+    'en': 'Chinese',
+    'zh-tw': '中文'
 };
-const langEn = {
-  'en': 'English',
-  'zh-tw': '英文'
+
+exports.langEn = {
+    'en': 'English',
+    'zh-tw': '英文'
 };
-const positive = {
-  'en': 'positive',
-  'zh-tw': '正面'
+
+exports.positive = {
+    'en': 'positive',
+    'zh-tw': '正面'
 };
-const negative = {
-  'en': 'negative',
-  'zh-tw': '負面'
+
+exports.negative = {
+    'en': 'negative',
+    'zh-tw': '負面'
 };
-const neutral = {
-  'en': 'neutral',
-  'zh-tw': '中性'
+
+exports.neutral = {
+    'en': 'neutral',
+    'zh-tw': '中性'
 };
-const statusIdle = {
-  'en': 'not loaded',
-  'zh-tw': '未載入'
+
+exports.statusIdle = {
+    'en': 'not loaded',
+    'zh-tw': '未載入'
 };
-const statusLoading = {
-  'en': 'loading',
-  'zh-tw': '載入中'
+
+exports.statusLoading = {
+    'en': 'loading',
+    'zh-tw': '載入中'
 };
-const statusInitializing = {
-  'en': 'initializing',
-  'zh-tw': '初始化中'
+
+exports.statusInitializing = {
+    'en': 'initializing',
+    'zh-tw': '初始化中'
 };
-const statusReady = {
-  'en': 'ready',
-  'zh-tw': '就緒'
+
+exports.statusReady = {
+    'en': 'ready',
+    'zh-tw': '就緒'
 };
-const statusError = {
-  'en': 'failed',
-  'zh-tw': '載入失敗'
+
+exports.statusError = {
+    'en': 'failed',
+    'zh-tw': '載入失敗'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/index.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/index.js ***!
-  \*****************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // ThingSpeak 擴充功能
 // 原作者：gasolin（https://github.com/gasolin/scratch3-internet），estea8968 修改。
@@ -109156,303 +114045,320 @@ const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ 
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
 const core = __webpack_require__(/*! ./ts-core */ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js");
+
 const menuIconURI = null;
 const blockIconURI = null;
+
 let theLocale = null;
+
 class gasoThingSpeak {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.writeKey = '';
-    // 要寫入的欄位：[[名稱, 值], …]，同一個欄位只留最後一次的值
-    this.writeFields = [];
-    // 最近一次寫入的結果：新資料的編號，失敗是 0；還沒寫過是空字串
-    this.writeResult = '';
-    // 最近一次讀到的 feeds（陣列）與頻道資訊（欄位名稱）
-    this.feeds = null;
-    this.channel = null;
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
+        this.writeKey = '';
+        // 要寫入的欄位：[[名稱, 值], …]，同一個欄位只留最後一次的值
+        this.writeFields = [];
+        // 最近一次寫入的結果：新資料的編號，失敗是 0；還沒寫過是空字串
+        this.writeResult = '';
+        // 最近一次讀到的 feeds（陣列）與頻道資訊（欄位名稱）
+        this.feeds = null;
+        this.channel = null;
     }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'gasoThingSpeak',
-      name: msg.name[theLocale],
-      color1: '#4a90e2',
-      color2: '#4a90e2',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'TS_Writekey',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          KEY: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_Writekey[theLocale]
-      }, {
-        opcode: 'TS_col',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.field[theLocale][0],
-            menu: 'field'
-          },
-          VALUE: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_col[theLocale]
-      }, {
-        opcode: 'Write_TS',
-        blockType: BlockType.COMMAND,
-        text: msg.Write_TS[theLocale]
-      }, {
-        opcode: 'TS_writeResult',
-        blockType: BlockType.REPORTER,
-        text: msg.TS_writeResult[theLocale]
-      }, '---', {
-        opcode: 'TS_Read',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          KEY: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          },
-          CHANNEL: {
-            type: ArgumentType.STRING,
-            defaultValue: ' '
-          }
-        },
-        text: msg.TS_Read[theLocale]
-      }, {
-        opcode: 'TS_lastValue',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: 'field1',
-            menu: 'readField'
-          }
-        },
-        text: msg.TS_lastValue[theLocale]
-      }, {
-        opcode: 'TS_valueAt',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          N: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          },
-          COLUMN: {
-            type: ArgumentType.STRING,
-            defaultValue: 'field1',
-            menu: 'readField'
-          }
-        },
-        text: msg.TS_valueAt[theLocale]
-      }, {
-        opcode: 'TS_count',
-        blockType: BlockType.REPORTER,
-        text: msg.TS_count[theLocale]
-      }, {
-        opcode: 'TS_JSON',
-        blockType: BlockType.REPORTER,
-        text: msg.readJSON[theLocale]
-      }],
-      menus: {
-        field: {
-          acceptReporters: true,
-          items: msg.field[theLocale]
-        },
-        readField: {
-          acceptReporters: true,
-          items: msg.field[theLocale].map((text, i) => ({
-            text,
-            value: 'field' + (i + 1)
-          })).concat([{
-            text: msg.timeField[theLocale],
-            value: 'created_at'
-          }])
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
         }
-      }
-    };
-  }
-
-  // 設定寫入 key，並清掉之前填的欄位
-  TS_Writekey(args) {
-    this.writeKey = String(args.KEY).trim();
-    this.writeFields = [];
-  }
-  TS_col(args) {
-    const name = core.fieldName(args.COLUMN);
-    if (!name || name === 'entry_id') {
-      console.warn('ThingSpeak: 不認得的欄位', args.COLUMN);
-      return;
+        return nowLocale;
     }
-    this.writeFields = this.writeFields.filter(f => f[0] !== name);
-    this.writeFields.push([name, args.VALUE]);
-  }
 
-  // 送出；等 ThingSpeak 回應才結束（免費帳號同一頻道約 15 秒才能寫一次，太快會回 0）
-  Write_TS() {
-    if (!this.writeKey || this.writeFields.length === 0) {
-      console.warn('ThingSpeak: 沒有寫入 key 或沒有欄位');
-      this.writeResult = 0;
-      return;
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'gasoThingSpeak',
+            name: msg.name[theLocale],
+            color1: '#4a90e2',
+            color2: '#4a90e2',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'TS_Writekey',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Writekey[theLocale]
+                },
+                {
+                    opcode: 'TS_col',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.field[theLocale][0],
+                            menu: 'field'
+                        },
+                        VALUE: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_col[theLocale]
+                },
+                {
+                    opcode: 'Write_TS',
+                    blockType: BlockType.COMMAND,
+                    text: msg.Write_TS[theLocale]
+                },
+                {
+                    opcode: 'TS_writeResult',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_writeResult[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'TS_Read',
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        KEY: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        },
+                        CHANNEL: {
+                            type: ArgumentType.STRING,
+                            defaultValue: ' '
+                        }
+                    },
+                    text: msg.TS_Read[theLocale]
+                },
+                {
+                    opcode: 'TS_lastValue',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_lastValue[theLocale]
+                },
+                {
+                    opcode: 'TS_valueAt',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        N: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: 1
+                        },
+                        COLUMN: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'field1',
+                            menu: 'readField'
+                        }
+                    },
+                    text: msg.TS_valueAt[theLocale]
+                },
+                {
+                    opcode: 'TS_count',
+                    blockType: BlockType.REPORTER,
+                    text: msg.TS_count[theLocale]
+                },
+                {
+                    opcode: 'TS_JSON',
+                    blockType: BlockType.REPORTER,
+                    text: msg.readJSON[theLocale]
+                }
+            ],
+            menus: {
+                field: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale]
+                },
+                readField: {
+                    acceptReporters: true,
+                    items: msg.field[theLocale].map((text, i) => ({text, value: 'field' + (i + 1)}))
+                        .concat([{text: msg.timeField[theLocale], value: 'created_at'}])
+                }
+            }
+        };
     }
-    const url = core.updateUrl(this.writeKey, this.writeFields);
-    return fetch(url).then(res => res.text()).then(text => {
-      this.writeResult = core.parseUpdate(text);
-    }).catch(error => {
-      console.error('ThingSpeak:', error);
-      this.writeResult = 0;
-    });
-  }
-  TS_writeResult() {
-    return this.writeResult;
-  }
 
-  // 讀取頻道資料（最多 100 筆）；等資料下載完才結束
-  TS_Read(args) {
-    const url = core.feedsUrl(args.CHANNEL, args.KEY);
-    if (!url) {
-      console.warn('ThingSpeak: 頻道 ID 要是數字', args.CHANNEL);
-      this.feeds = null;
-      this.channel = null;
-      return;
+    // 設定寫入 key，並清掉之前填的欄位
+    TS_Writekey (args) {
+        this.writeKey = String(args.KEY).trim();
+        this.writeFields = [];
     }
-    return fetch(url).then(res => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(json => {
-      this.feeds = core.parseFeeds(json);
-      this.channel = this.feeds && json.channel ? json.channel : null;
-      if (!this.feeds) console.warn('ThingSpeak: 讀不到資料（私人頻道要填讀取 key）', json);
-    }).catch(error => {
-      console.error('ThingSpeak:', error);
-      this.feeds = null;
-      this.channel = null;
-    });
-  }
-  TS_lastValue(args) {
-    return this.feeds ? core.valueAt(this.feeds, this.feeds.length, args.COLUMN) : '';
-  }
-  TS_valueAt(args) {
-    return core.valueAt(this.feeds, args.N, args.COLUMN);
-  }
-  TS_count() {
-    return this.feeds ? this.feeds.length : 0;
-  }
 
-  // 圖表擴充功能可以用的 JSON 文字：[{"時間":"11-28 10:32","Light":"240"}, …]
-  TS_JSON() {
-    if (this.feeds) return JSON.stringify(core.chartRows(this.feeds, this.channel, theLocale));
-    return msg.readJSONErr[theLocale];
-  }
+    TS_col (args) {
+        const name = core.fieldName(args.COLUMN);
+        if (!name || name === 'entry_id') {
+            console.warn('ThingSpeak: 不認得的欄位', args.COLUMN);
+            return;
+        }
+        this.writeFields = this.writeFields.filter(f => f[0] !== name);
+        this.writeFields.push([name, args.VALUE]);
+    }
+
+    // 送出；等 ThingSpeak 回應才結束（免費帳號同一頻道約 15 秒才能寫一次，太快會回 0）
+    Write_TS () {
+        if (!this.writeKey || this.writeFields.length === 0) {
+            console.warn('ThingSpeak: 沒有寫入 key 或沒有欄位');
+            this.writeResult = 0;
+            return;
+        }
+        const url = core.updateUrl(this.writeKey, this.writeFields);
+        return fetch(url)
+            .then(res => res.text())
+            .then(text => {
+                this.writeResult = core.parseUpdate(text);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.writeResult = 0;
+            });
+    }
+
+    TS_writeResult () {
+        return this.writeResult;
+    }
+
+    // 讀取頻道資料（最多 100 筆）；等資料下載完才結束
+    TS_Read (args) {
+        const url = core.feedsUrl(args.CHANNEL, args.KEY);
+        if (!url) {
+            console.warn('ThingSpeak: 頻道 ID 要是數字', args.CHANNEL);
+            this.feeds = null;
+            this.channel = null;
+            return;
+        }
+        return fetch(url)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(json => {
+                this.feeds = core.parseFeeds(json);
+                this.channel = this.feeds && json.channel ? json.channel : null;
+                if (!this.feeds) console.warn('ThingSpeak: 讀不到資料（私人頻道要填讀取 key）', json);
+            })
+            .catch(error => {
+                console.error('ThingSpeak:', error);
+                this.feeds = null;
+                this.channel = null;
+            });
+    }
+
+    TS_lastValue (args) {
+        return this.feeds ? core.valueAt(this.feeds, this.feeds.length, args.COLUMN) : '';
+    }
+
+    TS_valueAt (args) {
+        return core.valueAt(this.feeds, args.N, args.COLUMN);
+    }
+
+    TS_count () {
+        return this.feeds ? this.feeds.length : 0;
+    }
+
+    // 圖表擴充功能可以用的 JSON 文字：[{"時間":"11-28 10:32","Light":"240"}, …]
+    TS_JSON () {
+        if (this.feeds) return JSON.stringify(core.chartRows(this.feeds, this.channel, theLocale));
+        return msg.readJSONErr[theLocale];
+    }
 }
+
 module.exports = gasoThingSpeak;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js"
-/*!***********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/translation.js ***!
-  \***********************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   TS_Read: () => (/* binding */ TS_Read),
-/* harmony export */   TS_Writekey: () => (/* binding */ TS_Writekey),
-/* harmony export */   TS_col: () => (/* binding */ TS_col),
-/* harmony export */   TS_count: () => (/* binding */ TS_count),
-/* harmony export */   TS_lastValue: () => (/* binding */ TS_lastValue),
-/* harmony export */   TS_valueAt: () => (/* binding */ TS_valueAt),
-/* harmony export */   TS_writeResult: () => (/* binding */ TS_writeResult),
-/* harmony export */   Write_TS: () => (/* binding */ Write_TS),
-/* harmony export */   field: () => (/* binding */ field),
-/* harmony export */   name: () => (/* binding */ name),
-/* harmony export */   readJSON: () => (/* binding */ readJSON),
-/* harmony export */   readJSONErr: () => (/* binding */ readJSONErr),
-/* harmony export */   timeField: () => (/* binding */ timeField)
-/* harmony export */ });
-const name = {
-  'en': 'ThingSpeak',
-  'zh-tw': 'ThingSpeak'
+exports.name = {
+    'en': 'ThingSpeak',
+    'zh-tw': 'ThingSpeak'
 };
-const TS_Writekey = {
-  'en': 'obtain ThingSpeak write api key [KEY]',
-  'zh-tw': '取得 ThingSpeak 寫入 api key [KEY]'
+
+exports.TS_Writekey = {
+    'en': 'obtain ThingSpeak write api key [KEY]',
+    'zh-tw': '取得 ThingSpeak 寫入 api key [KEY]'
 };
-const TS_col = {
-  'en': 'column name[COLUMN] value [VALUE]',
-  'zh-tw': '欄位名稱[COLUMN] 值[VALUE]'
+
+exports.TS_col = {
+    'en': 'column name[COLUMN] value [VALUE]',
+    'zh-tw': '欄位名稱[COLUMN] 值[VALUE]'
 };
-const TS_Read = {
-  'en': 'obtain ThingSpeak read data api key [KEY] channel ID [CHANNEL]',
-  'zh-tw': '取得 ThingSpeak 讀取 api key [KEY] 頻道 ID [CHANNEL]'
+
+exports.TS_Read = {
+    'en': 'obtain ThingSpeak read data api key [KEY] channel ID [CHANNEL]',
+    'zh-tw': '取得 ThingSpeak 讀取 api key [KEY] 頻道 ID [CHANNEL]'
 };
-const Write_TS = {
-  'en': 'send ThingSpeak data',
-  'zh-tw': '送出 ThingSpeak 的資料'
+
+exports.Write_TS = {
+    'en': 'send ThingSpeak data',
+    'zh-tw': '送出 ThingSpeak 的資料'
 };
-const TS_writeResult = {
-  'en': 'ThingSpeak entries written',
-  'zh-tw': 'ThingSpeak 寫入筆數'
+
+exports.TS_writeResult = {
+    'en': 'ThingSpeak entries written',
+    'zh-tw': 'ThingSpeak 寫入筆數'
 };
-const TS_lastValue = {
-  'en': 'latest [COLUMN] value',
-  'zh-tw': '最新一筆的 [COLUMN]'
+
+exports.TS_lastValue = {
+    'en': 'latest [COLUMN] value',
+    'zh-tw': '最新一筆的 [COLUMN]'
 };
-const TS_valueAt = {
-  'en': '[COLUMN] of entry [N]',
-  'zh-tw': '第 [N] 筆的 [COLUMN]'
+
+exports.TS_valueAt = {
+    'en': '[COLUMN] of entry [N]',
+    'zh-tw': '第 [N] 筆的 [COLUMN]'
 };
-const TS_count = {
-  'en': 'number of ThingSpeak entries',
-  'zh-tw': 'ThingSpeak 資料筆數'
+
+exports.TS_count = {
+    'en': 'number of ThingSpeak entries',
+    'zh-tw': 'ThingSpeak 資料筆數'
 };
-const field = {
-  'en': ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'],
-  'zh-tw': ['欄位1', '欄位2', '欄位3', '欄位4', '欄位5', '欄位6', '欄位7', '欄位8']
+
+exports.field = {
+    'en': ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'],
+    'zh-tw': ['欄位1', '欄位2', '欄位3', '欄位4', '欄位5', '欄位6', '欄位7', '欄位8']
 };
-const timeField = {
-  'en': 'time',
-  'zh-tw': '時間'
+
+exports.timeField = {
+    'en': 'time',
+    'zh-tw': '時間'
 };
-const readJSON = {
-  'en': 'ThingSpeak data',
-  'zh-tw': '讀取的 ThingSpeak 資料'
+
+exports.readJSON = {
+    'en': 'ThingSpeak data',
+    'zh-tw': '讀取的 ThingSpeak 資料'
 };
-const readJSONErr = {
-  'en': 'Error: ThingSpeak data does not exist',
-  'zh-tw': '錯誤：ThingSpeak 資料不存在'
+
+exports.readJSONErr = {
+    'en': 'Error: ThingSpeak data does not exist',
+    'zh-tw': '錯誤：ThingSpeak 資料不存在'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js"
-/*!*******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/ts-core.js ***!
-  \*******************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -109470,16 +114376,16 @@ const EXTRA_PARAMS = ['lat', 'long', 'elevation', 'status', 'created_at'];
  * @param {*} column 欄位
  * @returns {string|null} 名稱；不認得時回傳 null
  */
-const fieldName = function fieldName(column) {
-  const s = String(column === undefined || column === null ? '' : column).trim();
-  if (!s) return null;
-  let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
-  if (m) return 'field' + m[1];
-  if (s === '時間' || /^time$/i.test(s)) return 'created_at';
-  if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
-  const lower = s.toLowerCase();
-  if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
-  return null;
+const fieldName = function (column) {
+    const s = String(column === undefined || column === null ? '' : column).trim();
+    if (!s) return null;
+    let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
+    if (m) return 'field' + m[1];
+    if (s === '時間' || /^time$/i.test(s)) return 'created_at';
+    if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
+    const lower = s.toLowerCase();
+    if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
+    return null;
 };
 
 /**
@@ -109488,12 +114394,12 @@ const fieldName = function fieldName(column) {
  * @param {Array<Array<string>>} fields [[名稱, 值], …]
  * @returns {string} 網址
  */
-const updateUrl = function updateUrl(key, fields) {
-  let url = API + '/update?api_key=' + encodeURIComponent(String(key).trim());
-  fields.forEach(f => {
-    url += '&' + f[0] + '=' + encodeURIComponent(String(f[1]).trim());
-  });
-  return url;
+const updateUrl = function (key, fields) {
+    let url = API + '/update?api_key=' + encodeURIComponent(String(key).trim());
+    fields.forEach(f => {
+        url += '&' + f[0] + '=' + encodeURIComponent(String(f[1]).trim());
+    });
+    return url;
 };
 
 /**
@@ -109503,11 +114409,11 @@ const updateUrl = function updateUrl(key, fields) {
  * @param {string} key 讀取 API Key
  * @returns {string|null} 網址；頻道 ID 不是數字時回傳 null
  */
-const feedsUrl = function feedsUrl(channel, key) {
-  const ch = String(channel === undefined || channel === null ? '' : channel).trim();
-  if (!/^\d+$/.test(ch)) return null;
-  const k = String(key === undefined || key === null ? '' : key).trim();
-  return API + '/channels/' + ch + '/feeds.json' + (k ? '?api_key=' + encodeURIComponent(k) : '');
+const feedsUrl = function (channel, key) {
+    const ch = String(channel === undefined || channel === null ? '' : channel).trim();
+    if (!/^\d+$/.test(ch)) return null;
+    const k = String(key === undefined || key === null ? '' : key).trim();
+    return API + '/channels/' + ch + '/feeds.json' + (k ? '?api_key=' + encodeURIComponent(k) : '');
 };
 
 /**
@@ -109515,9 +114421,9 @@ const feedsUrl = function feedsUrl(channel, key) {
  * @param {string} text 回應文字
  * @returns {number} 編號或 0
  */
-const parseUpdate = function parseUpdate(text) {
-  const n = parseInt(String(text).trim(), 10);
-  return isNaN(n) || n < 0 ? 0 : n;
+const parseUpdate = function (text) {
+    const n = parseInt(String(text).trim(), 10);
+    return isNaN(n) || n < 0 ? 0 : n;
 };
 
 /**
@@ -109526,12 +114432,13 @@ const parseUpdate = function parseUpdate(text) {
  * @param {*} json 回應
  * @returns {Array|null} feeds；格式不對時回傳 null
  */
-const parseFeeds = function parseFeeds(json) {
-  if (!json || typeof json !== 'object' || !Array.isArray(json.feeds)) return null;
-  return json.feeds;
+const parseFeeds = function (json) {
+    if (!json || typeof json !== 'object' || !Array.isArray(json.feeds)) return null;
+    return json.feeds;
 };
-const pad = function pad(n) {
-  return (n < 10 ? '0' : '') + n;
+
+const pad = function (n) {
+    return (n < 10 ? '0' : '') + n;
 };
 
 /**
@@ -109539,10 +114446,11 @@ const pad = function pad(n) {
  * @param {string} s 時間
  * @returns {string} 本地時間；看不懂時原樣回傳
  */
-const localTime = function localTime(s) {
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return s;
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const localTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
+        pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 };
 
 /**
@@ -109552,16 +114460,17 @@ const localTime = function localTime(s) {
  * @param {*} column 欄位
  * @returns {string} 值；沒有資料、超出範圍或欄位是空的時回傳空字串
  */
-const valueAt = function valueAt(feeds, n, column) {
-  if (!Array.isArray(feeds)) return '';
-  const i = Math.round(Number(n)) - 1;
-  if (!(i >= 0 && i < feeds.length)) return '';
-  const name = fieldName(column);
-  if (!name) return '';
-  const v = feeds[i][name];
-  if (v === undefined || v === null) return '';
-  return name === 'created_at' ? localTime(v) : String(v);
+const valueAt = function (feeds, n, column) {
+    if (!Array.isArray(feeds)) return '';
+    const i = Math.round(Number(n)) - 1;
+    if (!(i >= 0 && i < feeds.length)) return '';
+    const name = fieldName(column);
+    if (!name) return '';
+    const v = feeds[i][name];
+    if (v === undefined || v === null) return '';
+    return name === 'created_at' ? localTime(v) : String(v);
 };
+
 const FIELDS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'field7', 'field8'];
 
 /**
@@ -109569,15 +114478,16 @@ const FIELDS = ['field1', 'field2', 'field3', 'field4', 'field5', 'field6', 'fie
  * @param {string} s ThingSpeak 的時間（UTC）
  * @returns {string} 時間；看不懂時原樣回傳
  */
-const shortTime = function shortTime(s) {
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return String(s);
-  return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+const shortTime = function (s) {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return String(s);
+    return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
 };
 
 // 圖表擴充功能把名稱直接寫進 JavaScript 字串，引號、反斜線、換行會讓圖表壞掉
-const cleanLabel = function cleanLabel(s) {
-  return String(s).replace(/['"`\\\r\n]/g, '').trim();
+const cleanLabel = function (s) {
+    return String(s).replace(/['"`\\\r\n]/g, '')
+        .trim();
 };
 
 /**
@@ -109590,46 +114500,48 @@ const cleanLabel = function cleanLabel(s) {
  * @param {string} lang 'zh-tw' 或 'en'
  * @returns {Array} 每筆一個物件
  */
-const chartRows = function chartRows(feeds, channel, lang) {
-  if (!Array.isArray(feeds)) return [];
-  const zh = lang === 'zh-tw';
-  const timeKey = zh ? '時間' : 'time';
-  let fields = FIELDS.filter(f => channel && channel[f]);
-  if (fields.length === 0) {
-    fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
-  }
-  const used = [timeKey];
-  const labels = fields.map((f, i) => {
-    const fallback = (zh ? '欄位' : 'field') + f.slice(5);
-    let label = cleanLabel(channel && channel[f] || '') || fallback;
-    // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
-    if (/^\d+$/.test(label)) label = fallback + ' ' + label;
-    if (used.indexOf(label) >= 0) label = label + ' (' + fallback + ')';
-    used.push(label);
-    return label;
-  });
-  return feeds.map(row => {
-    const out = {};
-    out[timeKey] = shortTime(row.created_at);
-    fields.forEach((f, i) => {
-      const v = row[f];
-      out[labels[i]] = v === undefined || v === null ? '' : String(v).trim();
+const chartRows = function (feeds, channel, lang) {
+    if (!Array.isArray(feeds)) return [];
+    const zh = lang === 'zh-tw';
+    const timeKey = zh ? '時間' : 'time';
+    let fields = FIELDS.filter(f => channel && channel[f]);
+    if (fields.length === 0) {
+        fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
+    }
+    const used = [timeKey];
+    const labels = fields.map((f, i) => {
+        const fallback = (zh ? '欄位' : 'field') + f.slice(5);
+        let label = cleanLabel((channel && channel[f]) || '') || fallback;
+        // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
+        if (/^\d+$/.test(label)) label = fallback + ' ' + label;
+        if (used.indexOf(label) >= 0) label = label + ' (' + fallback + ')';
+        used.push(label);
+        return label;
     });
-    return out;
-  });
+    return feeds.map(row => {
+        const out = {};
+        out[timeKey] = shortTime(row.created_at);
+        fields.forEach((f, i) => {
+            const v = row[f];
+            out[labels[i]] = v === undefined || v === null ? '' : String(v).trim();
+        });
+        return out;
+    });
 };
+
 module.exports = {
-  API,
-  fieldName,
-  updateUrl,
-  feedsUrl,
-  parseUpdate,
-  parseFeeds,
-  localTime,
-  valueAt,
-  shortTime,
-  chartRows
+    API,
+    fieldName,
+    updateUrl,
+    feedsUrl,
+    parseUpdate,
+    parseFeeds,
+    localTime,
+    valueAt,
+    shortTime,
+    chartRows
 };
+
 
 /***/ },
 
@@ -112927,10 +117839,8 @@ module.exports = {
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/index.js"
-/*!******************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/index.js ***!
-  \******************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // 原始程式：estea chen（estea8968/osep_web_serial 的 voicetoTEXT）
 // Copyright (c) 2026 Andrew Yang（改寫）
@@ -112939,8 +117849,11 @@ const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-ty
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const menuIconURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
-const blockIconURI = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+
+const menuIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
+const blockIconURI =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAbCAYAAAAOEM1uAAAABHNCSVQICAgIfAhkiAAAAAlwSFlzAAATrwAAE68BY+aOwwAAABl0RVh0U29mdHdhcmUAd3d3Lmlua3NjYXBlLm9yZ5vuPBoAAAXuSURBVFiFtZZ7bFN1FMe/9/be297etrttB213t7WrhcHm2APRaIY85OGLGFTUGEkMzICJ4CMqKD5GFI0gASUgDyP4h0SNIqgE5CERH4GgEVyGCGXs4ezG4tquZW3venv8gy3Osa7dkG9y/rj3d8/vfH6/8/udexiMUFuczrsCBsNClWUTplTqgInjPl/q93cBwA6X677TovhivSSVx1iWKY9Gjxt1unmrzp5tHW4cZiRwK93uXXvt9rka86+7jghOVY3riNgWg0EQNQ2zg0EYUinssdshEmmTw+EVLzc2vnVNAZd5vV8eslrnLGhrQ00gAJVhUC9JOCVJOC1JEIhQHQ5jRjAIo6YBAIIch02Kgt25uZgaCh16+/z5WQBouLEzaqXbvfOmqir6IjeXCOghYB0BdxLwOAHfEqARQAS09Y6d6n0mAuiILNP08nKqKS5uXOLzWf5XuLUFBZturqqig1YrERAnYDYBdxCwmoBHCDATkE/ADQSUEXCsP1yftQsCzR8/nh4aP77jBUWx/y9w7yjKy9WVlXTgMhwRsIyATwYE7yZgPwEHCFAHg+td2PEYy9JzXi89WFoaWuV2uzICbMzLq043ttnlWjytvDz1rSz3BzmdBiAbO08AaQBtUBSaV1IS2eBwFA2MOw/QAQAI0C/3eo8OBve+yzX/9rKy1NGcnJHCZLSv7HZ6sKTk0puFhRP7x671eD4CAByQ5SlLfL4TA+G2ulyL7yor036yWK4ZXJ/VSRItLC5WV3g822unTuUAYP64cV0AWGZNQcGHLXr9BIHokiOR2C4RtbXz/DNnjMZpr124wIyJxTIeEY1h0KLXo9lgQA/DILenB554HDnJZEbfPqUYBodkGb+YzUECfv4xJ+e20lhsOhfX6cR3/f7K9Yry9g+yvO3WUIiZFIlgRVMTeBq6VDUYDPjY4cBhWUaY4/4zxgAoisVwQyRy2aJRWIYAZokwKxjEpEjEutduv/GcqkZ1qdSjzKelpcID9fUqAGx0uZ48Jsvrn25pQWU0mnayvwQBm/Py8I3Nhv5/k3TiiUAArovFUHbpEgoTCRTG47D39AC4nIEGUcQJsxkdHNfs7u6e6Usm87+zWLZeMfva/PzWEMfldfI8ZgaDGNfdDZOmIcEw8BuNOGi14nejETWBANzxOJaOGYMYyw4J+EpTE6aGQvjZbMZJSUKDKOJvnkd3r58tmcSEaBQ9LBv7UxCsG/z+BABsdjpLrgBcXVCw6+GLF+cmWBZ7bTbUmUxo53noiFAUj2NKOIyZnZ0QUykAwG+ShGd9PnQOSHGf7u/owPLm5oy7DACr3O5TLzU1VfR/dwXgF6NGVTQLwq9LW7NvPDo5DhsVBfvsdqi9KZc0DTWBAOa3t2c1xzlRxBZF+WCt378w48dP+XxtHTw/7HLRzbL0q8lEdZJEMZYdlu+aggLtCa+3LKvVbFaUl94qLLzm9a/PunQ6qhk79uJgLIOe7kWtrW/WGY2xBlHMakFXq50OB5zJ5K7BxgYFZADtlkhk7Uq3G6ksysjVqIvjsN9mS3Kp1PJhORLA1BQXd+5wOjOlaAYBjQTsJuAQAUcI2ENAMpv01no89EpR0WfpONIWMAagKeHwvTscDvohJ2eotXwNwA2gEcA9AOYAOIu+bmQIHZVlHLNYepRQKPPNTad1+fnbJldUUL0kZXPg45S+F/yPnTEaaVpFBb1RWPjYiOH6VOvx/FRdWUmH/21Yr8r22Ww0uaKCXvR6B70YwxYBTK3Hc3jSxIm0oqiI/hKEEYGdNJlo0dixdFNVFb3q8XySTexhXdF1ivL6EZttWYDnuRsjEcy43H1ASSTS+nTpdPhelrHPZsMxiwXeWCxSGo0uqG1uTnsxRgwIAJ9aLLY/bLb36ozGu8+LohEARqsqiuJxOFQV1mQSSYZBQBDwp16PBlFEkmHgjce7r49Gt1BT0/O1QNaN4lUVuZ1O55QGQVjYptdXd/L86Is8bwxyHGPWNJg1LTlaVYNOVT3lUNUtS1tbs9qxgfoHQh3PEQacrJgAAAAASUVORK5CYII=";
 
 // 2026-11-29 Andrew Yang 改寫（原作者 estea chen 的 voicetoTEXT）：
 // - 辨識器等到第一次開始才建立，瀏覽器不支援時給錯誤訊息（原本模組一載入就 new webkitSpeechRecognition，Firefox 整個出錯）
@@ -112957,354 +117870,395 @@ const EXT_ID = 'voicetoTEXT';
 const MAX_ALL = 200; // 全部語音文字最多留幾句
 const RESTART_DELAY = 250;
 const QUICK_END_MS = 1000;
+
 let theLocale = null;
-const getRecognitionClass = function getRecognitionClass() {
-  if (typeof window === 'undefined') return null;
-  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+const getRecognitionClass = function () {
+    if (typeof window === 'undefined') return null;
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 };
+
 class voicetoTEXT {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this._rec = null; // SpeechRecognition，第一次開始才建立
-    this._lang = core.DEFAULT_LANG;
-    this._active = false; // 已呼叫 start()，還沒收到 end
-    this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
-    this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
-    this._relang = false; // 改了語系，結束後用新語系重新開始
-    this._startedAt = 0;
-    this._quickEnds = 0;
-    this._lastError = '';
-    this._restartTimer = null;
-    this._text = ''; // 最後一句
-    this._all = []; // 這次開始以來的每一句
-    this._interim = ''; // 還沒確定的文字
-    this._heard = ''; // 給帽子積木比對的句子
-    this._error = ''; // 錯誤代碼
-    this._waiters = [];
-    this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'voicetoTEXT',
-      name: msg.name[theLocale],
-      color1: '#595a5c',
-      color2: '#595a5c',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'setLang',
-        blockType: BlockType.COMMAND,
-        text: msg.setLang[theLocale],
-        arguments: {
-          LANG: {
-            type: ArgumentType.STRING,
-            defaultValue: core.LANGS[0].value,
-            menu: 'lang'
-          }
-        }
-      }, {
-        opcode: 'beginVoice',
-        blockType: BlockType.COMMAND,
-        text: msg.beginVoice[theLocale]
-      }, {
-        opcode: 'pauseVoice',
-        blockType: BlockType.COMMAND,
-        text: msg.pauseVoice[theLocale]
-      }, {
-        opcode: 'listenAndWait',
-        blockType: BlockType.COMMAND,
-        text: msg.listenAndWait[theLocale]
-      }, '---', {
-        opcode: 'whenSentence',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        text: msg.whenSentence[theLocale]
-      }, {
-        opcode: 'whenHeard',
-        blockType: BlockType.HAT,
-        isEdgeActivated: false,
-        text: msg.whenHeard[theLocale],
-        arguments: {
-          TEXT: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.whenHeardDefault[theLocale]
-          }
-        }
-      }, '---', {
-        opcode: 'voicetoTEXT',
-        blockType: BlockType.REPORTER,
-        arguments: {
-          id: {
-            type: ArgumentType.STRING,
-            defaultValue: 'id'
-          }
-        },
-        text: msg.voicetoTEXT[theLocale]
-      }, {
-        opcode: 'interimText',
-        blockType: BlockType.REPORTER,
-        hideFromPalette: true,
-        // 2026-11-29 使用者要求先隱藏（功能保留）
-        text: msg.interimText[theLocale]
-      }, {
-        opcode: 'allText',
-        blockType: BlockType.REPORTER,
-        text: msg.allText[theLocale]
-      }, {
-        opcode: 'nullTEXT',
-        blockType: BlockType.COMMAND,
-        text: msg.nullTEXT[theLocale]
-      }, '---', {
-        opcode: 'isListening',
-        blockType: BlockType.BOOLEAN,
-        text: msg.isListening[theLocale]
-      }, {
-        opcode: 'errorText',
-        blockType: BlockType.REPORTER,
-        text: msg.errorText[theLocale]
-      }],
-      menus: {
-        lang: {
-          acceptReporters: true,
-          items: core.LANGS.map((l, i) => ({
-            text: msg.lang_List[theLocale][i],
-            value: l.value
-          }))
-        }
-      }
-    };
-  }
+    constructor (runtime) {
+        theLocale = this._setLocale();
+        this.runtime = runtime;
 
-  // ---- 辨識器 ----
-
-  _create() {
-    if (this._rec) return this._rec;
-    const Recognition = getRecognitionClass();
-    if (!Recognition) {
-      this._error = 'unsupported';
-      return null;
-    }
-    const rec = new Recognition();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
-    rec.onstart = () => {
-      this._startedAt = Date.now();
-    };
-    rec.onresult = event => this._onResult(event);
-    rec.onerror = event => this._onError(event);
-    rec.onend = () => this._onEnd();
-    this._rec = rec;
-    return rec;
-  }
-  _startNow() {
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    if (this._active) return true;
-    const rec = this._create();
-    if (!rec) return false;
-    rec.lang = this._lang;
-    this._lastError = '';
-    this._startedAt = Date.now();
-    try {
-      rec.start();
-      this._active = true;
-      return true;
-    } catch (e) {
-      // 已經在聽（InvalidStateError）就當作成功
-      if (e && e.name === 'InvalidStateError') {
-        this._active = true;
-        return true;
-      }
-      console.warn('[voicetoTEXT] start failed', e);
-      this._error = 'stopped';
-      return false;
-    }
-  }
-  _onResult(event) {
-    const r = core.readResults(event.results, event.resultIndex);
-    this._interim = r.interim;
-    if (!r.finals.length) return;
-    this._quickEnds = 0;
-    this._error = '';
-    for (const t of r.finals) {
-      this._text = t;
-      this._all.push(t);
-      if (this._all.length > MAX_ALL) this._all.shift();
-      this._heard = t;
-      this.runtime.startHats(EXT_ID + '_whenSentence');
-      this.runtime.startHats(EXT_ID + '_whenHeard');
-    }
-    this._resolveWaiters();
-    if (this._once) {
-      this._once = false;
-      this._wanted = false;
-      if (this._rec && this._active) this._rec.stop();
-    }
-  }
-  _onError(event) {
-    const err = event && event.error || '';
-    this._lastError = err;
-    // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
-    if (err === 'no-speech' || err === 'aborted') return;
-    console.warn('[voicetoTEXT] error', err, event && event.message);
-    this._error = err;
-    if (core.isFatal(err)) {
-      this._wanted = false;
-      this._once = false;
-    }
-  }
-  _onEnd() {
-    this._active = false;
-    this._interim = '';
-    if (this._relang) {
-      this._relang = false;
-      if (this._wanted) {
-        this._startNow();
-        return;
-      }
-    }
-    const quick = Date.now() - this._startedAt < QUICK_END_MS;
-    this._quickEnds = quick ? this._quickEnds + 1 : 0;
-    if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
-      clearTimeout(this._restartTimer);
-      this._restartTimer = setTimeout(() => {
+        this._rec = null; // SpeechRecognition，第一次開始才建立
+        this._lang = core.DEFAULT_LANG;
+        this._active = false; // 已呼叫 start()，還沒收到 end
+        this._wanted = false; // 使用者要它繼續聽（還沒按暫停）
+        this._once = false; // 「一句話並等待」自己開始的，聽到一句就停
+        this._relang = false; // 改了語系，結束後用新語系重新開始
+        this._startedAt = 0;
+        this._quickEnds = 0;
+        this._lastError = '';
         this._restartTimer = null;
-        if (this._wanted) this._startNow();
-      }, RESTART_DELAY);
-      return;
-    }
-    if (this._wanted) {
-      // 一直很快就結束（多半是網路斷了）
-      this._wanted = false;
-      this._once = false;
-      if (!this._error) this._error = 'stopped';
-    }
-    this._resolveWaiters();
-  }
-  _resolveWaiters() {
-    const list = this._waiters;
-    this._waiters = [];
-    list.forEach(resolve => resolve());
-  }
-  _stopAll() {
-    this._wanted = false;
-    this._once = false;
-    this._relang = false;
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    if (this._rec && this._active) this._rec.abort();
-    this._interim = '';
-    this._resolveWaiters();
-  }
 
-  // ---- 積木 ----
+        this._text = ''; // 最後一句
+        this._all = []; // 這次開始以來的每一句
+        this._interim = ''; // 還沒確定的文字
+        this._heard = ''; // 給帽子積木比對的句子
+        this._error = ''; // 錯誤代碼
+        this._waiters = [];
 
-  setLang(args) {
-    const code = core.matchLang(args.LANG);
-    if (!code) {
-      this._error = 'bad-lang';
-      return;
+        this.runtime.on('PROJECT_STOP_ALL', this._stopAll.bind(this));
     }
-    if (code === this._lang) return;
-    this._lang = code;
-    // 正在聽就用新語系重新開始
-    if (this._active && this._wanted && this._rec) {
-      this._relang = true;
-      this._rec.stop();
+
+    _setLocale () {
+        let nowLocale = '';
+        switch (formatMessage.setup().locale) {
+        case 'zh-tw':
+            nowLocale = 'zh-tw';
+            break;
+        default:
+            nowLocale = 'en';
+            break;
+        }
+        return nowLocale;
     }
-  }
-  beginVoice() {
-    this._text = '';
-    this._interim = '';
-    this._error = '';
-    this._wanted = true;
-    this._once = false;
-    this._quickEnds = 0;
-    if (!this._active) this._startNow();
-  }
-  pauseVoice() {
-    this._wanted = false;
-    this._once = false;
-    this._relang = false;
-    clearTimeout(this._restartTimer);
-    this._restartTimer = null;
-    // stop() 會先送出說到一半的那句再結束
-    if (this._rec && this._active) this._rec.stop();
-  }
-  listenAndWait() {
-    if (!getRecognitionClass()) {
-      this._error = 'unsupported';
-      return;
+
+    getInfo () {
+        theLocale = this._setLocale();
+
+        return {
+            id: 'voicetoTEXT',
+            name: msg.name[theLocale],
+            color1: '#595a5c',
+            color2: '#595a5c',
+            menuIconURI: menuIconURI,
+            blockIconURI: blockIconURI,
+            blocks: [
+                {
+                    opcode: 'setLang',
+                    blockType: BlockType.COMMAND,
+                    text: msg.setLang[theLocale],
+                    arguments: {
+                        LANG: {
+                            type: ArgumentType.STRING,
+                            defaultValue: core.LANGS[0].value,
+                            menu: 'lang'
+                        }
+                    }
+                },
+                {
+                    opcode: 'beginVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.beginVoice[theLocale]
+                },
+                {
+                    opcode: 'pauseVoice',
+                    blockType: BlockType.COMMAND,
+                    text: msg.pauseVoice[theLocale]
+                },
+                {
+                    opcode: 'listenAndWait',
+                    blockType: BlockType.COMMAND,
+                    text: msg.listenAndWait[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'whenSentence',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenSentence[theLocale]
+                },
+                {
+                    opcode: 'whenHeard',
+                    blockType: BlockType.HAT,
+                    isEdgeActivated: false,
+                    text: msg.whenHeard[theLocale],
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.STRING,
+                            defaultValue: msg.whenHeardDefault[theLocale]
+                        }
+                    }
+                },
+                '---',
+                {
+                    opcode: 'voicetoTEXT',
+                    blockType: BlockType.REPORTER,
+                    arguments: {
+                        id: {
+                            type: ArgumentType.STRING,
+                            defaultValue: 'id'
+                        }
+                    },
+                    text: msg.voicetoTEXT[theLocale]
+                },
+                {
+                    opcode: 'interimText',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true, // 2026-11-29 使用者要求先隱藏（功能保留）
+                    text: msg.interimText[theLocale]
+                },
+                {
+                    opcode: 'allText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.allText[theLocale]
+                },
+                {
+                    opcode: 'nullTEXT',
+                    blockType: BlockType.COMMAND,
+                    text: msg.nullTEXT[theLocale]
+                },
+                '---',
+                {
+                    opcode: 'isListening',
+                    blockType: BlockType.BOOLEAN,
+                    text: msg.isListening[theLocale]
+                },
+                {
+                    opcode: 'errorText',
+                    blockType: BlockType.REPORTER,
+                    text: msg.errorText[theLocale]
+                }
+            ],
+            menus: {
+                lang: {
+                    acceptReporters: true,
+                    items: core.LANGS.map((l, i) => ({
+                        text: msg.lang_List[theLocale][i],
+                        value: l.value
+                    }))
+                }
+            }
+        };
     }
-    return new Promise(resolve => {
-      this._waiters.push(resolve);
-      if (!this._wanted) {
+
+    // ---- 辨識器 ----
+
+    _create () {
+        if (this._rec) return this._rec;
+        const Recognition = getRecognitionClass();
+        if (!Recognition) {
+            this._error = 'unsupported';
+            return null;
+        }
+        const rec = new Recognition();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        rec.onstart = () => {
+            this._startedAt = Date.now();
+        };
+        rec.onresult = event => this._onResult(event);
+        rec.onerror = event => this._onError(event);
+        rec.onend = () => this._onEnd();
+        this._rec = rec;
+        return rec;
+    }
+
+    _startNow () {
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._active) return true;
+        const rec = this._create();
+        if (!rec) return false;
+        rec.lang = this._lang;
+        this._lastError = '';
+        this._startedAt = Date.now();
+        try {
+            rec.start();
+            this._active = true;
+            return true;
+        } catch (e) {
+            // 已經在聽（InvalidStateError）就當作成功
+            if (e && e.name === 'InvalidStateError') {
+                this._active = true;
+                return true;
+            }
+            console.warn('[voicetoTEXT] start failed', e);
+            this._error = 'stopped';
+            return false;
+        }
+    }
+
+    _onResult (event) {
+        const r = core.readResults(event.results, event.resultIndex);
+        this._interim = r.interim;
+        if (!r.finals.length) return;
+        this._quickEnds = 0;
+        this._error = '';
+        for (const t of r.finals) {
+            this._text = t;
+            this._all.push(t);
+            if (this._all.length > MAX_ALL) this._all.shift();
+            this._heard = t;
+            this.runtime.startHats(EXT_ID + '_whenSentence');
+            this.runtime.startHats(EXT_ID + '_whenHeard');
+        }
+        this._resolveWaiters();
+        if (this._once) {
+            this._once = false;
+            this._wanted = false;
+            if (this._rec && this._active) this._rec.stop();
+        }
+    }
+
+    _onError (event) {
+        const err = (event && event.error) || '';
+        this._lastError = err;
+        // 沒聽到聲音、被我們自己 abort 是正常的，不算錯誤
+        if (err === 'no-speech' || err === 'aborted') return;
+        console.warn('[voicetoTEXT] error', err, event && event.message);
+        this._error = err;
+        if (core.isFatal(err)) {
+            this._wanted = false;
+            this._once = false;
+        }
+    }
+
+    _onEnd () {
+        this._active = false;
+        this._interim = '';
+        if (this._relang) {
+            this._relang = false;
+            if (this._wanted) {
+                this._startNow();
+                return;
+            }
+        }
+        const quick = Date.now() - this._startedAt < QUICK_END_MS;
+        this._quickEnds = quick ? this._quickEnds + 1 : 0;
+        if (core.shouldRestart(this._wanted, this._lastError, this._quickEnds)) {
+            clearTimeout(this._restartTimer);
+            this._restartTimer = setTimeout(() => {
+                this._restartTimer = null;
+                if (this._wanted) this._startNow();
+            }, RESTART_DELAY);
+            return;
+        }
+        if (this._wanted) {
+            // 一直很快就結束（多半是網路斷了）
+            this._wanted = false;
+            this._once = false;
+            if (!this._error) this._error = 'stopped';
+        }
+        this._resolveWaiters();
+    }
+
+    _resolveWaiters () {
+        const list = this._waiters;
+        this._waiters = [];
+        list.forEach(resolve => resolve());
+    }
+
+    _stopAll () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        if (this._rec && this._active) this._rec.abort();
+        this._interim = '';
+        this._resolveWaiters();
+    }
+
+    // ---- 積木 ----
+
+    setLang (args) {
+        const code = core.matchLang(args.LANG);
+        if (!code) {
+            this._error = 'bad-lang';
+            return;
+        }
+        if (code === this._lang) return;
+        this._lang = code;
+        // 正在聽就用新語系重新開始
+        if (this._active && this._wanted && this._rec) {
+            this._relang = true;
+            this._rec.stop();
+        }
+    }
+
+    beginVoice () {
+        this._text = '';
+        this._interim = '';
         this._error = '';
         this._wanted = true;
-        this._once = true;
+        this._once = false;
         this._quickEnds = 0;
-        if (!this._active && !this._startNow()) {
-          this._wanted = false;
-          this._once = false;
-          this._resolveWaiters();
+        if (!this._active) this._startNow();
+    }
+
+    pauseVoice () {
+        this._wanted = false;
+        this._once = false;
+        this._relang = false;
+        clearTimeout(this._restartTimer);
+        this._restartTimer = null;
+        // stop() 會先送出說到一半的那句再結束
+        if (this._rec && this._active) this._rec.stop();
+    }
+
+    listenAndWait () {
+        if (!getRecognitionClass()) {
+            this._error = 'unsupported';
+            return;
         }
-      }
-    });
-  }
-  whenSentence() {
-    return true;
-  }
-  whenHeard(args) {
-    return core.contains(this._heard, args.TEXT);
-  }
-  nullTEXT() {
-    this._text = '';
-    this._all = [];
-    this._interim = '';
-    return '';
-  }
-  voicetoTEXT() {
-    return this._text;
-  }
-  interimText() {
-    return this._interim;
-  }
-  allText() {
-    return core.joinText(this._all, this._lang);
-  }
-  isListening() {
-    return this._wanted;
-  }
-  errorText() {
-    if (!this._error) return '';
-    const m = msg.errors[this._error];
-    return m ? m[theLocale] : this._error;
-  }
+        return new Promise(resolve => {
+            this._waiters.push(resolve);
+            if (!this._wanted) {
+                this._error = '';
+                this._wanted = true;
+                this._once = true;
+                this._quickEnds = 0;
+                if (!this._active && !this._startNow()) {
+                    this._wanted = false;
+                    this._once = false;
+                    this._resolveWaiters();
+                }
+            }
+        });
+    }
+
+    whenSentence () {
+        return true;
+    }
+
+    whenHeard (args) {
+        return core.contains(this._heard, args.TEXT);
+    }
+
+    nullTEXT () {
+        this._text = '';
+        this._all = [];
+        this._interim = '';
+        return '';
+    }
+
+    voicetoTEXT () {
+        return this._text;
+    }
+
+    interimText () {
+        return this._interim;
+    }
+
+    allText () {
+        return core.joinText(this._all, this._lang);
+    }
+
+    isListening () {
+        return this._wanted;
+    }
+
+    errorText () {
+        if (!this._error) return '';
+        const m = msg.errors[this._error];
+        return m ? m[theLocale] : this._error;
+    }
 }
+
 module.exports = voicetoTEXT;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/stt-core.js"
-/*!*********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/stt-core.js ***!
-  \*********************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -113312,90 +118266,76 @@ module.exports = voicetoTEXT;
 // 改寫自 estea chen 的 voicetoTEXT（scratch3_voicetotext）。
 
 // 語系：value 是選單存進專案的值（沿用原作者中文介面的文字，舊專案才對得上），code 是 Web Speech API 的語言代碼
-const LANGS = [{
-  value: '繁中文',
-  code: 'cmn-Hant-TW',
-  alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']
-}, {
-  value: 'English',
-  code: 'en-US',
-  alias: ['en', 'en-us', 'english', '英文', '英語']
-}, {
-  value: '日文',
-  code: 'ja-JP',
-  alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']
-}, {
-  value: '한국어',
-  code: 'ko-KR',
-  alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']
-}, {
-  value: '简中文',
-  code: 'cmn-Hans-CN',
-  alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']
-}, {
-  value: '粵語',
-  code: 'yue-Hant-HK',
-  alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']
-}];
+const LANGS = [
+    {value: '繁中文', code: 'cmn-Hant-TW', alias: ['zh-tw', 'zh-hant-tw', 'zh-hant', 'zh', 'chinese', 'chinese (traditional)', '中文', '繁體中文', '國語']},
+    {value: 'English', code: 'en-US', alias: ['en', 'en-us', 'english', '英文', '英語']},
+    {value: '日文', code: 'ja-JP', alias: ['ja', 'ja-jp', 'japanese', '日本語', '日語']},
+    {value: '한국어', code: 'ko-KR', alias: ['ko', 'ko-kr', 'korean', '韓文', '韓語']},
+    {value: '简中文', code: 'cmn-Hans-CN', alias: ['zh-cn', 'zh-hans-cn', 'zh-hans', '簡中文', 'chinese (simplified)', '簡體中文', '简体中文', '普通话']},
+    {value: '粵語', code: 'yue-Hant-HK', alias: ['zh-hk', 'yue', 'cantonese', '廣東話', '粤语']}
+];
 const DEFAULT_LANG = 'cmn-Hant-TW';
 
 /**
  * 選單值、語言代碼或常見名稱 → 語言代碼。
  * 看起來像語言代碼（例如 fr-FR）的值照原樣使用，其他對不到的回傳 null。
  */
-const matchLang = function matchLang(value) {
-  const s = String(value === undefined || value === null ? '' : value).trim();
-  if (!s) return null;
-  const low = s.toLowerCase();
-  for (const l of LANGS) {
-    if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
-  }
-  if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
-  return null;
+const matchLang = function (value) {
+    const s = String(value === undefined || value === null ? '' : value).trim();
+    if (!s) return null;
+    const low = s.toLowerCase();
+    for (const l of LANGS) {
+        if (s === l.value || low === l.code.toLowerCase() || l.alias.indexOf(low) >= 0) return l.code;
+    }
+    if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(s)) return s;
+    return null;
 };
 
 // 中文、日文、粵語句子之間不加空白，其他語言（含韓文）用空白分開
-const isCJK = function isCJK(code) {
-  return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
+const isCJK = function (code) {
+    return /^(cmn|zh|ja|yue)/i.test(String(code || ''));
 };
-const joinText = function joinText(list, code) {
-  return list.filter(t => t).join(isCJK(code) ? '' : ' ');
+
+const joinText = function (list, code) {
+    return list.filter(t => t).join(isCJK(code) ? '' : ' ');
 };
 
 // 比對用：去掉空白、標點，英文不分大小寫
-const normalize = function normalize(text) {
-  return String(text === undefined || text === null ? '' : text).toLowerCase().replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
+const normalize = function (text) {
+    return String(text === undefined || text === null ? '' : text)
+        .toLowerCase()
+        .replace(/[\s　.,!?;:'"`~()[\]{}<>\-_/\\|，。！？；：、「」『』（）《》〈〉…—～·]/g, '');
 };
-const contains = function contains(text, phrase) {
-  const p = normalize(phrase);
-  if (!p) return false;
-  return normalize(text).indexOf(p) >= 0;
+
+const contains = function (text, phrase) {
+    const p = normalize(phrase);
+    if (!p) return false;
+    return normalize(text).indexOf(p) >= 0;
 };
 
 /**
  * 從 SpeechRecognition 的 result 事件取出確定的句子和還沒確定的文字。
  * results 是 SpeechRecognitionResultList（或同樣形狀的陣列），只看 resultIndex 之後的部分。
  */
-const readResults = function readResults(results, resultIndex) {
-  const finals = [];
-  let interim = '';
-  for (let i = resultIndex || 0; i < results.length; i++) {
-    const r = results[i];
-    if (!r || !r.length || !r[0]) continue;
-    const t = String(r[0].transcript || '').trim();
-    if (!t) continue;
-    if (r.isFinal) finals.push(t);else interim += t;
-  }
-  return {
-    finals,
-    interim
-  };
+const readResults = function (results, resultIndex) {
+    const finals = [];
+    let interim = '';
+    for (let i = resultIndex || 0; i < results.length; i++) {
+        const r = results[i];
+        if (!r || !r.length || !r[0]) continue;
+        const t = String(r[0].transcript || '').trim();
+        if (!t) continue;
+        if (r.isFinal) finals.push(t);
+        else interim += t;
+    }
+    return {finals, interim};
 };
 
 // 這些錯誤重新開始也沒用，要停下來讓使用者處理
-const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported', 'unsupported'];
-const isFatal = function isFatal(error) {
-  return FATAL_ERRORS.indexOf(error) >= 0;
+const FATAL_ERRORS = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported',
+    'unsupported'];
+const isFatal = function (error) {
+    return FATAL_ERRORS.indexOf(error) >= 0;
 };
 
 /**
@@ -113404,158 +118344,151 @@ const isFatal = function isFatal(error) {
  * quickEnds：連續「開始不到 minRunMs 就結束」的次數（包含這一次）。
  */
 const MAX_QUICK_ENDS = 5;
-const shouldRestart = function shouldRestart(wanted, lastError, quickEnds) {
-  if (!wanted) return false;
-  if (isFatal(lastError)) return false;
-  return quickEnds < MAX_QUICK_ENDS;
+const shouldRestart = function (wanted, lastError, quickEnds) {
+    if (!wanted) return false;
+    if (isFatal(lastError)) return false;
+    return quickEnds < MAX_QUICK_ENDS;
 };
+
 module.exports = {
-  LANGS,
-  DEFAULT_LANG,
-  matchLang,
-  isCJK,
-  joinText,
-  normalize,
-  contains,
-  readResults,
-  isFatal,
-  shouldRestart,
-  MAX_QUICK_ENDS
+    LANGS,
+    DEFAULT_LANG,
+    matchLang,
+    isCJK,
+    joinText,
+    normalize,
+    contains,
+    readResults,
+    isFatal,
+    shouldRestart,
+    MAX_QUICK_ENDS
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_voicetotext/translation.js ***!
-  \************************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   allText: () => (/* binding */ allText),
-/* harmony export */   beginVoice: () => (/* binding */ beginVoice),
-/* harmony export */   errorText: () => (/* binding */ errorText),
-/* harmony export */   errors: () => (/* binding */ errors),
-/* harmony export */   interimText: () => (/* binding */ interimText),
-/* harmony export */   isListening: () => (/* binding */ isListening),
-/* harmony export */   lang_List: () => (/* binding */ lang_List),
-/* harmony export */   listenAndWait: () => (/* binding */ listenAndWait),
-/* harmony export */   name: () => (/* binding */ name),
-/* harmony export */   nameNew: () => (/* binding */ nameNew),
-/* harmony export */   nullTEXT: () => (/* binding */ nullTEXT),
-/* harmony export */   pauseVoice: () => (/* binding */ pauseVoice),
-/* harmony export */   setLang: () => (/* binding */ setLang),
-/* harmony export */   voicetoTEXT: () => (/* binding */ voicetoTEXT),
-/* harmony export */   whenHeard: () => (/* binding */ whenHeard),
-/* harmony export */   whenHeardDefault: () => (/* binding */ whenHeardDefault),
-/* harmony export */   whenSentence: () => (/* binding */ whenSentence)
-/* harmony export */ });
-const name = {
-  'en': "Speech to Text",
-  'zh-tw': "語音轉文字"
+exports.name = {
+    'en': "Speech to Text",
+    'zh-tw': "語音轉文字"
 };
 
 // new/ 注入版（id speechToText）的積木分類名稱，和原作者的「語音轉文字」分開
-const nameNew = {
-  'en': "Speech Recognition",
-  'zh-tw': "語音辨識"
+exports.nameNew = {
+    'en': "Speech Recognition",
+    'zh-tw': "語音辨識"
 };
-const voicetoTEXT = {
-  'en': "transcribed text",
-  'zh-tw': "語音文字"
+
+exports.voicetoTEXT = {
+    'en': "transcribed text",
+    'zh-tw': "語音文字"
 };
-const pauseVoice = {
-  'en': "pause speech to text",
-  'zh-tw': "暫停語音辨識"
+
+exports.pauseVoice = {
+    'en': "pause speech to text",
+    'zh-tw': "暫停語音辨識"
 };
-const nullTEXT = {
-  'en': "clear transcribed text",
-  'zh-tw': "清除語音文字"
+
+exports.nullTEXT = {
+    'en': "clear transcribed text",
+    'zh-tw': "清除語音文字"
 };
-const beginVoice = {
-  'en': "launch speech to text",
-  'zh-tw': "語音辨識開始"
+
+exports.beginVoice = {
+    'en': "launch speech to text",
+    'zh-tw': "語音辨識開始"
 };
 
 // 選單顯示的文字；存進專案的值固定用 stt-core.js 的 LANGS[].value（原作者中文介面的文字）
-const lang_List = {
-  'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
-  'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語']
+exports.lang_List = {
+    'en': ['Chinese (Traditional)', 'English', 'Japanese', 'Korean', 'Chinese (Simplified)', 'Cantonese'],
+    'zh-tw': ['繁中文', 'English', '日文', '한국어', '简中文', '粵語'],
 };
-const setLang = {
-  'en': "Lang set [LANG]",
-  'zh-tw': "語音設為[LANG]"
+
+exports.setLang ={
+    'en': "Lang set [LANG]",
+    'zh-tw': "語音設為[LANG]"
 };
-const listenAndWait = {
-  'en': "listen and wait for a sentence",
-  'zh-tw': "語音辨識一句話並等待"
+
+exports.listenAndWait = {
+    'en': "listen and wait for a sentence",
+    'zh-tw': "語音辨識一句話並等待"
 };
-const whenSentence = {
-  'en': "when a sentence is recognized",
-  'zh-tw': "當辨識到一句話"
+
+exports.whenSentence = {
+    'en': "when a sentence is recognized",
+    'zh-tw': "當辨識到一句話"
 };
-const whenHeard = {
-  'en': "when I hear [TEXT]",
-  'zh-tw': "當聽到 [TEXT]"
+
+exports.whenHeard = {
+    'en': "when I hear [TEXT]",
+    'zh-tw': "當聽到 [TEXT]"
 };
-const whenHeardDefault = {
-  'en': "hello",
-  'zh-tw': "你好"
+
+exports.whenHeardDefault = {
+    'en': "hello",
+    'zh-tw': "你好"
 };
-const interimText = {
-  'en': "text being spoken",
-  'zh-tw': "還沒說完的文字"
+
+exports.interimText = {
+    'en': "text being spoken",
+    'zh-tw': "還沒說完的文字"
 };
-const allText = {
-  'en': "all transcribed text",
-  'zh-tw': "全部語音文字"
+
+exports.allText = {
+    'en': "all transcribed text",
+    'zh-tw': "全部語音文字"
 };
-const isListening = {
-  'en': "listening?",
-  'zh-tw': "正在語音辨識？"
+
+exports.isListening = {
+    'en': "listening?",
+    'zh-tw': "正在語音辨識？"
 };
-const errorText = {
-  'en': "speech recognition error",
-  'zh-tw': "語音辨識錯誤訊息"
+
+exports.errorText = {
+    'en': "speech recognition error",
+    'zh-tw': "語音辨識錯誤訊息"
 };
 
 // 錯誤代碼（SpeechRecognitionErrorEvent.error 與自訂的）→ 給學生看的訊息
-const errors = {
-  'unsupported': {
-    'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
-    'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
-  },
-  'not-allowed': {
-    'en': "Microphone permission was denied.",
-    'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
-  },
-  'service-not-allowed': {
-    'en': "The speech recognition service is not allowed in this browser.",
-    'zh-tw': "瀏覽器不允許使用語音辨識服務"
-  },
-  'audio-capture': {
-    'en': "No microphone was found.",
-    'zh-tw': "找不到麥克風"
-  },
-  'network': {
-    'en': "Network error. Speech recognition needs an internet connection.",
-    'zh-tw': "網路錯誤，語音辨識需要連上網路"
-  },
-  'language-not-supported': {
-    'en': "This language is not supported.",
-    'zh-tw': "不支援這個語言"
-  },
-  'bad-lang': {
-    'en': "Unknown language.",
-    'zh-tw': "看不懂這個語言設定"
-  },
-  'stopped': {
-    'en': "Speech recognition stopped. Please start it again.",
-    'zh-tw': "語音辨識停止了，請重新開始"
-  }
+exports.errors = {
+    'unsupported': {
+        'en': "This browser does not support speech recognition. Please use Chrome or Edge.",
+        'zh-tw': "這個瀏覽器不支援語音辨識，請改用 Chrome 或 Edge"
+    },
+    'not-allowed': {
+        'en': "Microphone permission was denied.",
+        'zh-tw': "麥克風權限被拒絕，請在網址列左邊允許使用麥克風"
+    },
+    'service-not-allowed': {
+        'en': "The speech recognition service is not allowed in this browser.",
+        'zh-tw': "瀏覽器不允許使用語音辨識服務"
+    },
+    'audio-capture': {
+        'en': "No microphone was found.",
+        'zh-tw': "找不到麥克風"
+    },
+    'network': {
+        'en': "Network error. Speech recognition needs an internet connection.",
+        'zh-tw': "網路錯誤，語音辨識需要連上網路"
+    },
+    'language-not-supported': {
+        'en': "This language is not supported.",
+        'zh-tw': "不支援這個語言"
+    },
+    'bad-lang': {
+        'en': "Unknown language.",
+        'zh-tw': "看不懂這個語言設定"
+    },
+    'stopped': {
+        'en': "Speech recognition stopped. Please start it again.",
+        'zh-tw': "語音辨識停止了，請重新開始"
+    }
 };
+
 
 /***/ },
 
@@ -123729,10 +128662,8 @@ module.exports = Scratch3WeDo2Blocks;
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/index.js"
-/*!********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/index.js ***!
-  \********************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -123757,81 +128688,86 @@ const loader = __webpack_require__(/*! ./yolo-loader */ "./node_modules/scratch-
 const YoloOverlay = __webpack_require__(/*! ./yolo-overlay */ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-overlay.js");
 
 // 原創圖示：辨識框 + 標籤
-const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' + '<rect x="1" y="1" width="38" height="38" rx="9" fill="#6A35D9"/>' + '<rect x="8" y="12" width="24" height="20" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>' + '<rect x="8" y="7" width="15" height="7" rx="1.5" fill="#FFD43B"/>' + '<circle cx="20" cy="22" r="4.2" fill="#FFFFFF"/>' + '<circle cx="20" cy="22" r="1.8" fill="#6A35D9"/>' + '</svg>';
-const menuIconURI = "data:image/svg+xml;charset=utf-8,".concat(encodeURIComponent(iconSvg));
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<rect x="1" y="1" width="38" height="38" rx="9" fill="#6A35D9"/>' +
+    '<rect x="8" y="12" width="24" height="20" rx="2" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>' +
+    '<rect x="8" y="7" width="15" height="7" rx="1.5" fill="#FFD43B"/>' +
+    '<circle cx="20" cy="22" r="4.2" fill="#FFFFFF"/>' +
+    '<circle cx="20" cy="22" r="1.8" fill="#6A35D9"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
 const blockIconURI = menuIconURI;
+
 const DEFAULT_THRESHOLD = 0.5;
 // 用 CPU 辨識視訊時，每次辨識後至少休息這麼久（毫秒，乘上辨識花的時間），讓 Scratch 不會卡
 const CPU_REST_RATIO = 1;
+
 const STATUS = {
-  IDLE: 'idle',
-  LOADING: 'loading',
-  READY: 'ready',
-  CAMERA: 'camera',
-  RUNNING: 'running',
-  DETECTING: 'detecting',
-  DONE: 'done',
-  CHOOSING: 'choosing',
-  CANCELLED: 'cancelled',
-  STOPPED: 'stopped',
-  VIDEO_OFF: 'videoOff',
-  ERR_CAMERA: 'errCamera',
-  ERR_LIBRARY: 'errLibrary',
-  ERR_DOWNLOAD: 'errDownload',
-  ERR_MODEL: 'errModel',
-  ERR_IMAGE: 'errImage',
-  ERR_OTHER: 'errOther'
+    IDLE: 'idle',
+    LOADING: 'loading',
+    READY: 'ready',
+    CAMERA: 'camera',
+    RUNNING: 'running',
+    DETECTING: 'detecting',
+    DONE: 'done',
+    CHOOSING: 'choosing',
+    CANCELLED: 'cancelled',
+    STOPPED: 'stopped',
+    VIDEO_OFF: 'videoOff',
+    ERR_CAMERA: 'errCamera',
+    ERR_LIBRARY: 'errLibrary',
+    ERR_DOWNLOAD: 'errDownload',
+    ERR_MODEL: 'errModel',
+    ERR_IMAGE: 'errImage',
+    ERR_OTHER: 'errOther'
 };
 const STAGE_TO_STATUS = {
-  library: STATUS.ERR_LIBRARY,
-  download: STATUS.ERR_DOWNLOAD,
-  model: STATUS.ERR_MODEL,
-  image: STATUS.ERR_IMAGE,
-  camera: STATUS.ERR_CAMERA
+    library: STATUS.ERR_LIBRARY,
+    download: STATUS.ERR_DOWNLOAD,
+    model: STATUS.ERR_MODEL,
+    image: STATUS.ERR_IMAGE,
+    camera: STATUS.ERR_CAMERA
 };
+
 const statusError = (code, message) => {
-  const err = new Error(message);
-  err.statusCode = code;
-  return err;
+    const err = new Error(message);
+    err.statusCode = code;
+    return err;
 };
+
 let theLocale = 'en';
 
 // ---------- 瀏覽器預設的輸入方式（測試時用 deps 取代） ----------
 
 /** 把圖片 / 視訊 / 畫布縮放成模型輸入 */
 const browserPrepareInput = (() => {
-  let canvas = null;
-  let ctx = null;
-  return (source, srcWidth, srcHeight, size) => {
-    if (!canvas) {
-      canvas = document.createElement('canvas');
-      ctx = canvas.getContext('2d', {
-        willReadFrequently: true
-      });
-    }
-    if (canvas.width !== size) {
-      canvas.width = size;
-      canvas.height = size;
-    }
-    const lb = core.letterbox(srcWidth, srcHeight, size);
-    ctx.fillStyle = "rgb(".concat(core.PAD_VALUE, ",").concat(core.PAD_VALUE, ",").concat(core.PAD_VALUE, ")");
-    ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(source, 0, 0, lb.width, lb.height);
-    const pixels = ctx.getImageData(0, 0, size, size).data;
-    return {
-      input: core.rgbaToInput(pixels, size),
-      scale: lb.scale
+    let canvas = null;
+    let ctx = null;
+    return (source, srcWidth, srcHeight, size) => {
+        if (!canvas) {
+            canvas = document.createElement('canvas');
+            ctx = canvas.getContext('2d', {willReadFrequently: true});
+        }
+        if (canvas.width !== size) {
+            canvas.width = size;
+            canvas.height = size;
+        }
+        const lb = core.letterbox(srcWidth, srcHeight, size);
+        ctx.fillStyle = `rgb(${core.PAD_VALUE},${core.PAD_VALUE},${core.PAD_VALUE})`;
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(source, 0, 0, lb.width, lb.height);
+        const pixels = ctx.getImageData(0, 0, size, size).data;
+        return {input: core.rgbaToInput(pixels, size), scale: lb.scale};
     };
-  };
 })();
 
 /** 讀取圖片網址（需要對方允許跨網域，否則畫布無法讀取像素） */
 const browserLoadImage = url => new Promise((resolve, reject) => {
-  const img = new Image();
-  if (!/^(data|blob):/i.test(url)) img.crossOrigin = 'anonymous';
-  img.onload = () => resolve(img);
-  img.onerror = () => reject(statusError(STATUS.ERR_IMAGE, url));
-  img.src = url;
+    const img = new Image();
+    if (!/^(data|blob):/i.test(url)) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(statusError(STATUS.ERR_IMAGE, url));
+    img.src = url;
 });
 
 /**
@@ -123840,940 +128776,853 @@ const browserLoadImage = url => new Promise((resolve, reject) => {
  * @returns {Promise<string|null>} 圖片的 blob 網址；取消回傳 null
  */
 const browserChooseFile = (texts, cancelSignal) => new Promise(resolve => {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'image/*';
-  input.style.display = 'none';
-  document.body.appendChild(input);
-  let dialog = null;
-  let done = false;
-  const finish = value => {
-    if (done) return;
-    done = true;
-    if (dialog) dialog.remove();
-    input.remove();
-    resolve(value);
-  };
-  cancelSignal.cancel = () => finish(null);
-  input.addEventListener('change', () => {
-    const file = input.files && input.files[0];
-    finish(file ? URL.createObjectURL(file) : null);
-  });
-  input.addEventListener('cancel', () => finish(null));
-  const ua = navigator.userActivation;
-  if (!ua || ua.isActive) {
-    input.click();
-    return;
-  }
-  // 沒有使用者點擊（例如由計時器觸發）：顯示按鈕讓使用者點
-  dialog = document.createElement('div');
-  dialog.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;' + 'justify-content:center;background:rgba(0,0,0,.35);font-family:sans-serif;';
-  const box = document.createElement('div');
-  box.style.cssText = 'background:#fff;border-radius:10px;padding:20px 24px;box-shadow:0 6px 24px rgba(0,0,0,.3);' + 'text-align:center;min-width:240px;';
-  const title = document.createElement('div');
-  title.textContent = texts.title;
-  title.style.cssText = 'font-size:16px;margin-bottom:14px;color:#333;';
-  const pick = document.createElement('button');
-  pick.textContent = texts.button;
-  pick.style.cssText = 'font-size:15px;padding:8px 16px;margin:0 6px;border:0;border-radius:6px;' + 'background:#6A35D9;color:#fff;cursor:pointer;';
-  const cancel = document.createElement('button');
-  cancel.textContent = texts.cancel;
-  cancel.style.cssText = 'font-size:15px;padding:8px 16px;margin:0 6px;border:1px solid #ccc;border-radius:6px;' + 'background:#fff;color:#333;cursor:pointer;';
-  pick.onclick = () => {
-    dialog.style.display = 'none';
-    input.click();
-  };
-  cancel.onclick = () => finish(null);
-  box.appendChild(title);
-  box.appendChild(pick);
-  box.appendChild(cancel);
-  dialog.appendChild(box);
-  document.body.appendChild(dialog);
-});
-class Scratch3YoloDetection {
-  /**
-   * @param {Runtime} runtime
-   * @param {object} [deps] 測試用：{createDetector, runDetector, prepareInput, loadImage, chooseFile,
-   *                         createOverlay, raf, now, setTimeout}
-   */
-  constructor(runtime) {
-    let deps = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-    this.runtime = runtime;
-    this._createDetector = deps.createDetector || loader.createDetector;
-    this._runDetector = deps.runDetector || loader.runDetector;
-    this._prepareInput = deps.prepareInput || browserPrepareInput;
-    this._loadImage = deps.loadImage || browserLoadImage;
-    this._chooseFile = deps.chooseFile || browserChooseFile;
-    this._createOverlay = deps.createOverlay || (renderer => new YoloOverlay(renderer));
-    this._raf = deps.raf || (fn => window.requestAnimationFrame(fn));
-    this._now = deps.now || (() => performance.now());
-    this._setTimeout = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
-    this._modelKey = config.DEFAULT_MODEL;
-    this._detector = null;
-    this._loadPromise = null;
-    this._loadingKey = null;
-    this._progress = 0;
-    this._queue = Promise.resolve(); // 一次只跑一個辨識（WebGPU 不能同時跑）
-
-    this._videoDetecting = false;
-    this._videoOpenedByStart = false;
-    this._lastVideoTime = -1;
-    this._restUntil = 0;
-    this._threshold = DEFAULT_THRESHOLD;
-    this._objects = []; // 全部候選（分數 ≥ 0.1），由高到低
-    this._source = null; // 'video' | 'stage' | 'image'
-    this._image = null; // 上傳或網址圖片（要畫在舞台上）
-    this._imageFit = null;
-    this._showBoxes = true;
-    this._overlay = null;
-    this._pendingChoose = null;
-    this._status = STATUS.IDLE;
-    this._errorDetail = '';
-    theLocale = this._setLocale();
-    if (runtime && runtime.on) {
-      // 按停止：取消還沒選的圖片（積木不會一直卡著）
-      runtime.on('PROJECT_STOP_ALL', () => {
-        if (this._pendingChoose && this._pendingChoose.cancel) this._pendingChoose.cancel();
-      });
-    }
-  }
-  _setLocale() {
-    const locale = formatMessage.setup().locale;
-    return locale === 'zh-tw' ? 'zh-tw' : 'en';
-  }
-  _t(key) {
-    const entry = msg[key];
-    if (!entry) return key;
-    return entry[theLocale] || entry.en;
-  }
-  _className(classId) {
-    const en = core.CLASSES[classId];
-    if (en === undefined) return '';
-    return theLocale === 'zh-tw' ? msg.CLASS_ZH[en] : en;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    const classArg = {
-      type: ArgumentType.STRING,
-      menu: 'classMenu',
-      defaultValue: 'person'
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    let dialog = null;
+    let done = false;
+    const finish = value => {
+        if (done) return;
+        done = true;
+        if (dialog) dialog.remove();
+        input.remove();
+        resolve(value);
     };
-    return {
-      id: 'yoloDetection',
-      name: this._t('title'),
-      color1: '#6A35D9',
-      color2: '#5A2CBA',
-      color3: '#4A249A',
-      menuIconURI,
-      blockIconURI,
-      blocks: [{
-        opcode: 'loadModel',
-        blockType: BlockType.COMMAND,
-        text: this._t('loadModel'),
-        arguments: {
-          MODEL: {
-            type: ArgumentType.STRING,
-            menu: 'modelMenu',
-            defaultValue: 'fast'
-          }
-        }
-      }, {
-        opcode: 'videoToggle',
-        blockType: BlockType.COMMAND,
-        text: this._t('videoToggle'),
-        arguments: {
-          VIDEO_STATE: {
-            type: ArgumentType.STRING,
-            menu: 'videoMenu',
-            defaultValue: 'on'
-          }
-        }
-      }, {
-        opcode: 'startVideo',
-        blockType: BlockType.COMMAND,
-        text: this._t('startVideo')
-      }, {
-        opcode: 'stopVideo',
-        blockType: BlockType.COMMAND,
-        text: this._t('stopVideo')
-      }, {
-        opcode: 'detectStage',
-        blockType: BlockType.COMMAND,
-        text: this._t('detectStage')
-      }, {
-        opcode: 'detectUrl',
-        blockType: BlockType.COMMAND,
-        text: this._t('detectUrl'),
-        arguments: {
-          URL: {
-            type: ArgumentType.STRING,
-            defaultValue: 'https://'
-          }
-        }
-      }, {
-        opcode: 'detectFile',
-        blockType: BlockType.COMMAND,
-        text: this._t('detectFile')
-      }, '---', {
-        opcode: 'showBoxes',
-        blockType: BlockType.COMMAND,
-        text: this._t('showBoxes'),
-        arguments: {
-          STATE: {
-            type: ArgumentType.STRING,
-            menu: 'showMenu',
-            defaultValue: 'show'
-          }
-        }
-      }, {
-        opcode: 'setThreshold',
-        blockType: BlockType.COMMAND,
-        text: this._t('setThreshold'),
-        arguments: {
-          VALUE: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 50
-          }
-        }
-      }, {
-        opcode: 'clearResults',
-        blockType: BlockType.COMMAND,
-        text: this._t('clearResults')
-      }, {
-        opcode: 'getStatus',
-        blockType: BlockType.REPORTER,
-        text: this._t('status')
-      }, '---', {
-        opcode: 'whenDetected',
-        blockType: BlockType.HAT,
-        text: this._t('whenDetected'),
-        isEdgeActivated: true,
-        arguments: {
-          CLASS: classArg
-        }
-      }, {
-        opcode: 'isDetected',
-        blockType: BlockType.BOOLEAN,
-        text: this._t('isDetected'),
-        arguments: {
-          CLASS: classArg
-        }
-      }, {
-        opcode: 'getCount',
-        blockType: BlockType.REPORTER,
-        text: this._t('count')
-      }, {
-        opcode: 'getClassCount',
-        blockType: BlockType.REPORTER,
-        text: this._t('classCount'),
-        arguments: {
-          CLASS: classArg
-        }
-      }, {
-        opcode: 'getObjectProp',
-        blockType: BlockType.REPORTER,
-        text: this._t('objectProp'),
-        arguments: {
-          INDEX: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 1
-          },
-          PROP: {
-            type: ArgumentType.STRING,
-            menu: 'objectPropMenu',
-            defaultValue: 'name'
-          }
-        }
-      }, {
-        opcode: 'getClassProp',
-        blockType: BlockType.REPORTER,
-        text: this._t('classProp'),
-        arguments: {
-          CLASS: classArg,
-          PROP: {
-            type: ArgumentType.STRING,
-            menu: 'classPropMenu',
-            defaultValue: 'x'
-          }
-        }
-      }, {
-        opcode: 'getAllLabels',
-        blockType: BlockType.REPORTER,
-        text: this._t('allLabels')
-      }],
-      menus: {
-        modelMenu: {
-          acceptReporters: false,
-          items: [{
-            text: this._t('model_fast'),
-            value: 'fast'
-          }, {
-            text: this._t('model_accurate'),
-            value: 'accurate'
-          }]
-        },
-        videoMenu: {
-          acceptReporters: false,
-          items: [{
-            text: this._t('off'),
-            value: 'off'
-          }, {
-            text: this._t('on'),
-            value: 'on'
-          }, {
-            text: this._t('onFlipped'),
-            value: 'on-flipped'
-          }]
-        },
-        showMenu: {
-          acceptReporters: false,
-          items: [{
-            text: this._t('show'),
-            value: 'show'
-          }, {
-            text: this._t('hide'),
-            value: 'hide'
-          }]
-        },
-        classMenu: {
-          acceptReporters: true,
-          items: core.CLASSES.map((en, i) => ({
-            text: this._className(i),
-            value: en
-          }))
-        },
-        objectPropMenu: {
-          acceptReporters: true,
-          items: ['name', 'confidence', 'x', 'y', 'width', 'height'].map(k => ({
-            text: this._t("prop_".concat(k)),
-            value: k
-          }))
-        },
-        classPropMenu: {
-          acceptReporters: true,
-          items: ['x', 'y', 'width', 'height', 'confidence'].map(k => ({
-            text: this._t("prop_".concat(k)),
-            value: k
-          }))
-        }
-      }
-    };
-  }
-
-  // ---------- 狀態 ----------
-
-  _setStatus(code, detail) {
-    this._status = code;
-    this._errorDetail = detail || '';
-  }
-  _handleError(error) {
-    const code = error && (error.statusCode || STAGE_TO_STATUS[error.stage]) || STATUS.ERR_OTHER;
-    const cause = error && error.cause || error;
-    const detail = cause && cause.message ? cause.message : String(cause);
-    console.error('YOLO 物件辨識錯誤:', error); // eslint-disable-line no-console
-    this._setStatus(code, code === STATUS.ERR_IMAGE ? '' : detail);
-  }
-
-  // ---------- 模型 ----------
-
-  /**
-   * 確保目前選的模型已載入（同時呼叫只載入一次）
-   * @returns {Promise}
-   */
-  _ensureModel() {
-    const key = this._modelKey;
-    if (this._detector && this._detector.key === key) return Promise.resolve();
-    if (this._loadPromise && this._loadingKey === key) return this._loadPromise;
-    const previous = this._loadPromise || Promise.resolve();
-    this._loadingKey = key;
-    this._progress = 0;
-    this._setStatus(STATUS.LOADING);
-    const p = previous.catch(() => {}).then(() => this._createDetector(key, {
-      onProgress: v => {
-        this._progress = Math.max(this._progress, v);
-      },
-      // 背景的 GPU 版好了：如果還是同一個模型，就換成 GPU
-      onUpgrade: gpu => this._upgradeDetector(key, gpu)
-    })).then(det => {
-      det.key = key;
-      this._swapDetector(det);
-      console.log("YOLO \u6A21\u578B\u8F09\u5165\u5B8C\u6210\uFF1A".concat(det.name, "\uFF08").concat(det.provider, "\uFF09")); // eslint-disable-line no-console
-      if (this._status === STATUS.LOADING) this._setStatus(STATUS.READY);
+    cancelSignal.cancel = () => finish(null);
+    input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        finish(file ? URL.createObjectURL(file) : null);
     });
-    this._loadPromise = p;
-    const clear = () => {
-      if (this._loadPromise === p) {
+    input.addEventListener('cancel', () => finish(null));
+
+    const ua = navigator.userActivation;
+    if (!ua || ua.isActive) {
+        input.click();
+        return;
+    }
+    // 沒有使用者點擊（例如由計時器觸發）：顯示按鈕讓使用者點
+    dialog = document.createElement('div');
+    dialog.style.cssText = 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;' +
+        'justify-content:center;background:rgba(0,0,0,.35);font-family:sans-serif;';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:10px;padding:20px 24px;box-shadow:0 6px 24px rgba(0,0,0,.3);' +
+        'text-align:center;min-width:240px;';
+    const title = document.createElement('div');
+    title.textContent = texts.title;
+    title.style.cssText = 'font-size:16px;margin-bottom:14px;color:#333;';
+    const pick = document.createElement('button');
+    pick.textContent = texts.button;
+    pick.style.cssText = 'font-size:15px;padding:8px 16px;margin:0 6px;border:0;border-radius:6px;' +
+        'background:#6A35D9;color:#fff;cursor:pointer;';
+    const cancel = document.createElement('button');
+    cancel.textContent = texts.cancel;
+    cancel.style.cssText = 'font-size:15px;padding:8px 16px;margin:0 6px;border:1px solid #ccc;border-radius:6px;' +
+        'background:#fff;color:#333;cursor:pointer;';
+    pick.onclick = () => {
+        dialog.style.display = 'none';
+        input.click();
+    };
+    cancel.onclick = () => finish(null);
+    box.appendChild(title);
+    box.appendChild(pick);
+    box.appendChild(cancel);
+    dialog.appendChild(box);
+    document.body.appendChild(dialog);
+});
+
+class Scratch3YoloDetection {
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{createDetector, runDetector, prepareInput, loadImage, chooseFile,
+     *                         createOverlay, raf, now, setTimeout}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._createDetector = deps.createDetector || loader.createDetector;
+        this._runDetector = deps.runDetector || loader.runDetector;
+        this._prepareInput = deps.prepareInput || browserPrepareInput;
+        this._loadImage = deps.loadImage || browserLoadImage;
+        this._chooseFile = deps.chooseFile || browserChooseFile;
+        this._createOverlay = deps.createOverlay || (renderer => new YoloOverlay(renderer));
+        this._raf = deps.raf || (fn => window.requestAnimationFrame(fn));
+        this._now = deps.now || (() => performance.now());
+        this._setTimeout = deps.setTimeout || ((fn, ms) => setTimeout(fn, ms));
+
+        this._modelKey = config.DEFAULT_MODEL;
+        this._detector = null;
         this._loadPromise = null;
         this._loadingKey = null;
-      }
-    };
-    p.then(clear, clear);
-    return p;
-  }
+        this._progress = 0;
+        this._queue = Promise.resolve(); // 一次只跑一個辨識（WebGPU 不能同時跑）
 
-  /** 換成新的 detector；舊的等目前的辨識跑完再釋放 */
-  _swapDetector(det) {
-    const old = this._detector;
-    this._detector = det;
-    if (old && old !== det) this._release(old);
-  }
-  _release(det) {
-    if (det && det.session && det.session.release) {
-      this._queue = this._queue.then(() => det.session.release()).catch(() => {});
-    }
-  }
-  _upgradeDetector(key, gpu) {
-    const cur = this._detector;
-    if (cur && cur.key === key && cur.provider !== 'GPU' && this._modelKey === key) {
-      gpu.key = key;
-      this._swapDetector(gpu);
-      this._restUntil = 0;
-      console.log("YOLO \u6539\u7528 GPU\uFF1A".concat(gpu.name)); // eslint-disable-line no-console
-    } else {
-      this._release(gpu); // 已經換了別的模型
-    }
-  }
-  loadModel(args) {
-    this._modelKey = config.MODELS[args.MODEL] ? args.MODEL : config.DEFAULT_MODEL;
-    return this._ensureModel().catch(err => this._handleError(err));
-  }
+        this._videoDetecting = false;
+        this._videoOpenedByStart = false;
+        this._lastVideoTime = -1;
+        this._restUntil = 0;
 
-  /**
-   * 排隊執行一次辨識
-   * @param {CanvasImageSource} source
-   * @param {object} info {width, height, fit, mirror}
-   * @returns {Promise<Array>} 舞台結果
-   */
-  _detect(source, info) {
-    const job = this._queue.then(() => {
-      const det = this._detector;
-      const _this$_prepareInput = this._prepareInput(source, info.width, info.height, det.size),
-        input = _this$_prepareInput.input,
-        scale = _this$_prepareInput.scale;
-      return this._runDetector(det, input).then(data => core.postprocess(data, {
-        size: det.size,
-        scale,
-        imgWidth: info.width,
-        imgHeight: info.height,
-        fit: info.fit,
-        mirror: info.mirror
-      }));
-    });
-    this._queue = job.catch(() => {});
-    return job;
-  }
+        this._threshold = DEFAULT_THRESHOLD;
+        this._objects = []; // 全部候選（分數 ≥ 0.1），由高到低
+        this._source = null; // 'video' | 'stage' | 'image'
+        this._image = null; // 上傳或網址圖片（要畫在舞台上）
+        this._imageFit = null;
+        this._showBoxes = true;
+        this._overlay = null;
+        this._pendingChoose = null;
 
-  // ---------- 舞台上的框 ----------
+        this._status = STATUS.IDLE;
+        this._errorDetail = '';
+        theLocale = this._setLocale();
 
-  _overlayLayer() {
-    if (!this._overlay && this.runtime.renderer) {
-      this._overlay = this._createOverlay(this.runtime.renderer);
-      this._overlay.setVisible(this._showBoxes);
+        if (runtime && runtime.on) {
+            // 按停止：取消還沒選的圖片（積木不會一直卡著）
+            runtime.on('PROJECT_STOP_ALL', () => {
+                if (this._pendingChoose && this._pendingChoose.cancel) this._pendingChoose.cancel();
+            });
+        }
     }
-    return this._overlay;
-  }
-  _redraw() {
-    const overlay = this._overlayLayer();
-    if (!overlay || !this._showBoxes) return; // 隱藏時不畫，重新顯示時再畫
-    if (!this._source) {
-      overlay.clear();
-      return;
-    }
-    overlay.draw({
-      objects: this._visibleObjects(),
-      labelOf: o => "".concat(this._className(o.classId), " ").concat(Math.round(o.score * 100), "%"),
-      image: this._source === 'image' ? this._image : null,
-      fit: this._imageFit
-    });
-    if (this.runtime.requestRedraw) this.runtime.requestRedraw();
-  }
-  _setResults(source, objects, image, fit) {
-    this._source = source;
-    this._objects = objects;
-    this._image = image || null;
-    this._imageFit = fit || null;
-    this._redraw();
-  }
-  showBoxes(args) {
-    this._showBoxes = args.STATE !== 'hide';
-    const overlay = this._overlayLayer();
-    if (overlay) overlay.setVisible(this._showBoxes);
-    if (this._showBoxes) this._redraw();
-  }
-  setThreshold(args) {
-    let v = Number(args.VALUE);
-    if (!isFinite(v)) return;
-    v = Math.min(Math.max(v, 10), 100);
-    this._threshold = v / 100;
-    this._redraw();
-  }
-  clearResults() {
-    this._setResults(null, []);
-  }
 
-  // ---------- 視訊 ----------
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+    }
 
-  _video() {
-    return this.runtime.ioDevices && this.runtime.ioDevices.video;
-  }
-  _isVideoEnabled() {
-    const v = this._video();
-    return Boolean(v && v.provider && v.provider.enabled);
-  }
-  _getVideoElement() {
-    const v = this._video();
-    if (!v || !v.provider || !v.videoReady) return null;
-    return v.provider.video;
-  }
-  _isMirrored() {
-    const v = this._video();
-    // Scratch 預設是鏡像；「翻轉」= 不鏡像
-    return !v || v.mirror !== false;
-  }
-  videoToggle(args) {
-    const v = this._video();
-    if (!v) return;
-    this._videoOpenedByStart = false; // 使用者自己控制視訊
-    if (args.VIDEO_STATE === 'off') {
-      v.disableVideo();
-      return;
+    _t (key) {
+        const entry = msg[key];
+        if (!entry) return key;
+        return entry[theLocale] || entry.en;
     }
-    v.mirror = args.VIDEO_STATE === 'on';
-    const p = v.enableVideo();
-    if (p) return p.then(() => {});
-  }
-  _openVideo() {
-    const v = this._video();
-    if (!v || !v.provider) return Promise.reject(statusError(STATUS.ERR_CAMERA, '找不到視訊裝置'));
-    if (!this._isVideoEnabled()) {
-      this._videoOpenedByStart = true;
-      v.mirror = true;
-    }
-    // 使用者拒絕攝影機時 enableVideo 不會 reject，只是 provider.video 是 null
-    return Promise.resolve(v.enableVideo()).then(() => {
-      if (!v.provider.video) throw statusError(STATUS.ERR_CAMERA, '攝影機無法開啟');
-    });
-  }
 
-  /** 回傳 Promise：積木會等到模型與攝影機準備好（或失敗）才往下執行 */
-  startVideo() {
-    if (this._videoDetecting) {
-      if (!this._isVideoEnabled()) {
-        this._setStatus(STATUS.CAMERA);
-        return this._openVideo().catch(err => this._handleError(err));
-      }
-      return;
+    _className (classId) {
+        const en = core.CLASSES[classId];
+        if (en === undefined) return '';
+        return theLocale === 'zh-tw' ? msg.CLASS_ZH[en] : en;
     }
-    return this._ensureModel().then(() => {
-      this._setStatus(STATUS.CAMERA);
-      return this._openVideo();
-    }).then(() => {
-      if (this._videoDetecting) return;
-      this._setStatus(STATUS.RUNNING);
-      this._videoDetecting = true;
-      this._lastVideoTime = -1;
-      this._restUntil = 0;
-      this._setResults('video', []);
-      this._loop();
-    }).catch(err => {
-      this._handleError(err);
-      this._closeVideoIfOpenedByStart();
-    });
-  }
-  _closeVideoIfOpenedByStart() {
-    if (this._videoOpenedByStart) {
-      this._videoOpenedByStart = false;
-      const v = this._video();
-      if (v) v.disableVideo();
-    }
-  }
-  _stopVideoDetection() {
-    if (!this._videoDetecting) return false;
-    this._videoDetecting = false;
-    this._closeVideoIfOpenedByStart();
-    return true;
-  }
-  stopVideo() {
-    const wasRunning = this._stopVideoDetection();
-    if (wasRunning || this._source === 'video') {
-      this._setResults(null, []);
-      this._setStatus(STATUS.STOPPED);
-    }
-  }
-  _loop() {
-    if (!this._videoDetecting) return;
-    this._processFrame();
-    this._raf(() => this._loop());
-  }
-  _processFrame() {
-    if (this._frameBusy) return;
-    const videoEl = this._getVideoElement();
-    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
-      if (!this._isVideoEnabled() && this._status !== STATUS.VIDEO_OFF) {
-        this._setStatus(STATUS.VIDEO_OFF);
-        this._setResults('video', []);
-      }
-      return;
-    }
-    if (this._status !== STATUS.RUNNING) this._setStatus(STATUS.RUNNING);
-    if (this._now() < this._restUntil) return;
-    // 同一幀不重複辨識
-    if (videoEl.currentTime === this._lastVideoTime) return;
-    this._lastVideoTime = videoEl.currentTime;
-    this._frameBusy = true;
-    const start = this._now();
-    this._detect(videoEl, {
-      width: videoEl.videoWidth,
-      height: videoEl.videoHeight,
-      fit: 'stretch',
-      mirror: this._isMirrored()
-    }).then(objects => {
-      if (this._videoDetecting) this._setResults('video', objects);
-    }, err => {
-      console.error('YOLO 視訊辨識錯誤:', err); // eslint-disable-line no-console
-    }).then(() => {
-      this._frameBusy = false;
-      // CPU 辨識會佔用主執行緒，休息一下讓 Scratch 能順暢執行
-      if (this._detector && this._detector.provider === 'CPU') {
-        this._restUntil = this._now() + (this._now() - start) * CPU_REST_RATIO;
-      }
-    });
-  }
 
-  // ---------- 圖片 ----------
+    getInfo () {
+        theLocale = this._setLocale();
+        const classArg = {type: ArgumentType.STRING, menu: 'classMenu', defaultValue: 'person'};
+        return {
+            id: 'yoloDetection',
+            name: this._t('title'),
+            color1: '#6A35D9',
+            color2: '#5A2CBA',
+            color3: '#4A249A',
+            menuIconURI,
+            blockIconURI,
+            blocks: [
+                {
+                    opcode: 'loadModel',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('loadModel'),
+                    arguments: {MODEL: {type: ArgumentType.STRING, menu: 'modelMenu', defaultValue: 'fast'}}
+                },
+                {
+                    opcode: 'videoToggle',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('videoToggle'),
+                    arguments: {
+                        VIDEO_STATE: {type: ArgumentType.STRING, menu: 'videoMenu', defaultValue: 'on'}
+                    }
+                },
+                {opcode: 'startVideo', blockType: BlockType.COMMAND, text: this._t('startVideo')},
+                {opcode: 'stopVideo', blockType: BlockType.COMMAND, text: this._t('stopVideo')},
+                {opcode: 'detectStage', blockType: BlockType.COMMAND, text: this._t('detectStage')},
+                {
+                    opcode: 'detectUrl',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('detectUrl'),
+                    arguments: {URL: {type: ArgumentType.STRING, defaultValue: 'https://'}}
+                },
+                {opcode: 'detectFile', blockType: BlockType.COMMAND, text: this._t('detectFile')},
+                '---',
+                {
+                    opcode: 'showBoxes',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('showBoxes'),
+                    arguments: {STATE: {type: ArgumentType.STRING, menu: 'showMenu', defaultValue: 'show'}}
+                },
+                {
+                    opcode: 'setThreshold',
+                    blockType: BlockType.COMMAND,
+                    text: this._t('setThreshold'),
+                    arguments: {VALUE: {type: ArgumentType.NUMBER, defaultValue: 50}}
+                },
+                {opcode: 'clearResults', blockType: BlockType.COMMAND, text: this._t('clearResults')},
+                {opcode: 'getStatus', blockType: BlockType.REPORTER, text: this._t('status')},
+                '---',
+                {
+                    opcode: 'whenDetected',
+                    blockType: BlockType.HAT,
+                    text: this._t('whenDetected'),
+                    isEdgeActivated: true,
+                    arguments: {CLASS: classArg}
+                },
+                {
+                    opcode: 'isDetected',
+                    blockType: BlockType.BOOLEAN,
+                    text: this._t('isDetected'),
+                    arguments: {CLASS: classArg}
+                },
+                {opcode: 'getCount', blockType: BlockType.REPORTER, text: this._t('count')},
+                {
+                    opcode: 'getClassCount',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('classCount'),
+                    arguments: {CLASS: classArg}
+                },
+                {
+                    opcode: 'getObjectProp',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('objectProp'),
+                    arguments: {
+                        INDEX: {type: ArgumentType.NUMBER, defaultValue: 1},
+                        PROP: {type: ArgumentType.STRING, menu: 'objectPropMenu', defaultValue: 'name'}
+                    }
+                },
+                {
+                    opcode: 'getClassProp',
+                    blockType: BlockType.REPORTER,
+                    text: this._t('classProp'),
+                    arguments: {
+                        CLASS: classArg,
+                        PROP: {type: ArgumentType.STRING, menu: 'classPropMenu', defaultValue: 'x'}
+                    }
+                },
+                {opcode: 'getAllLabels', blockType: BlockType.REPORTER, text: this._t('allLabels')}
+            ],
+            menus: {
+                modelMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: this._t('model_fast'), value: 'fast'},
+                        {text: this._t('model_accurate'), value: 'accurate'}
+                    ]
+                },
+                videoMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: this._t('off'), value: 'off'},
+                        {text: this._t('on'), value: 'on'},
+                        {text: this._t('onFlipped'), value: 'on-flipped'}
+                    ]
+                },
+                showMenu: {
+                    acceptReporters: false,
+                    items: [
+                        {text: this._t('show'), value: 'show'},
+                        {text: this._t('hide'), value: 'hide'}
+                    ]
+                },
+                classMenu: {
+                    acceptReporters: true,
+                    items: core.CLASSES.map((en, i) => ({text: this._className(i), value: en}))
+                },
+                objectPropMenu: {
+                    acceptReporters: true,
+                    items: ['name', 'confidence', 'x', 'y', 'width', 'height']
+                        .map(k => ({text: this._t(`prop_${k}`), value: k}))
+                },
+                classPropMenu: {
+                    acceptReporters: true,
+                    items: ['x', 'y', 'width', 'height', 'confidence']
+                        .map(k => ({text: this._t(`prop_${k}`), value: k}))
+                }
+            }
+        };
+    }
 
-  /** 圖片辨識前：停止視訊辨識（不然下一幀會蓋掉結果），載入模型 */
-  _beforeImage() {
-    this._stopVideoDetection();
-    return this._ensureModel();
-  }
-  _detectImage(img) {
-    const width = img.naturalWidth || img.width;
-    const height = img.naturalHeight || img.height;
-    if (!width || !height) return Promise.reject(statusError(STATUS.ERR_IMAGE, '圖片大小為 0'));
-    this._setStatus(STATUS.DETECTING);
-    return this._detect(img, {
-      width,
-      height,
-      fit: 'contain',
-      mirror: false
-    }).then(objects => {
-      this._setResults('image', objects, img, core.stageFit(width, height, 'contain'));
-      this._setStatus(STATUS.DONE);
-    });
-  }
-  detectUrl(args) {
-    const url = String(args.URL).trim();
-    return this._beforeImage().then(() => {
-      this._setStatus(STATUS.DETECTING);
-      return this._loadImage(url);
-    }).then(img => this._detectImage(img)).catch(err => {
-      // 圖片能載入但跨網域不能讀像素時，getImageData 會丟 SecurityError
-      if (err && err.name === 'SecurityError') err.statusCode = STATUS.ERR_IMAGE;
-      this._handleError(err);
-    });
-  }
-  detectFile() {
-    if (this._pendingChoose) return; // 已經在選了
-    const cancelSignal = {};
-    this._pendingChoose = cancelSignal;
-    // 先開檔案視窗（要趁使用者剛點擊），模型在背景同時載入
-    const modelReady = this._beforeImage();
-    modelReady.catch(() => {}); // 錯誤在選完圖片後處理
-    this._setStatus(STATUS.CHOOSING);
-    return this._chooseFile({
-      title: this._t('pickTitle'),
-      button: this._t('pickButton'),
-      cancel: this._t('pickCancel')
-    }, cancelSignal).then(url => {
-      this._pendingChoose = null;
-      if (!url) {
-        this._setStatus(STATUS.CANCELLED);
-        return;
-      }
-      return modelReady.then(() => this._loadImage(url)).then(img => this._detectImage(img));
-    }).catch(err => {
-      this._pendingChoose = null;
-      this._handleError(err);
-    });
-  }
+    // ---------- 狀態 ----------
 
-  /** 拍下目前的舞台畫面（不含自己的框） */
-  _snapshotStage() {
-    const renderer = this.runtime.renderer;
-    if (!renderer || !renderer.requestSnapshot) {
-      return Promise.reject(statusError(STATUS.ERR_OTHER, '找不到舞台'));
+    _setStatus (code, detail) {
+        this._status = code;
+        this._errorDetail = detail || '';
     }
-    const overlay = this._overlay;
-    if (overlay) overlay.setVisible(false);
-    return new Promise(resolve => renderer.requestSnapshot(resolve)).then(dataUrl => {
-      if (overlay) overlay.setVisible(this._showBoxes);
-      return this._loadImage(dataUrl);
-    }, err => {
-      if (overlay) overlay.setVisible(this._showBoxes);
-      throw err;
-    });
-  }
-  detectStage() {
-    return this._beforeImage().then(() => {
-      this._setStatus(STATUS.DETECTING);
-      return this._snapshotStage();
-    }).then(img => {
-      const width = img.naturalWidth || img.width;
-      const height = img.naturalHeight || img.height;
-      return this._detect(img, {
-        width,
-        height,
-        fit: 'stretch',
-        mirror: false
-      });
-    }).then(objects => {
-      this._setResults('stage', objects);
-      this._setStatus(STATUS.DONE);
-    }).catch(err => this._handleError(err));
-  }
 
-  // ---------- 回報積木 ----------
+    _handleError (error) {
+        const code = (error && (error.statusCode || STAGE_TO_STATUS[error.stage])) || STATUS.ERR_OTHER;
+        const cause = (error && error.cause) || error;
+        const detail = cause && cause.message ? cause.message : String(cause);
+        console.error('YOLO 物件辨識錯誤:', error); // eslint-disable-line no-console
+        this._setStatus(code, code === STATUS.ERR_IMAGE ? '' : detail);
+    }
 
-  _visibleObjects() {
-    return core.filterByScore(this._objects, this._threshold);
-  }
-  _classIdOf(value) {
-    return core.classIdOf(value, msg.CLASS_ZH);
-  }
-  _ofClass(value) {
-    const id = this._classIdOf(value);
-    if (id < 0) return [];
-    return this._visibleObjects().filter(o => o.classId === id);
-  }
-  _prop(o, prop) {
-    if (!o) return prop === 'name' ? '' : 0;
-    switch (String(prop)) {
-      case 'name':
-        return this._className(o.classId);
-      case 'confidence':
-        return Math.round(o.score * 100);
-      case 'x':
-        return o.x;
-      case 'y':
-        return o.y;
-      case 'width':
-        return o.width;
-      case 'height':
-        return o.height;
-      default:
-        return 0;
+    // ---------- 模型 ----------
+
+    /**
+     * 確保目前選的模型已載入（同時呼叫只載入一次）
+     * @returns {Promise}
+     */
+    _ensureModel () {
+        const key = this._modelKey;
+        if (this._detector && this._detector.key === key) return Promise.resolve();
+        if (this._loadPromise && this._loadingKey === key) return this._loadPromise;
+        const previous = this._loadPromise || Promise.resolve();
+        this._loadingKey = key;
+        this._progress = 0;
+        this._setStatus(STATUS.LOADING);
+        const p = previous.catch(() => {})
+            .then(() => this._createDetector(key, {
+                onProgress: v => {
+                    this._progress = Math.max(this._progress, v);
+                },
+                // 背景的 GPU 版好了：如果還是同一個模型，就換成 GPU
+                onUpgrade: gpu => this._upgradeDetector(key, gpu)
+            }))
+            .then(det => {
+                det.key = key;
+                this._swapDetector(det);
+                console.log(`YOLO 模型載入完成：${det.name}（${det.provider}）`); // eslint-disable-line no-console
+                if (this._status === STATUS.LOADING) this._setStatus(STATUS.READY);
+            });
+        this._loadPromise = p;
+        const clear = () => {
+            if (this._loadPromise === p) {
+                this._loadPromise = null;
+                this._loadingKey = null;
+            }
+        };
+        p.then(clear, clear);
+        return p;
     }
-  }
-  whenDetected(args) {
-    return this._ofClass(args.CLASS).length > 0;
-  }
-  isDetected(args) {
-    return this.whenDetected(args);
-  }
-  getCount() {
-    return this._visibleObjects().length;
-  }
-  getClassCount(args) {
-    return this._ofClass(args.CLASS).length;
-  }
-  getObjectProp(args) {
-    const i = Math.floor(Number(args.INDEX));
-    const list = this._visibleObjects();
-    return this._prop(i >= 1 ? list[i - 1] : null, args.PROP);
-  }
-  getClassProp(args) {
-    return this._prop(this._ofClass(args.CLASS)[0], args.PROP);
-  }
-  getAllLabels() {
-    const seen = [];
-    for (const o of this._visibleObjects()) {
-      const name = this._className(o.classId);
-      if (seen.indexOf(name) < 0) seen.push(name);
+
+    /** 換成新的 detector；舊的等目前的辨識跑完再釋放 */
+    _swapDetector (det) {
+        const old = this._detector;
+        this._detector = det;
+        if (old && old !== det) this._release(old);
     }
-    return seen.join(theLocale === 'zh-tw' ? '、' : ', ');
-  }
-  getStatus() {
-    let text = this._t("status_".concat(this._status));
-    if (this._status === STATUS.LOADING && this._progress > 0 && this._progress < 1) {
-      text += " ".concat(Math.round(this._progress * 100), "%");
+
+    _release (det) {
+        if (det && det.session && det.session.release) {
+            this._queue = this._queue.then(() => det.session.release()).catch(() => {});
+        }
     }
-    if ((this._status === STATUS.READY || this._status === STATUS.RUNNING || this._status === STATUS.DONE) && this._detector) {
-      text += "\uFF08".concat(this._detector.name, "\uFF0C").concat(this._detector.provider, "\uFF09");
+
+    _upgradeDetector (key, gpu) {
+        const cur = this._detector;
+        if (cur && cur.key === key && cur.provider !== 'GPU' && this._modelKey === key) {
+            gpu.key = key;
+            this._swapDetector(gpu);
+            this._restUntil = 0;
+            console.log(`YOLO 改用 GPU：${gpu.name}`); // eslint-disable-line no-console
+        } else {
+            this._release(gpu); // 已經換了別的模型
+        }
     }
-    if (this._errorDetail && this._status.indexOf('err') === 0) text += "\uFF08".concat(this._errorDetail, "\uFF09");
-    return text;
-  }
+
+    loadModel (args) {
+        this._modelKey = config.MODELS[args.MODEL] ? args.MODEL : config.DEFAULT_MODEL;
+        return this._ensureModel().catch(err => this._handleError(err));
+    }
+
+    /**
+     * 排隊執行一次辨識
+     * @param {CanvasImageSource} source
+     * @param {object} info {width, height, fit, mirror}
+     * @returns {Promise<Array>} 舞台結果
+     */
+    _detect (source, info) {
+        const job = this._queue.then(() => {
+            const det = this._detector;
+            const {input, scale} = this._prepareInput(source, info.width, info.height, det.size);
+            return this._runDetector(det, input).then(data => core.postprocess(data, {
+                size: det.size,
+                scale,
+                imgWidth: info.width,
+                imgHeight: info.height,
+                fit: info.fit,
+                mirror: info.mirror
+            }));
+        });
+        this._queue = job.catch(() => {});
+        return job;
+    }
+
+    // ---------- 舞台上的框 ----------
+
+    _overlayLayer () {
+        if (!this._overlay && this.runtime.renderer) {
+            this._overlay = this._createOverlay(this.runtime.renderer);
+            this._overlay.setVisible(this._showBoxes);
+        }
+        return this._overlay;
+    }
+
+    _redraw () {
+        const overlay = this._overlayLayer();
+        if (!overlay || !this._showBoxes) return; // 隱藏時不畫，重新顯示時再畫
+        if (!this._source) {
+            overlay.clear();
+            return;
+        }
+        overlay.draw({
+            objects: this._visibleObjects(),
+            labelOf: o => `${this._className(o.classId)} ${Math.round(o.score * 100)}%`,
+            image: this._source === 'image' ? this._image : null,
+            fit: this._imageFit
+        });
+        if (this.runtime.requestRedraw) this.runtime.requestRedraw();
+    }
+
+    _setResults (source, objects, image, fit) {
+        this._source = source;
+        this._objects = objects;
+        this._image = image || null;
+        this._imageFit = fit || null;
+        this._redraw();
+    }
+
+    showBoxes (args) {
+        this._showBoxes = args.STATE !== 'hide';
+        const overlay = this._overlayLayer();
+        if (overlay) overlay.setVisible(this._showBoxes);
+        if (this._showBoxes) this._redraw();
+    }
+
+    setThreshold (args) {
+        let v = Number(args.VALUE);
+        if (!isFinite(v)) return;
+        v = Math.min(Math.max(v, 10), 100);
+        this._threshold = v / 100;
+        this._redraw();
+    }
+
+    clearResults () {
+        this._setResults(null, []);
+    }
+
+    // ---------- 視訊 ----------
+
+    _video () {
+        return this.runtime.ioDevices && this.runtime.ioDevices.video;
+    }
+
+    _isVideoEnabled () {
+        const v = this._video();
+        return Boolean(v && v.provider && v.provider.enabled);
+    }
+
+    _getVideoElement () {
+        const v = this._video();
+        if (!v || !v.provider || !v.videoReady) return null;
+        return v.provider.video;
+    }
+
+    _isMirrored () {
+        const v = this._video();
+        // Scratch 預設是鏡像；「翻轉」= 不鏡像
+        return !v || v.mirror !== false;
+    }
+
+    videoToggle (args) {
+        const v = this._video();
+        if (!v) return;
+        this._videoOpenedByStart = false; // 使用者自己控制視訊
+        if (args.VIDEO_STATE === 'off') {
+            v.disableVideo();
+            return;
+        }
+        v.mirror = args.VIDEO_STATE === 'on';
+        const p = v.enableVideo();
+        if (p) return p.then(() => {});
+    }
+
+    _openVideo () {
+        const v = this._video();
+        if (!v || !v.provider) return Promise.reject(statusError(STATUS.ERR_CAMERA, '找不到視訊裝置'));
+        if (!this._isVideoEnabled()) {
+            this._videoOpenedByStart = true;
+            v.mirror = true;
+        }
+        // 使用者拒絕攝影機時 enableVideo 不會 reject，只是 provider.video 是 null
+        return Promise.resolve(v.enableVideo()).then(() => {
+            if (!v.provider.video) throw statusError(STATUS.ERR_CAMERA, '攝影機無法開啟');
+        });
+    }
+
+    /** 回傳 Promise：積木會等到模型與攝影機準備好（或失敗）才往下執行 */
+    startVideo () {
+        if (this._videoDetecting) {
+            if (!this._isVideoEnabled()) {
+                this._setStatus(STATUS.CAMERA);
+                return this._openVideo().catch(err => this._handleError(err));
+            }
+            return;
+        }
+        return this._ensureModel()
+            .then(() => {
+                this._setStatus(STATUS.CAMERA);
+                return this._openVideo();
+            })
+            .then(() => {
+                if (this._videoDetecting) return;
+                this._setStatus(STATUS.RUNNING);
+                this._videoDetecting = true;
+                this._lastVideoTime = -1;
+                this._restUntil = 0;
+                this._setResults('video', []);
+                this._loop();
+            })
+            .catch(err => {
+                this._handleError(err);
+                this._closeVideoIfOpenedByStart();
+            });
+    }
+
+    _closeVideoIfOpenedByStart () {
+        if (this._videoOpenedByStart) {
+            this._videoOpenedByStart = false;
+            const v = this._video();
+            if (v) v.disableVideo();
+        }
+    }
+
+    _stopVideoDetection () {
+        if (!this._videoDetecting) return false;
+        this._videoDetecting = false;
+        this._closeVideoIfOpenedByStart();
+        return true;
+    }
+
+    stopVideo () {
+        const wasRunning = this._stopVideoDetection();
+        if (wasRunning || this._source === 'video') {
+            this._setResults(null, []);
+            this._setStatus(STATUS.STOPPED);
+        }
+    }
+
+    _loop () {
+        if (!this._videoDetecting) return;
+        this._processFrame();
+        this._raf(() => this._loop());
+    }
+
+    _processFrame () {
+        if (this._frameBusy) return;
+        const videoEl = this._getVideoElement();
+        if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) {
+            if (!this._isVideoEnabled() && this._status !== STATUS.VIDEO_OFF) {
+                this._setStatus(STATUS.VIDEO_OFF);
+                this._setResults('video', []);
+            }
+            return;
+        }
+        if (this._status !== STATUS.RUNNING) this._setStatus(STATUS.RUNNING);
+        if (this._now() < this._restUntil) return;
+        // 同一幀不重複辨識
+        if (videoEl.currentTime === this._lastVideoTime) return;
+        this._lastVideoTime = videoEl.currentTime;
+
+        this._frameBusy = true;
+        const start = this._now();
+        this._detect(videoEl, {
+            width: videoEl.videoWidth,
+            height: videoEl.videoHeight,
+            fit: 'stretch',
+            mirror: this._isMirrored()
+        }).then(objects => {
+            if (this._videoDetecting) this._setResults('video', objects);
+        }, err => {
+            console.error('YOLO 視訊辨識錯誤:', err); // eslint-disable-line no-console
+        }).then(() => {
+            this._frameBusy = false;
+            // CPU 辨識會佔用主執行緒，休息一下讓 Scratch 能順暢執行
+            if (this._detector && this._detector.provider === 'CPU') {
+                this._restUntil = this._now() + ((this._now() - start) * CPU_REST_RATIO);
+            }
+        });
+    }
+
+    // ---------- 圖片 ----------
+
+    /** 圖片辨識前：停止視訊辨識（不然下一幀會蓋掉結果），載入模型 */
+    _beforeImage () {
+        this._stopVideoDetection();
+        return this._ensureModel();
+    }
+
+    _detectImage (img) {
+        const width = img.naturalWidth || img.width;
+        const height = img.naturalHeight || img.height;
+        if (!width || !height) return Promise.reject(statusError(STATUS.ERR_IMAGE, '圖片大小為 0'));
+        this._setStatus(STATUS.DETECTING);
+        return this._detect(img, {width, height, fit: 'contain', mirror: false}).then(objects => {
+            this._setResults('image', objects, img, core.stageFit(width, height, 'contain'));
+            this._setStatus(STATUS.DONE);
+        });
+    }
+
+    detectUrl (args) {
+        const url = String(args.URL).trim();
+        return this._beforeImage()
+            .then(() => {
+                this._setStatus(STATUS.DETECTING);
+                return this._loadImage(url);
+            })
+            .then(img => this._detectImage(img))
+            .catch(err => {
+                // 圖片能載入但跨網域不能讀像素時，getImageData 會丟 SecurityError
+                if (err && err.name === 'SecurityError') err.statusCode = STATUS.ERR_IMAGE;
+                this._handleError(err);
+            });
+    }
+
+    detectFile () {
+        if (this._pendingChoose) return; // 已經在選了
+        const cancelSignal = {};
+        this._pendingChoose = cancelSignal;
+        // 先開檔案視窗（要趁使用者剛點擊），模型在背景同時載入
+        const modelReady = this._beforeImage();
+        modelReady.catch(() => {}); // 錯誤在選完圖片後處理
+        this._setStatus(STATUS.CHOOSING);
+        return this._chooseFile({
+            title: this._t('pickTitle'),
+            button: this._t('pickButton'),
+            cancel: this._t('pickCancel')
+        }, cancelSignal)
+            .then(url => {
+                this._pendingChoose = null;
+                if (!url) {
+                    this._setStatus(STATUS.CANCELLED);
+                    return;
+                }
+                return modelReady
+                    .then(() => this._loadImage(url))
+                    .then(img => this._detectImage(img));
+            })
+            .catch(err => {
+                this._pendingChoose = null;
+                this._handleError(err);
+            });
+    }
+
+    /** 拍下目前的舞台畫面（不含自己的框） */
+    _snapshotStage () {
+        const renderer = this.runtime.renderer;
+        if (!renderer || !renderer.requestSnapshot) {
+            return Promise.reject(statusError(STATUS.ERR_OTHER, '找不到舞台'));
+        }
+        const overlay = this._overlay;
+        if (overlay) overlay.setVisible(false);
+        return new Promise(resolve => renderer.requestSnapshot(resolve))
+            .then(dataUrl => {
+                if (overlay) overlay.setVisible(this._showBoxes);
+                return this._loadImage(dataUrl);
+            }, err => {
+                if (overlay) overlay.setVisible(this._showBoxes);
+                throw err;
+            });
+    }
+
+    detectStage () {
+        return this._beforeImage()
+            .then(() => {
+                this._setStatus(STATUS.DETECTING);
+                return this._snapshotStage();
+            })
+            .then(img => {
+                const width = img.naturalWidth || img.width;
+                const height = img.naturalHeight || img.height;
+                return this._detect(img, {width, height, fit: 'stretch', mirror: false});
+            })
+            .then(objects => {
+                this._setResults('stage', objects);
+                this._setStatus(STATUS.DONE);
+            })
+            .catch(err => this._handleError(err));
+    }
+
+    // ---------- 回報積木 ----------
+
+    _visibleObjects () {
+        return core.filterByScore(this._objects, this._threshold);
+    }
+
+    _classIdOf (value) {
+        return core.classIdOf(value, msg.CLASS_ZH);
+    }
+
+    _ofClass (value) {
+        const id = this._classIdOf(value);
+        if (id < 0) return [];
+        return this._visibleObjects().filter(o => o.classId === id);
+    }
+
+    _prop (o, prop) {
+        if (!o) return prop === 'name' ? '' : 0;
+        switch (String(prop)) {
+        case 'name': return this._className(o.classId);
+        case 'confidence': return Math.round(o.score * 100);
+        case 'x': return o.x;
+        case 'y': return o.y;
+        case 'width': return o.width;
+        case 'height': return o.height;
+        default: return 0;
+        }
+    }
+
+    whenDetected (args) {
+        return this._ofClass(args.CLASS).length > 0;
+    }
+
+    isDetected (args) {
+        return this.whenDetected(args);
+    }
+
+    getCount () {
+        return this._visibleObjects().length;
+    }
+
+    getClassCount (args) {
+        return this._ofClass(args.CLASS).length;
+    }
+
+    getObjectProp (args) {
+        const i = Math.floor(Number(args.INDEX));
+        const list = this._visibleObjects();
+        return this._prop(i >= 1 ? list[i - 1] : null, args.PROP);
+    }
+
+    getClassProp (args) {
+        return this._prop(this._ofClass(args.CLASS)[0], args.PROP);
+    }
+
+    getAllLabels () {
+        const seen = [];
+        for (const o of this._visibleObjects()) {
+            const name = this._className(o.classId);
+            if (seen.indexOf(name) < 0) seen.push(name);
+        }
+        return seen.join(theLocale === 'zh-tw' ? '、' : ', ');
+    }
+
+    getStatus () {
+        let text = this._t(`status_${this._status}`);
+        if (this._status === STATUS.LOADING && this._progress > 0 && this._progress < 1) {
+            text += ` ${Math.round(this._progress * 100)}%`;
+        }
+        if ((this._status === STATUS.READY || this._status === STATUS.RUNNING || this._status === STATUS.DONE) &&
+            this._detector) {
+            text += `（${this._detector.name}，${this._detector.provider}）`;
+        }
+        if (this._errorDetail && this._status.indexOf('err') === 0) text += `（${this._errorDetail}）`;
+        return text;
+    }
 }
+
 module.exports = Scratch3YoloDetection;
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/translation.js"
-/*!**************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/translation.js ***!
-  \**************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /* 中英文字（CommonJS，可直接在 Node 測試） */
-const t = (en, zh) => ({
-  'en': en,
-  'zh-tw': zh
-});
+const t = (en, zh) => ({'en': en, 'zh-tw': zh});
 
 // COCO 80 類的中文名稱（key 與 yolo-core.js 的 CLASSES 相同）
 const CLASS_ZH = {
-  'person': '人',
-  'bicycle': '腳踏車',
-  'car': '汽車',
-  'motorcycle': '機車',
-  'airplane': '飛機',
-  'bus': '公車',
-  'train': '火車',
-  'truck': '卡車',
-  'boat': '船',
-  'traffic light': '紅綠燈',
-  'fire hydrant': '消防栓',
-  'stop sign': '停車標誌',
-  'parking meter': '停車計時器',
-  'bench': '長椅',
-  'bird': '鳥',
-  'cat': '貓',
-  'dog': '狗',
-  'horse': '馬',
-  'sheep': '羊',
-  'cow': '牛',
-  'elephant': '大象',
-  'bear': '熊',
-  'zebra': '斑馬',
-  'giraffe': '長頸鹿',
-  'backpack': '背包',
-  'umbrella': '雨傘',
-  'handbag': '手提包',
-  'tie': '領帶',
-  'suitcase': '行李箱',
-  'frisbee': '飛盤',
-  'skis': '滑雪板',
-  'snowboard': '單板滑雪板',
-  'sports ball': '球',
-  'kite': '風箏',
-  'baseball bat': '棒球棒',
-  'baseball glove': '棒球手套',
-  'skateboard': '滑板',
-  'surfboard': '衝浪板',
-  'tennis racket': '網球拍',
-  'bottle': '瓶子',
-  'wine glass': '高腳杯',
-  'cup': '杯子',
-  'fork': '叉子',
-  'knife': '刀子',
-  'spoon': '湯匙',
-  'bowl': '碗',
-  'banana': '香蕉',
-  'apple': '蘋果',
-  'sandwich': '三明治',
-  'orange': '柳橙',
-  'broccoli': '花椰菜',
-  'carrot': '紅蘿蔔',
-  'hot dog': '熱狗',
-  'pizza': '披薩',
-  'donut': '甜甜圈',
-  'cake': '蛋糕',
-  'chair': '椅子',
-  'couch': '沙發',
-  'potted plant': '盆栽',
-  'bed': '床',
-  'dining table': '餐桌',
-  'toilet': '馬桶',
-  'tv': '電視',
-  'laptop': '筆電',
-  'mouse': '滑鼠',
-  'remote': '遙控器',
-  'keyboard': '鍵盤',
-  'cell phone': '手機',
-  'microwave': '微波爐',
-  'oven': '烤箱',
-  'toaster': '烤麵包機',
-  'sink': '水槽',
-  'refrigerator': '冰箱',
-  'book': '書',
-  'clock': '時鐘',
-  'vase': '花瓶',
-  'scissors': '剪刀',
-  'teddy bear': '泰迪熊',
-  'hair drier': '吹風機',
-  'toothbrush': '牙刷'
+    'person': '人', 'bicycle': '腳踏車', 'car': '汽車', 'motorcycle': '機車', 'airplane': '飛機',
+    'bus': '公車', 'train': '火車', 'truck': '卡車', 'boat': '船', 'traffic light': '紅綠燈',
+    'fire hydrant': '消防栓', 'stop sign': '停車標誌', 'parking meter': '停車計時器', 'bench': '長椅',
+    'bird': '鳥', 'cat': '貓', 'dog': '狗', 'horse': '馬', 'sheep': '羊', 'cow': '牛',
+    'elephant': '大象', 'bear': '熊', 'zebra': '斑馬', 'giraffe': '長頸鹿', 'backpack': '背包',
+    'umbrella': '雨傘', 'handbag': '手提包', 'tie': '領帶', 'suitcase': '行李箱', 'frisbee': '飛盤',
+    'skis': '滑雪板', 'snowboard': '單板滑雪板', 'sports ball': '球', 'kite': '風箏',
+    'baseball bat': '棒球棒', 'baseball glove': '棒球手套', 'skateboard': '滑板', 'surfboard': '衝浪板',
+    'tennis racket': '網球拍', 'bottle': '瓶子', 'wine glass': '高腳杯', 'cup': '杯子', 'fork': '叉子',
+    'knife': '刀子', 'spoon': '湯匙', 'bowl': '碗', 'banana': '香蕉', 'apple': '蘋果',
+    'sandwich': '三明治', 'orange': '柳橙', 'broccoli': '花椰菜', 'carrot': '紅蘿蔔', 'hot dog': '熱狗',
+    'pizza': '披薩', 'donut': '甜甜圈', 'cake': '蛋糕', 'chair': '椅子', 'couch': '沙發',
+    'potted plant': '盆栽', 'bed': '床', 'dining table': '餐桌', 'toilet': '馬桶', 'tv': '電視',
+    'laptop': '筆電', 'mouse': '滑鼠', 'remote': '遙控器', 'keyboard': '鍵盤', 'cell phone': '手機',
+    'microwave': '微波爐', 'oven': '烤箱', 'toaster': '烤麵包機', 'sink': '水槽', 'refrigerator': '冰箱',
+    'book': '書', 'clock': '時鐘', 'vase': '花瓶', 'scissors': '剪刀', 'teddy bear': '泰迪熊',
+    'hair drier': '吹風機', 'toothbrush': '牙刷'
 };
+
 module.exports = {
-  CLASS_ZH,
-  title: t('YOLO Object Detection', 'YOLO 物件辨識'),
-  // 積木：準備
-  loadModel: t('load YOLO model [MODEL]', '載入 YOLO 模型 [MODEL]'),
-  videoToggle: t('set video to [VIDEO_STATE]', '視訊設為 [VIDEO_STATE]'),
-  startVideo: t('start video object detection', '開始視訊物件辨識'),
-  stopVideo: t('stop video object detection', '停止視訊物件辨識'),
-  detectStage: t('detect objects on stage', '辨識舞台畫面'),
-  detectUrl: t('detect objects in image URL [URL]', '辨識圖片網址 [URL]'),
-  detectFile: t('choose an image file to detect', '選擇圖片檔來辨識'),
-  showBoxes: t('[STATE] detection boxes', '[STATE] 辨識框'),
-  setThreshold: t('set confidence threshold to [VALUE] %', '信心門檻設為 [VALUE] %'),
-  clearResults: t('clear detection results', '清除辨識結果'),
-  status: t('detection status', '辨識狀態'),
-  // 積木：結果
-  whenDetected: t('when [CLASS] is detected', '當偵測到 [CLASS]'),
-  isDetected: t('[CLASS] detected?', '偵測到 [CLASS]?'),
-  count: t('number of objects', '物件數量'),
-  classCount: t('number of [CLASS]', '[CLASS] 的數量'),
-  objectProp: t('object [INDEX] [PROP]', '第 [INDEX] 個物件的 [PROP]'),
-  classProp: t('[CLASS] [PROP]', '[CLASS] 的 [PROP]'),
-  allLabels: t('all detected objects', '所有偵測到的物件'),
-  // 選單
-  model_fast: t('fast (Nano)', '快速 (Nano)'),
-  model_accurate: t('accurate (Tiny)', '準確 (Tiny)'),
-  off: t('off', '關閉'),
-  on: t('on', '開啟'),
-  onFlipped: t('on flipped', '左右翻轉'),
-  show: t('show', '顯示'),
-  hide: t('hide', '隱藏'),
-  prop_name: t('name', '名稱'),
-  prop_confidence: t('confidence', '信心度'),
-  prop_x: t('x', 'x'),
-  prop_y: t('y', 'y'),
-  prop_width: t('width', '寬'),
-  prop_height: t('height', '高'),
-  // 狀態
-  status_idle: t('Not started', '尚未開始'),
-  status_loading: t('Loading YOLO model…', 'YOLO 模型載入中…'),
-  status_ready: t('Ready', '已就緒'),
-  status_camera: t('Opening camera…', '開啟攝影機中…'),
-  status_running: t('Detecting video', '視訊辨識中'),
-  status_detecting: t('Detecting image…', '圖片辨識中…'),
-  status_done: t('Done', '辨識完成'),
-  status_choosing: t('Choosing an image…', '選擇圖片中…'),
-  status_cancelled: t('No image chosen', '沒有選擇圖片'),
-  status_stopped: t('Stopped', '已停止'),
-  status_videoOff: t('Video is off', '視訊已關閉'),
-  status_errCamera: t('Error: cannot open the camera', '錯誤：無法開啟攝影機'),
-  status_errLibrary: t('Error: cannot load onnxruntime (check the network)', '錯誤：無法載入 onnxruntime（請檢查網路）'),
-  status_errDownload: t('Error: cannot download the model', '錯誤：無法下載模型'),
-  status_errModel: t('Error: cannot start the model', '錯誤：模型無法啟動'),
-  status_errImage: t('Error: cannot read the image (wrong URL, or the site does not allow it)', '錯誤：無法讀取圖片（網址錯誤，或該網站不允許讀取）'),
-  status_errOther: t('Error', '錯誤'),
-  // 選擇圖片的對話框（瀏覽器不允許直接開檔案視窗時才出現）
-  pickTitle: t('Choose an image to detect', '選擇要辨識的圖片'),
-  pickButton: t('Choose image…', '選擇圖片…'),
-  pickCancel: t('Cancel', '取消')
+    CLASS_ZH,
+
+    title: t('YOLO Object Detection', 'YOLO 物件辨識'),
+
+    // 積木：準備
+    loadModel: t('load YOLO model [MODEL]', '載入 YOLO 模型 [MODEL]'),
+    videoToggle: t('set video to [VIDEO_STATE]', '視訊設為 [VIDEO_STATE]'),
+    startVideo: t('start video object detection', '開始視訊物件辨識'),
+    stopVideo: t('stop video object detection', '停止視訊物件辨識'),
+    detectStage: t('detect objects on stage', '辨識舞台畫面'),
+    detectUrl: t('detect objects in image URL [URL]', '辨識圖片網址 [URL]'),
+    detectFile: t('choose an image file to detect', '選擇圖片檔來辨識'),
+    showBoxes: t('[STATE] detection boxes', '[STATE] 辨識框'),
+    setThreshold: t('set confidence threshold to [VALUE] %', '信心門檻設為 [VALUE] %'),
+    clearResults: t('clear detection results', '清除辨識結果'),
+    status: t('detection status', '辨識狀態'),
+
+    // 積木：結果
+    whenDetected: t('when [CLASS] is detected', '當偵測到 [CLASS]'),
+    isDetected: t('[CLASS] detected?', '偵測到 [CLASS]?'),
+    count: t('number of objects', '物件數量'),
+    classCount: t('number of [CLASS]', '[CLASS] 的數量'),
+    objectProp: t('object [INDEX] [PROP]', '第 [INDEX] 個物件的 [PROP]'),
+    classProp: t('[CLASS] [PROP]', '[CLASS] 的 [PROP]'),
+    allLabels: t('all detected objects', '所有偵測到的物件'),
+
+    // 選單
+    model_fast: t('fast (Nano)', '快速 (Nano)'),
+    model_accurate: t('accurate (Tiny)', '準確 (Tiny)'),
+    off: t('off', '關閉'),
+    on: t('on', '開啟'),
+    onFlipped: t('on flipped', '左右翻轉'),
+    show: t('show', '顯示'),
+    hide: t('hide', '隱藏'),
+    prop_name: t('name', '名稱'),
+    prop_confidence: t('confidence', '信心度'),
+    prop_x: t('x', 'x'),
+    prop_y: t('y', 'y'),
+    prop_width: t('width', '寬'),
+    prop_height: t('height', '高'),
+
+    // 狀態
+    status_idle: t('Not started', '尚未開始'),
+    status_loading: t('Loading YOLO model…', 'YOLO 模型載入中…'),
+    status_ready: t('Ready', '已就緒'),
+    status_camera: t('Opening camera…', '開啟攝影機中…'),
+    status_running: t('Detecting video', '視訊辨識中'),
+    status_detecting: t('Detecting image…', '圖片辨識中…'),
+    status_done: t('Done', '辨識完成'),
+    status_choosing: t('Choosing an image…', '選擇圖片中…'),
+    status_cancelled: t('No image chosen', '沒有選擇圖片'),
+    status_stopped: t('Stopped', '已停止'),
+    status_videoOff: t('Video is off', '視訊已關閉'),
+    status_errCamera: t('Error: cannot open the camera', '錯誤：無法開啟攝影機'),
+    status_errLibrary: t('Error: cannot load onnxruntime (check the network)',
+        '錯誤：無法載入 onnxruntime（請檢查網路）'),
+    status_errDownload: t('Error: cannot download the model', '錯誤：無法下載模型'),
+    status_errModel: t('Error: cannot start the model', '錯誤：模型無法啟動'),
+    status_errImage: t('Error: cannot read the image (wrong URL, or the site does not allow it)',
+        '錯誤：無法讀取圖片（網址錯誤，或該網站不允許讀取）'),
+    status_errOther: t('Error', '錯誤'),
+
+    // 選擇圖片的對話框（瀏覽器不允許直接開檔案視窗時才出現）
+    pickTitle: t('Choose an image to detect', '選擇要辨識的圖片'),
+    pickButton: t('Choose image…', '選擇圖片…'),
+    pickCancel: t('Cancel', '取消')
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-config.js"
-/*!**************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-config.js ***!
-  \**************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -124783,42 +129632,39 @@ module.exports = {
  * - onnxruntime-web 執行期從 jsDelivr 載入（不必改 package.json）
  *   先用純 wasm 版（CPU）馬上開始；有 WebGPU 的瀏覽器同時在背景準備 webgpu 版，好了就換成 GPU
  *   （第一次在某台電腦上用 GPU 要編譯 shader，約 20～30 秒；之後瀏覽器有快取，約 1 秒）
- * - YOLOX 模型（Megvii，Apache 2.0）只放一份在 repo 根目錄的 static/osep/yolox/：
- *   新版頁面在 /new/，'../static/' 就是 repo 根目錄的 static/（GitHub Pages 會直接提供）；
- *   舊版開發伺服器的頁面在 /，'../' 不會超過根目錄，一樣指到 /static/（webpack 會複製 static/）
+ * - YOLOX 模型（Megvii，Apache 2.0）的位置依網站的做法不同，所以依序嘗試（見 yolo-loader.js 的 fetchModel）：
+ *   1. 'static/osep/yolox/'：頁面旁邊的 static。用 webpack 打包時 static/ 會複製到打包結果旁邊
+ *      （原作者的 new/ = new/static/osep/yolox/；舊版開發伺服器 = /static/osep/yolox/）
+ *   2. '../static/osep/yolox/'：上一層。我們 fork 用 patch_new.py 注入的 new/，模型只放一份在 repo 根目錄的 static/
+ *   （2026-12-02：原作者網站只有第 1 個位置，原本只寫第 2 個 → 下載模型 404）
  */
 // 1.20.1 的 WebGPU 推論在部分 Intel 顯示卡上會一直不回來，1.23 以後正常（2026-11-21 測試）
 const ORT_VERSION = '1.24.3';
-const ORT_BASE = "https://cdn.jsdelivr.net/npm/onnxruntime-web@".concat(ORT_VERSION, "/dist/");
+const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const MODEL_DIRS = ['static/osep/yolox/', '../static/osep/yolox/'];
+const modelUrls = file => MODEL_DIRS.map(dir => dir + file);
+
 module.exports = {
-  ORT_VERSION,
-  ORT_BASE,
-  ORT_WEBGPU_URL: "".concat(ORT_BASE, "ort.webgpu.min.mjs"),
-  ORT_WASM_URL: "".concat(ORT_BASE, "ort.wasm.min.mjs"),
-  MODELS: {
-    // 快速：視訊比較順（COCO AP 25.8）
-    fast: {
-      url: '../static/osep/yolox/yolox_nano.onnx',
-      size: 416,
-      name: 'YOLOX-Nano'
+    ORT_VERSION,
+    ORT_BASE,
+    MODEL_DIRS,
+    ORT_WEBGPU_URL: `${ORT_BASE}ort.webgpu.min.mjs`,
+    ORT_WASM_URL: `${ORT_BASE}ort.wasm.min.mjs`,
+    MODELS: {
+        // 快速：視訊比較順（COCO AP 25.8）
+        fast: {urls: modelUrls('yolox_nano.onnx'), size: 416, name: 'YOLOX-Nano'},
+        // 準確：比較準，但比較慢（COCO AP 32.8）
+        accurate: {urls: modelUrls('yolox_tiny.onnx'), size: 416, name: 'YOLOX-Tiny'}
     },
-    // 準確：比較準，但比較慢（COCO AP 32.8）
-    accurate: {
-      url: '../static/osep/yolox/yolox_tiny.onnx',
-      size: 416,
-      name: 'YOLOX-Tiny'
-    }
-  },
-  DEFAULT_MODEL: 'fast'
+    DEFAULT_MODEL: 'fast'
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-core.js"
-/*!************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-core.js ***!
-  \************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -124838,19 +129684,30 @@ const PAD_VALUE = 114;
 const STRIDES = [8, 16, 32];
 
 // COCO 80 類（順序與模型輸出一致）
-const CLASSES = ['person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat', 'traffic light', 'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball', 'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'];
+const CLASSES = [
+    'person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat',
+    'traffic light', 'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog',
+    'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella',
+    'handbag', 'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball', 'kite',
+    'baseball bat', 'baseball glove', 'skateboard', 'surfboard', 'tennis racket', 'bottle',
+    'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple', 'sandwich', 'orange',
+    'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch', 'potted plant',
+    'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone',
+    'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'book', 'clock', 'vase', 'scissors',
+    'teddy bear', 'hair drier', 'toothbrush'
+];
 
 /**
  * 等比例縮放到 size×size（貼左上角）
  * @returns {{scale: number, width: number, height: number}} 縮放後圖片在輸入中的大小
  */
 const letterbox = (srcWidth, srcHeight, size) => {
-  const scale = Math.min(size / srcWidth, size / srcHeight);
-  return {
-    scale,
-    width: Math.max(1, Math.round(srcWidth * scale)),
-    height: Math.max(1, Math.round(srcHeight * scale))
-  };
+    const scale = Math.min(size / srcWidth, size / srcHeight);
+    return {
+        scale,
+        width: Math.max(1, Math.round(srcWidth * scale)),
+        height: Math.max(1, Math.round(srcHeight * scale))
+    };
 };
 
 /**
@@ -124860,19 +129717,19 @@ const letterbox = (srcWidth, srcHeight, size) => {
  * @returns {Float32Array}
  */
 const rgbaToInput = (rgba, size) => {
-  const area = size * size;
-  const out = new Float32Array(3 * area);
-  for (let i = 0; i < area; i++) {
-    const p = i * 4;
-    out[i] = rgba[p + 2]; // B
-    out[area + i] = rgba[p + 1]; // G
-    out[2 * area + i] = rgba[p]; // R
-  }
-  return out;
+    const area = size * size;
+    const out = new Float32Array(3 * area);
+    for (let i = 0; i < area; i++) {
+        const p = i * 4;
+        out[i] = rgba[p + 2]; // B
+        out[area + i] = rgba[p + 1]; // G
+        out[(2 * area) + i] = rgba[p]; // R
+    }
+    return out;
 };
 
 /** 各 stride 的格點數總和（416 → 3549） */
-const anchorCount = size => STRIDES.reduce((n, s) => n + size / s * (size / s), 0);
+const anchorCount = size => STRIDES.reduce((n, s) => n + ((size / s) * (size / s)), 0);
 
 /**
  * 解碼模型輸出成候選框（模型輸入座標，x1/y1/x2/y2）
@@ -124882,77 +129739,74 @@ const anchorCount = size => STRIDES.reduce((n, s) => n + size / s * (size / s), 
  * @param {number} minScore 低於這個分數的直接丟掉
  */
 const decode = (data, size, numClasses, minScore) => {
-  const stride = 5 + numClasses;
-  const total = anchorCount(size);
-  if (data.length < total * stride) throw new Error("\u6A21\u578B\u8F38\u51FA\u9577\u5EA6\u4E0D\u7B26\uFF1A".concat(data.length));
-  const boxes = [];
-  let row = 0;
-  for (const s of STRIDES) {
-    const g = size / s;
-    for (let gy = 0; gy < g; gy++) {
-      for (let gx = 0; gx < g; gx++, row++) {
-        const o = row * stride;
-        const obj = data[o + 4];
-        if (obj < minScore) continue;
-        let best = 0;
-        let bestId = 0;
-        for (let c = 0; c < numClasses; c++) {
-          const v = data[o + 5 + c];
-          if (v > best) {
-            best = v;
-            bestId = c;
-          }
+    const stride = 5 + numClasses;
+    const total = anchorCount(size);
+    if (data.length < total * stride) throw new Error(`模型輸出長度不符：${data.length}`);
+    const boxes = [];
+    let row = 0;
+    for (const s of STRIDES) {
+        const g = size / s;
+        for (let gy = 0; gy < g; gy++) {
+            for (let gx = 0; gx < g; gx++, row++) {
+                const o = row * stride;
+                const obj = data[o + 4];
+                if (obj < minScore) continue;
+                let best = 0;
+                let bestId = 0;
+                for (let c = 0; c < numClasses; c++) {
+                    const v = data[o + 5 + c];
+                    if (v > best) {
+                        best = v;
+                        bestId = c;
+                    }
+                }
+                const score = obj * best;
+                if (score < minScore) continue;
+                const cx = (data[o] + gx) * s;
+                const cy = (data[o + 1] + gy) * s;
+                const w = Math.exp(data[o + 2]) * s;
+                const h = Math.exp(data[o + 3]) * s;
+                boxes.push({
+                    x1: cx - (w / 2), y1: cy - (h / 2), x2: cx + (w / 2), y2: cy + (h / 2),
+                    score, classId: bestId
+                });
+            }
         }
-        const score = obj * best;
-        if (score < minScore) continue;
-        const cx = (data[o] + gx) * s;
-        const cy = (data[o + 1] + gy) * s;
-        const w = Math.exp(data[o + 2]) * s;
-        const h = Math.exp(data[o + 3]) * s;
-        boxes.push({
-          x1: cx - w / 2,
-          y1: cy - h / 2,
-          x2: cx + w / 2,
-          y2: cy + h / 2,
-          score,
-          classId: bestId
-        });
-      }
     }
-  }
-  return boxes;
+    return boxes;
 };
+
 const iou = (a, b) => {
-  const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
-  const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
-  if (w <= 0 || h <= 0) return 0;
-  const inter = w * h;
-  const union = (a.x2 - a.x1) * (a.y2 - a.y1) + (b.x2 - b.x1) * (b.y2 - b.y1) - inter;
-  return union > 0 ? inter / union : 0;
+    const w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+    const h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+    if (w <= 0 || h <= 0) return 0;
+    const inter = w * h;
+    const union = ((a.x2 - a.x1) * (a.y2 - a.y1)) + ((b.x2 - b.x1) * (b.y2 - b.y1)) - inter;
+    return union > 0 ? inter / union : 0;
 };
 
 /** 同類別的 NMS（不同類別互不影響），結果依分數由高到低 */
 const nms = (boxes, iouThreshold, maxCount) => {
-  const sorted = boxes.slice().sort((a, b) => b.score - a.score);
-  const kept = [];
-  for (const b of sorted) {
-    if (kept.length >= maxCount) break;
-    if (!kept.some(k => k.classId === b.classId && iou(k, b) > iouThreshold)) kept.push(b);
-  }
-  return kept;
+    const sorted = boxes.slice().sort((a, b) => b.score - a.score);
+    const kept = [];
+    for (const b of sorted) {
+        if (kept.length >= maxCount) break;
+        if (!kept.some(k => k.classId === b.classId && iou(k, b) > iouThreshold)) kept.push(b);
+    }
+    return kept;
 };
 
 /** 模型輸入座標 → 原圖像素座標（並裁切在圖內） */
 const toImageBoxes = (boxes, scale, imgWidth, imgHeight) => {
-  const clip = (v, max) => Math.min(Math.max(v, 0), max);
-  return boxes.map(b => ({
-    x1: clip(b.x1 / scale, imgWidth),
-    y1: clip(b.y1 / scale, imgHeight),
-    x2: clip(b.x2 / scale, imgWidth),
-    y2: clip(b.y2 / scale, imgHeight),
-    score: b.score,
-    classId: b.classId
-  })).filter(b => b.x2 - b.x1 >= 1 && b.y2 - b.y1 >= 1);
+    const clip = (v, max) => Math.min(Math.max(v, 0), max);
+    return boxes.map(b => ({
+        x1: clip(b.x1 / scale, imgWidth),
+        y1: clip(b.y1 / scale, imgHeight),
+        x2: clip(b.x2 / scale, imgWidth),
+        y2: clip(b.y2 / scale, imgHeight),
+        score: b.score,
+        classId: b.classId
+    })).filter(b => b.x2 - b.x1 >= 1 && b.y2 - b.y1 >= 1);
 };
 
 /**
@@ -124962,22 +129816,17 @@ const toImageBoxes = (boxes, scale, imgWidth, imgHeight) => {
  * @returns {{sx: number, sy: number, ox: number, oy: number}} 舞台像素 = 原圖像素 × s + o
  */
 const stageFit = (imgWidth, imgHeight, mode) => {
-  if (mode === 'stretch') {
+    if (mode === 'stretch') {
+        return {sx: STAGE_WIDTH / imgWidth, sy: STAGE_HEIGHT / imgHeight, ox: 0, oy: 0};
+    }
+    const s = Math.min(STAGE_WIDTH / imgWidth, STAGE_HEIGHT / imgHeight);
     return {
-      sx: STAGE_WIDTH / imgWidth,
-      sy: STAGE_HEIGHT / imgHeight,
-      ox: 0,
-      oy: 0
+        sx: s, sy: s,
+        ox: (STAGE_WIDTH - (imgWidth * s)) / 2,
+        oy: (STAGE_HEIGHT - (imgHeight * s)) / 2
     };
-  }
-  const s = Math.min(STAGE_WIDTH / imgWidth, STAGE_HEIGHT / imgHeight);
-  return {
-    sx: s,
-    sy: s,
-    ox: (STAGE_WIDTH - imgWidth * s) / 2,
-    oy: (STAGE_HEIGHT - imgHeight * s) / 2
-  };
 };
+
 const round1 = v => Math.round(v * 10) / 10;
 
 /**
@@ -124986,28 +129835,25 @@ const round1 = v => Math.round(v * 10) / 10;
  * x、y 是 Scratch 座標（中心 0,0、y 向上）；mirror 時左右翻轉（和鏡像的視訊畫面一致）
  */
 const toStageObjects = (boxes, fit, mirror) => boxes.map(b => {
-  let left = b.x1 * fit.sx + fit.ox;
-  let right = b.x2 * fit.sx + fit.ox;
-  if (mirror) {
-    const l = STAGE_WIDTH - right;
-    right = STAGE_WIDTH - left;
-    left = l;
-  }
-  const top = b.y1 * fit.sy + fit.oy;
-  const bottom = b.y2 * fit.sy + fit.oy;
-  return {
-    classId: b.classId,
-    label: CLASSES[b.classId],
-    score: b.score,
-    left,
-    top,
-    right,
-    bottom,
-    x: round1((left + right) / 2 - STAGE_WIDTH / 2),
-    y: round1(STAGE_HEIGHT / 2 - (top + bottom) / 2),
-    width: round1(right - left),
-    height: round1(bottom - top)
-  };
+    let left = (b.x1 * fit.sx) + fit.ox;
+    let right = (b.x2 * fit.sx) + fit.ox;
+    if (mirror) {
+        const l = STAGE_WIDTH - right;
+        right = STAGE_WIDTH - left;
+        left = l;
+    }
+    const top = (b.y1 * fit.sy) + fit.oy;
+    const bottom = (b.y2 * fit.sy) + fit.oy;
+    return {
+        classId: b.classId,
+        label: CLASSES[b.classId],
+        score: b.score,
+        left, top, right, bottom,
+        x: round1(((left + right) / 2) - (STAGE_WIDTH / 2)),
+        y: round1((STAGE_HEIGHT / 2) - ((top + bottom) / 2)),
+        width: round1(right - left),
+        height: round1(bottom - top)
+    };
 });
 
 /**
@@ -125016,15 +129862,14 @@ const toStageObjects = (boxes, fit, mirror) => boxes.map(b => {
  * @param {object} info {size, scale, imgWidth, imgHeight, fit: 'contain'|'stretch', mirror}
  * @param {object} [opts] {minScore, iouThreshold, maxCount}
  */
-const postprocess = function postprocess(data, info) {
-  let opts = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : {};
-  const minScore = typeof opts.minScore === 'number' ? opts.minScore : 0.1;
-  const iouThreshold = typeof opts.iouThreshold === 'number' ? opts.iouThreshold : 0.45;
-  const maxCount = opts.maxCount || 100;
-  const raw = decode(data, info.size, CLASSES.length, minScore);
-  const kept = nms(raw, iouThreshold, maxCount);
-  const imgBoxes = toImageBoxes(kept, info.scale, info.imgWidth, info.imgHeight);
-  return toStageObjects(imgBoxes, stageFit(info.imgWidth, info.imgHeight, info.fit), Boolean(info.mirror));
+const postprocess = (data, info, opts = {}) => {
+    const minScore = typeof opts.minScore === 'number' ? opts.minScore : 0.1;
+    const iouThreshold = typeof opts.iouThreshold === 'number' ? opts.iouThreshold : 0.45;
+    const maxCount = opts.maxCount || 100;
+    const raw = decode(data, info.size, CLASSES.length, minScore);
+    const kept = nms(raw, iouThreshold, maxCount);
+    const imgBoxes = toImageBoxes(kept, info.scale, info.imgWidth, info.imgHeight);
+    return toStageObjects(imgBoxes, stageFit(info.imgWidth, info.imgHeight, info.fit), Boolean(info.mirror));
 };
 
 /** 依信心門檻（0～1）篩選，保持分數由高到低 */
@@ -125037,44 +129882,44 @@ const filterByScore = (objects, threshold) => objects.filter(o => o.score >= thr
  * @returns {number} 找不到回傳 -1
  */
 const classIdOf = (value, zhNames) => {
-  const s = String(value).trim();
-  const lower = s.toLowerCase();
-  const i = CLASSES.indexOf(lower);
-  if (i >= 0) return i;
-  if (zhNames) {
-    for (let c = 0; c < CLASSES.length; c++) {
-      if (zhNames[CLASSES[c]] === s) return c;
+    const s = String(value).trim();
+    const lower = s.toLowerCase();
+    const i = CLASSES.indexOf(lower);
+    if (i >= 0) return i;
+    if (zhNames) {
+        for (let c = 0; c < CLASSES.length; c++) {
+            if (zhNames[CLASSES[c]] === s) return c;
+        }
     }
-  }
-  return -1;
+    return -1;
 };
+
 module.exports = {
-  STAGE_WIDTH,
-  STAGE_HEIGHT,
-  PAD_VALUE,
-  STRIDES,
-  CLASSES,
-  letterbox,
-  rgbaToInput,
-  anchorCount,
-  decode,
-  iou,
-  nms,
-  toImageBoxes,
-  stageFit,
-  toStageObjects,
-  postprocess,
-  filterByScore,
-  classIdOf
+    STAGE_WIDTH,
+    STAGE_HEIGHT,
+    PAD_VALUE,
+    STRIDES,
+    CLASSES,
+    letterbox,
+    rgbaToInput,
+    anchorCount,
+    decode,
+    iou,
+    nms,
+    toImageBoxes,
+    stageFit,
+    toStageObjects,
+    postprocess,
+    filterByScore,
+    classIdOf
 };
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-loader.js"
-/*!**************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-loader.js ***!
-  \**************************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -125089,16 +129934,16 @@ const config = __webpack_require__(/*! ./yolo-config */ "./node_modules/scratch-
 
 /** 瀏覽器預設：用動態 import 從 CDN 載入（避開 webpack 4 打包 ES module 的問題） */
 const defaultImport = url => {
-  const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
-  return dynamicImport(url);
+    const dynamicImport = new Function('url', 'return import(url)'); // eslint-disable-line no-new-func
+    return dynamicImport(url);
 };
 
 /** 每一個錯誤都帶 stage，讓插件知道是哪一步失敗 */
 const stageError = (stage, cause) => {
-  const err = new Error(stage);
-  err.stage = stage;
-  err.cause = cause;
-  return err;
+    const err = new Error(stage);
+    err.stage = stage;
+    err.cause = cause;
+    return err;
 };
 
 // GPU 暖機推論最多等多久（毫秒）；第一次編譯 shader 可能要 20～30 秒，慢的電腦更久
@@ -125106,56 +129951,71 @@ const WARMUP_TIMEOUT = 120000;
 
 /** Promise 加上逾時 */
 const withTimeout = (promise, ms, message) => new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error(message)), ms);
-  promise.then(v => {
-    clearTimeout(timer);
-    resolve(v);
-  }, e => {
-    clearTimeout(timer);
-    reject(e);
-  });
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(v => {
+        clearTimeout(timer);
+        resolve(v);
+    }, e => {
+        clearTimeout(timer);
+        reject(e);
+    });
 });
 
 // GPU 失敗過一次就記住，之後換模型直接用 CPU，不必再等逾時
 let gpuFailed = false;
 // 同一個 webgpu 模組不能同時跑兩個推論（"Session already started"），GPU 暖機要排隊
 let gpuChain = Promise.resolve();
+
 const hasWebGPU = () => typeof navigator !== 'undefined' && Boolean(navigator.gpu);
 
 /**
  * 下載模型並回報進度（0～1）
- * @param {string} url
+ * @param {string|Array<string>} urls 網址或網址清單；清單會依序嘗試，404、連不上或拿到網頁（HTML）就換下一個
  * @param {function} fetchFn
  * @param {function} [onProgress]
  * @returns {Promise<Uint8Array>}
  */
-const fetchModel = (url, fetchFn, onProgress) => fetchFn(url).then(res => {
-  if (!res.ok) throw new Error("HTTP ".concat(res.status, "\uFF1A").concat(url));
-  const total = Number(res.headers && res.headers.get && res.headers.get('content-length')) || 0;
-  if (!res.body || !res.body.getReader || !total || !onProgress) {
-    return res.arrayBuffer().then(buf => new Uint8Array(buf));
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-  const pump = () => reader.read().then(_ref => {
-    let done = _ref.done,
-      value = _ref.value;
-    if (done) return;
-    chunks.push(value);
-    loaded += value.length;
-    onProgress(Math.min(loaded / total, 1));
-    return pump();
-  });
-  return pump().then(() => {
-    const out = new Uint8Array(loaded);
-    let offset = 0;
-    for (const c of chunks) {
-      out.set(c, offset);
-      offset += c.length;
+const fetchModel = (urls, fetchFn, onProgress) => {
+    const list = Array.isArray(urls) ? urls : [urls];
+    const errors = [];
+    const tryAt = i => {
+        if (i >= list.length) return Promise.reject(new Error(errors.join('；')));
+        return fetchOne(list[i], fetchFn, onProgress).catch(e => {
+            errors.push(e.message || String(e));
+            return tryAt(i + 1);
+        });
+    };
+    return tryAt(0);
+};
+
+const fetchOne = (url, fetchFn, onProgress) => Promise.resolve().then(() => fetchFn(url)).then(res => {
+    if (!res.ok) throw new Error(`HTTP ${res.status}：${url}`);
+    // 有些伺服器找不到檔案時回首頁（200），不能當成模型
+    const type = (res.headers && res.headers.get && res.headers.get('content-type')) || '';
+    if (/text\/html/i.test(type)) throw new Error(`不是模型檔（${type}）：${url}`);
+    const total = Number(res.headers && res.headers.get && res.headers.get('content-length')) || 0;
+    if (!res.body || !res.body.getReader || !total || !onProgress) {
+        return res.arrayBuffer().then(buf => new Uint8Array(buf));
     }
-    return out;
-  });
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    const pump = () => reader.read().then(({done, value}) => {
+        if (done) return;
+        chunks.push(value);
+        loaded += value.length;
+        onProgress(Math.min(loaded / total, 1));
+        return pump();
+    });
+    return pump().then(() => {
+        const out = new Uint8Array(loaded);
+        let offset = 0;
+        for (const c of chunks) {
+            out.set(c, offset);
+            offset += c.length;
+        }
+        return out;
+    });
 });
 
 /**
@@ -125172,75 +130032,81 @@ const fetchModel = (url, fetchFn, onProgress) => fetchFn(url).then(res => {
  * @returns {Promise<{ort, session, provider: string, inputName: string, outputName: string, size: number}>}
  *          先回傳 CPU 版；CPU 版建立失敗而有 WebGPU 時，改等 GPU 版
  */
-const createDetector = function createDetector(modelKey) {
-  let opts = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
-  const cfg = Object.assign({}, config, opts.config || {});
-  const model = cfg.MODELS[modelKey] || cfg.MODELS[cfg.DEFAULT_MODEL];
-  const importer = opts.importer || defaultImport;
-  const fetchFn = opts.fetch || (url => fetch(url));
-  const useGPU = opts.webgpu === undefined ? !gpuFailed && hasWebGPU() : opts.webgpu;
-  const warmupTimeout = opts.warmupTimeout || WARMUP_TIMEOUT;
+const createDetector = (modelKey, opts = {}) => {
+    const cfg = Object.assign({}, config, opts.config || {});
+    const model = cfg.MODELS[modelKey] || cfg.MODELS[cfg.DEFAULT_MODEL];
+    const importer = opts.importer || defaultImport;
+    const fetchFn = opts.fetch || (url => fetch(url));
+    const useGPU = opts.webgpu === undefined ? (!gpuFailed && hasWebGPU()) : opts.webgpu;
+    const warmupTimeout = opts.warmupTimeout || WARMUP_TIMEOUT;
 
-  // 載入 onnxruntime（webgpu 版或 wasm 版是兩個獨立的模組）
-  const loadOrt = url => Promise.resolve().then(() => importer(url)).then(lib => {
-    const ort = lib.default && lib.default.InferenceSession ? lib.default : lib;
-    ort.env.wasm.wasmPaths = cfg.ORT_BASE;
-    // 沒有跨來源隔離（GitHub Pages）就不能多執行緒
-    const isolated = typeof self !== 'undefined' && self.crossOriginIsolated;
-    ort.env.wasm.numThreads = isolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-    return ort;
-  }).catch(e => {
-    throw stageError('library', e);
-  });
-  const createSession = (ort, bytes, ep) => ort.InferenceSession.create(bytes, {
-    executionProviders: [ep],
-    graphOptimizationLevel: 'all'
-  }).catch(e => {
-    throw stageError('model', e);
-  });
-  const result = (ort, session, provider) => ({
-    ort,
-    session,
-    provider,
-    inputName: session.inputNames[0],
-    outputName: session.outputNames[0],
-    size: model.size,
-    name: model.name
-  });
-  const cpuDetector = bytes => loadOrt(cfg.ORT_WASM_URL).then(ort => createSession(ort, bytes, 'wasm').then(session => result(ort, session, 'CPU')));
+    // 載入 onnxruntime（webgpu 版或 wasm 版是兩個獨立的模組）
+    const loadOrt = url => Promise.resolve()
+        .then(() => importer(url))
+        .then(lib => {
+            const ort = lib.default && lib.default.InferenceSession ? lib.default : lib;
+            ort.env.wasm.wasmPaths = cfg.ORT_BASE;
+            // 沒有跨來源隔離（GitHub Pages）就不能多執行緒
+            const isolated = typeof self !== 'undefined' && self.crossOriginIsolated;
+            ort.env.wasm.numThreads = isolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+            return ort;
+        })
+        .catch(e => { throw stageError('library', e); });
 
-  // GPU：建好後先跑一次暖機推論（編譯 shader）；失敗或逾時就放棄 GPU。
-  // 有些電腦的 WebGPU 能建 session 但推論不會回來，所以一定要有逾時。
-  const gpuDetector = bytes => {
-    const job = gpuChain.then(() => {
-      if (gpuFailed) throw new Error('WebGPU 先前已失敗');
-      return loadOrt(cfg.ORT_WEBGPU_URL);
-    }).then(ort => createSession(ort, bytes, 'webgpu').then(session => {
-      const det = result(ort, session, 'GPU');
-      const input = new Float32Array(3 * model.size * model.size).fill(cfg.PAD_VALUE || 114);
-      return withTimeout(runDetector(det, input), warmupTimeout, 'WebGPU 暖機逾時').then(() => det);
-    })).catch(err => {
-      console.warn('YOLO WebGPU 無法使用，維持 CPU:', err); // eslint-disable-line no-console
-      gpuFailed = true;
-      throw err;
+    const createSession = (ort, bytes, ep) => ort.InferenceSession.create(bytes, {
+        executionProviders: [ep],
+        graphOptimizationLevel: 'all'
+    }).catch(e => { throw stageError('model', e); });
+
+    const result = (ort, session, provider) => ({
+        ort,
+        session,
+        provider,
+        inputName: session.inputNames[0],
+        outputName: session.outputNames[0],
+        size: model.size,
+        name: model.name
     });
-    gpuChain = job.catch(() => {});
-    return job;
-  };
-  return fetchModel(model.url, fetchFn, opts.onProgress).catch(e => {
-    throw stageError('download', e);
-  }).then(bytes => cpuDetector(bytes).then(det => {
-    if (useGPU && opts.onUpgrade) {
-      gpuDetector(bytes).then(opts.onUpgrade, () => {});
-    }
-    return det;
-  }, cpuErr => {
-    if (!useGPU) throw cpuErr;
-    console.warn('YOLO CPU 版無法建立，改試 GPU:', cpuErr); // eslint-disable-line no-console
-    return gpuDetector(bytes).catch(() => {
-      throw cpuErr;
-    });
-  }));
+
+    const cpuDetector = bytes => loadOrt(cfg.ORT_WASM_URL)
+        .then(ort => createSession(ort, bytes, 'wasm').then(session => result(ort, session, 'CPU')));
+
+    // GPU：建好後先跑一次暖機推論（編譯 shader）；失敗或逾時就放棄 GPU。
+    // 有些電腦的 WebGPU 能建 session 但推論不會回來，所以一定要有逾時。
+    const gpuDetector = bytes => {
+        const job = gpuChain.then(() => {
+            if (gpuFailed) throw new Error('WebGPU 先前已失敗');
+            return loadOrt(cfg.ORT_WEBGPU_URL);
+        })
+            .then(ort => createSession(ort, bytes, 'webgpu').then(session => {
+                const det = result(ort, session, 'GPU');
+                const input = new Float32Array(3 * model.size * model.size).fill(cfg.PAD_VALUE || 114);
+                return withTimeout(runDetector(det, input), warmupTimeout, 'WebGPU 暖機逾時').then(() => det);
+            }))
+            .catch(err => {
+                console.warn('YOLO WebGPU 無法使用，維持 CPU:', err); // eslint-disable-line no-console
+                gpuFailed = true;
+                throw err;
+            });
+        gpuChain = job.catch(() => {});
+        return job;
+    };
+
+    return fetchModel(model.urls || model.url, fetchFn, opts.onProgress)
+        .catch(e => { throw stageError('download', e); })
+        .then(bytes => cpuDetector(bytes)
+            .then(det => {
+                if (useGPU && opts.onUpgrade) {
+                    gpuDetector(bytes).then(opts.onUpgrade, () => {});
+                }
+                return det;
+            }, cpuErr => {
+                if (!useGPU) throw cpuErr;
+                console.warn('YOLO CPU 版無法建立，改試 GPU:', cpuErr); // eslint-disable-line no-console
+                return gpuDetector(bytes).catch(() => {
+                    throw cpuErr;
+                });
+            }));
 };
 
 /**
@@ -125250,44 +130116,31 @@ const createDetector = function createDetector(modelKey) {
  * @returns {Promise<Float32Array>}
  */
 const runDetector = (detector, input) => {
-  const ort = detector.ort,
-    session = detector.session,
-    inputName = detector.inputName,
-    outputName = detector.outputName,
-    size = detector.size;
-  const tensor = new ort.Tensor('float32', input, [1, 3, size, size]);
-  return session.run({
-    [inputName]: tensor
-  }).then(out => {
-    const t = out[outputName];
-    // WebGPU 的輸出也已經下載回 CPU（預設 preferredOutputLocation = cpu）
-    const data = t.data;
-    if (tensor.dispose) tensor.dispose();
-    return data;
-  });
+    const {ort, session, inputName, outputName, size} = detector;
+    const tensor = new ort.Tensor('float32', input, [1, 3, size, size]);
+    return session.run({[inputName]: tensor}).then(out => {
+        const t = out[outputName];
+        // WebGPU 的輸出也已經下載回 CPU（預設 preferredOutputLocation = cpu）
+        const data = t.data;
+        if (tensor.dispose) tensor.dispose();
+        return data;
+    });
 };
 
 /** 測試用：清除「GPU 失敗過」的記錄 */
 const resetGpuState = () => {
-  gpuFailed = false;
-  gpuChain = Promise.resolve();
+    gpuFailed = false;
+    gpuChain = Promise.resolve();
 };
-module.exports = {
-  createDetector,
-  runDetector,
-  fetchModel,
-  hasWebGPU,
-  withTimeout,
-  resetGpuState
-};
+
+module.exports = {createDetector, runDetector, fetchModel, hasWebGPU, withTimeout, resetGpuState};
+
 
 /***/ },
 
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-overlay.js"
-/*!***************************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_yoloDetection/yolo-overlay.js ***!
-  \***************************************************************************************/
-(module) {
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
 
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
@@ -125303,97 +130156,105 @@ const RESOLUTION = 2;
 const PEN_LAYER = 'pen';
 
 // 依類別編號輪流使用的框線顏色
-const COLORS = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#32ADE6', '#007AFF', '#5856D6', '#AF52DE', '#FF2D55'];
+const COLORS = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#32ADE6', '#007AFF',
+    '#5856D6', '#AF52DE', '#FF2D55'];
 // 淺色底用黑字，其他用白字
 const DARK_TEXT = ['#FFCC00', '#34C759', '#00C7BE', '#32ADE6'];
+
 class YoloOverlay {
-  /**
-   * @param {object} renderer Scratch RenderWebGL
-   */
-  constructor(renderer) {
-    this._renderer = renderer;
-    this._skinId = -1;
-    this._drawableId = -1;
-    this._visible = false;
-    this._canvas = document.createElement('canvas');
-    this._canvas.width = STAGE_WIDTH * RESOLUTION;
-    this._canvas.height = STAGE_HEIGHT * RESOLUTION;
-    this._ctx = this._canvas.getContext('2d');
-  }
-  _ensure() {
-    if (this._drawableId !== -1 || !this._renderer) return;
-    this._skinId = this._renderer.createBitmapSkin(this._canvas, RESOLUTION);
-    this._drawableId = this._renderer.createDrawable(PEN_LAYER);
-    this._renderer.updateDrawableSkinId(this._drawableId, this._skinId);
-    this._renderer.updateDrawableVisible(this._drawableId, this._visible);
-  }
-  _commit() {
-    this._ensure();
-    if (this._skinId === -1) return;
-    this._renderer.updateBitmapSkin(this._skinId, this._canvas, RESOLUTION);
-  }
+    /**
+     * @param {object} renderer Scratch RenderWebGL
+     */
+    constructor (renderer) {
+        this._renderer = renderer;
+        this._skinId = -1;
+        this._drawableId = -1;
+        this._visible = false;
+        this._canvas = document.createElement('canvas');
+        this._canvas.width = STAGE_WIDTH * RESOLUTION;
+        this._canvas.height = STAGE_HEIGHT * RESOLUTION;
+        this._ctx = this._canvas.getContext('2d');
+    }
 
-  /** 拍舞台畫面時暫時藏起來，免得把自己的框也拍進去 */
-  setVisible(visible) {
-    this._visible = visible;
-    if (this._drawableId !== -1) this._renderer.updateDrawableVisible(this._drawableId, visible);
-  }
-  clear() {
-    this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
-    this._commit();
-  }
+    _ensure () {
+        if (this._drawableId !== -1 || !this._renderer) return;
+        this._skinId = this._renderer.createBitmapSkin(this._canvas, RESOLUTION);
+        this._drawableId = this._renderer.createDrawable(PEN_LAYER);
+        this._renderer.updateDrawableSkinId(this._drawableId, this._skinId);
+        this._renderer.updateDrawableVisible(this._drawableId, this._visible);
+    }
 
-  /**
-   * @param {object} opts
-   * @param {Array} opts.objects toStageObjects 的結果（left/top/right/bottom 是舞台像素）
-   * @param {function} opts.labelOf 物件 → 顯示文字
-   * @param {CanvasImageSource} [opts.image] 要一起顯示的圖片（上傳、網址）
-   * @param {object} [opts.fit] stageFit 的結果（有圖片時用）
-   */
-  draw(opts) {
-    const ctx = this._ctx;
-    ctx.save();
-    ctx.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0);
-    ctx.clearRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
-    if (opts.image && opts.fit) {
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
-      const w = (opts.image.naturalWidth || opts.image.width) * opts.fit.sx;
-      const h = (opts.image.naturalHeight || opts.image.height) * opts.fit.sy;
-      ctx.drawImage(opts.image, opts.fit.ox, opts.fit.oy, w, h);
+    _commit () {
+        this._ensure();
+        if (this._skinId === -1) return;
+        this._renderer.updateBitmapSkin(this._skinId, this._canvas, RESOLUTION);
     }
-    ctx.font = 'bold 12px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
-    ctx.textBaseline = 'top';
-    ctx.lineWidth = 2;
-    // 低分的先畫，高分的蓋在上面
-    const list = opts.objects.slice().reverse();
-    for (const o of list) {
-      const color = COLORS[o.classId % COLORS.length];
-      ctx.strokeStyle = color;
-      ctx.strokeRect(o.left, o.top, o.right - o.left, o.bottom - o.top);
-      const text = opts.labelOf(o);
-      const tw = ctx.measureText(text).width + 8;
-      const th = 16;
-      const ty = o.top >= th ? o.top - th : o.top;
-      const tx = Math.min(Math.max(o.left - 1, 0), STAGE_WIDTH - tw);
-      ctx.fillStyle = color;
-      ctx.fillRect(tx, ty, tw, th);
-      ctx.fillStyle = DARK_TEXT.indexOf(color) >= 0 ? '#000000' : '#FFFFFF';
-      ctx.fillText(text, tx + 4, ty + 2);
+
+    /** 拍舞台畫面時暫時藏起來，免得把自己的框也拍進去 */
+    setVisible (visible) {
+        this._visible = visible;
+        if (this._drawableId !== -1) this._renderer.updateDrawableVisible(this._drawableId, visible);
     }
-    ctx.restore();
-    this._commit();
-  }
-  dispose() {
-    if (this._drawableId !== -1) {
-      this._renderer.destroyDrawable(this._drawableId, PEN_LAYER);
-      this._renderer.destroySkin(this._skinId);
+
+    clear () {
+        this._ctx.clearRect(0, 0, this._canvas.width, this._canvas.height);
+        this._commit();
     }
-    this._drawableId = -1;
-    this._skinId = -1;
-  }
+
+    /**
+     * @param {object} opts
+     * @param {Array} opts.objects toStageObjects 的結果（left/top/right/bottom 是舞台像素）
+     * @param {function} opts.labelOf 物件 → 顯示文字
+     * @param {CanvasImageSource} [opts.image] 要一起顯示的圖片（上傳、網址）
+     * @param {object} [opts.fit] stageFit 的結果（有圖片時用）
+     */
+    draw (opts) {
+        const ctx = this._ctx;
+        ctx.save();
+        ctx.setTransform(RESOLUTION, 0, 0, RESOLUTION, 0, 0);
+        ctx.clearRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+        if (opts.image && opts.fit) {
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, STAGE_WIDTH, STAGE_HEIGHT);
+            const w = (opts.image.naturalWidth || opts.image.width) * opts.fit.sx;
+            const h = (opts.image.naturalHeight || opts.image.height) * opts.fit.sy;
+            ctx.drawImage(opts.image, opts.fit.ox, opts.fit.oy, w, h);
+        }
+        ctx.font = 'bold 12px "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+        ctx.textBaseline = 'top';
+        ctx.lineWidth = 2;
+        // 低分的先畫，高分的蓋在上面
+        const list = opts.objects.slice().reverse();
+        for (const o of list) {
+            const color = COLORS[o.classId % COLORS.length];
+            ctx.strokeStyle = color;
+            ctx.strokeRect(o.left, o.top, o.right - o.left, o.bottom - o.top);
+            const text = opts.labelOf(o);
+            const tw = ctx.measureText(text).width + 8;
+            const th = 16;
+            const ty = o.top >= th ? o.top - th : o.top;
+            const tx = Math.min(Math.max(o.left - 1, 0), STAGE_WIDTH - tw);
+            ctx.fillStyle = color;
+            ctx.fillRect(tx, ty, tw, th);
+            ctx.fillStyle = DARK_TEXT.indexOf(color) >= 0 ? '#000000' : '#FFFFFF';
+            ctx.fillText(text, tx + 4, ty + 2);
+        }
+        ctx.restore();
+        this._commit();
+    }
+
+    dispose () {
+        if (this._drawableId !== -1) {
+            this._renderer.destroyDrawable(this._drawableId, PEN_LAYER);
+            this._renderer.destroySkin(this._skinId);
+        }
+        this._drawableId = -1;
+        this._skinId = -1;
+    }
 }
+
 module.exports = YoloOverlay;
+
 
 /***/ },
 
@@ -163858,7 +168719,9 @@ const translationMap = {
   disabled: false,
   internetConnectionRequired: false,
   useAutoScan: false
-}]);
+}
+//osep add (claude/textSentiment/faceExpressionMediapipe)
+]);
 
 /***/ },
 
@@ -460932,6 +465795,7 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.gasojson.description": "JSON 資料",
     "gui.extension.openai.description":"使用 OpenAI 的人工智慧模型進行自然語言處理任務",
     "gui.extension.gemini.description":"使用 Google Gemini 的人工智慧模型進行自然語言處理任務",
+    //osep add (claude/textSentiment/faceExpressionMediapipe)
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",
     "gui.extension.llmstudio.title":"LLM Studio AI",
     "gui.extension.urltxt.description": "訪問網站和取得文字檔內容",

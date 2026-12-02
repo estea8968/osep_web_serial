@@ -6,11 +6,22 @@ const ml5 = require('ml5');
 const menuIconURI = null;
 const blockIconURI = null;
 
-const LASS_URI = 'https://pm25.lass-net.org/data/last.php?device_id=';
+// LASS（pm25.lass-net.org）的空氣盒子資料 2026-09-01 起停止更新，
+// 改用 OSEP 的中繼程式（Google Apps Script，程式在 gas/Code.gs）轉存 Edimax 空氣盒子網站的資料，格式和 LASS 相同
+// 原本：https://pm25.lass-net.org/data/last.php?device_id=
+const AIRBOX_RELAY_URL = 'https://script.google.com/macros/s/AKfycbxT8a0laP6bOTx7q0skV8eOCgNOjrmiJ04kmdwlt7fGVu0qHxaHslPb7rL7Vi5CvcLw/exec';
+const LASS_URI = AIRBOX_RELAY_URL + '?device_id=';
+// 空氣盒子設備編號查詢網站（repo 的 airbox/index.html，由 myfork 的 GitHub Pages 提供）
+const AIRBOX_FINDER_URL = 'https://andrewyang92.github.io/osep_web_serial/airbox/';
 const AQI_URI = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=0ef90d4c-45c1-4b11-b8cc-b9a28b142096';
 const WERTHER_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?format=JSON&Authorization=';
 
 let theLocale = null;
+
+// 比對地點名稱用：去掉空白、英文不分大小寫、「臺」「台」視為相同
+function normalizeName(s) {
+    return String(s || '').replace(/\s+/g, '').replace(/臺/g, '台').toLowerCase();
+}
 
 class gasoLASS {
     constructor(runtime) {
@@ -110,6 +121,25 @@ class gasoLASS {
                     opcode: 'openAirBoxDeviceData',
                     blockType: BlockType.COMMAND,
                     text: msg.openAirBoxDeviceData[theLocale]
+                },
+                {
+                    opcode: 'openAirboxFinder',
+                    blockType: BlockType.COMMAND,
+                    text: msg.openAirboxFinder[theLocale]
+                },
+                {
+                    // 2026-11-28 起改用上面的「空氣盒子設備編號查詢」網站（同名的盒子用名稱分不出來）。
+                    // opcode 保留、功能照舊，只是不顯示在積木區（舊專案仍可使用）
+                    opcode: 'searchDeviceMAC',
+                    blockType: BlockType.REPORTER,
+                    hideFromPalette: true,
+                    arguments: {
+                        name: {
+                            type: ArgumentType.STRING,
+                            defaultValue: '竹林國小'
+                        }
+                    },
+                    text: msg.searchDeviceMAC[theLocale]
                 },
                 {
                     opcode: 'fetchLASS',
@@ -262,7 +292,8 @@ class gasoLASS {
     }
 
     openAirBoxDeviceData() {
-        window.open("https://pm25.lass-net.org/data/last-all-airbox.json");
+        // 原本：https://pm25.lass-net.org/data/last-all-airbox.json
+        window.open(AIRBOX_RELAY_URL);
     }
 
     async fetchLASS(args) {
@@ -281,6 +312,42 @@ class gasoLASS {
                 });
             }
         });
+    }
+
+    // 2026-11-28 Andrew Yang：打開空氣盒子設備編號查詢網站（依縣市列出名稱、設備編號、GPS 位置）
+    openAirboxFinder() {
+        window.open(AIRBOX_FINDER_URL);
+    }
+
+    // 2026-11-27 Andrew Yang：用地點名稱查設備編號（MAC）。（2026-11-28 起隱藏，保留給舊專案）
+    // 讀中繼的全部資料（約 150KB，5 分鐘內重複查詢用快取），
+    // 依序找：名稱完全相同 → 名稱開頭相同 → 名稱包含關鍵字（例：「竹林」先找到「竹林國小」而不是「紫竹林」）。
+    // 不用 async/await（見 claude-notes/extensions-regeneratorRuntime-調查.md）
+    searchDeviceMAC(args) {
+        const keyword = normalizeName(args.name);
+        if (!keyword) return '';
+        return this._loadAllAirbox()
+            .then(feeds => {
+                const hit = feeds.find(f => normalizeName(f.name) === keyword) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) === 0) ||
+                    feeds.find(f => normalizeName(f.name).indexOf(keyword) !== -1);
+                return hit ? hit.device_id : msg.deviceNotFound[theLocale];
+            })
+            .catch(() => msg.deviceNotFound[theLocale]);
+    }
+
+    _loadAllAirbox() {
+        const now = Date.now();
+        if (this._allAirbox && now - this._allAirboxTime < 5 * 60 * 1000) {
+            return Promise.resolve(this._allAirbox);
+        }
+        return fetch(AIRBOX_RELAY_URL)
+            .then(res => res.json())
+            .then(data => {
+                this._allAirbox = Array.isArray(data.feeds) ? data.feeds : [];
+                this._allAirboxTime = now;
+                return this._allAirbox;
+            });
     }
 
     onLASSReceived() {

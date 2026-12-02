@@ -151,9 +151,19 @@ import ic2scratchInsetIconURL from "./ic2scratch/ic2scratch-small.png";
 
 import textSentimentImage from "./textSentiment/textSentiment.png";
 import textSentimentInsetIconURL from "./textSentiment/textSentiment-small.png";
+import claudeImage from "./claude/claude.png";
+import claudeInsetIconURL from "./claude/claude-small.svg";
 
 import faceExpressionRecogintionImage from "./faceExpressionRecogintion/faceExpressionRecogintion.png";
 import faceExpressionRecogintionIconURL from "./faceExpressionRecogintion/faceExpressionRecogintion-small.png";
+import faceExpressionMediapipeImage from "./faceExpressionMediapipe/faceExpressionMediapipe.png";
+import faceExpressionMediapipeIconURL from "./faceExpressionMediapipe/faceExpressionMediapipe-small.svg";
+import decisionTreeImage from "./decisionTree/decisionTree.png";
+import decisionTreeIconURL from "./decisionTree/decisionTree-small.svg";
+import yoloDetectionImage from "./yoloDetection/yoloDetection.png";
+import yoloDetectionIconURL from "./yoloDetection/yoloDetection-small.svg";
+import keywordRiskImage from "./keywordRisk/keywordRisk.png";
+import keywordRiskIconURL from "./keywordRisk/keywordRisk-small.svg";
 
 const version = "v2-0.2.4";
 
@@ -1153,6 +1163,25 @@ const extensions = [
     helpLink: "https://openai.com/",
   },
   {
+    name: "Claude",
+    extensionId: "claude",
+    collaborator: "Andrew Yang",
+    iconURL: claudeImage,
+    insetIconURL: claudeInsetIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Use Claude’s models to process natural language."
+        description="Claude extension description"
+        id="gui.extension.claude.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: true,
+    useAutoScan: false,
+    helpLink: "https://docs.claude.com/",
+  },
+  {
     name: "Gemini",
     extensionId: "gemini",
     collaborator: "estea chen",
@@ -1348,6 +1377,102 @@ const extensions = [
     // launchPeripheralConnectionFlow: false,
     useAutoScan: false,
   },  
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Face Expression (MediaPipe)"
+        description="Face expression recognition with MediaPipe"
+        id="gui.extension.faceExpressionMediapipe.title"
+      />
+    ),
+    extensionId: "faceExpressionMediapipe",
+    collaborator: "Andrew Yang",
+    iconURL: faceExpressionMediapipeImage,
+    insetIconURL: faceExpressionMediapipeIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Recognize facial expressions, face actions and head pose with MediaPipe."
+        description="Face expression recognition with MediaPipe."
+        id="gui.extension.faceExpressionMediapipe.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: true,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Decision Tree"
+        description="Decision tree"
+        id="gui.extension.decisionTree.title"
+      />
+    ),
+    extensionId: "decisionTree",
+    collaborator: "Andrew Yang",
+    iconURL: decisionTreeImage,
+    insetIconURL: decisionTreeIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Train a decision tree from Google Sheets data, draw it and make predictions."
+        description="Decision tree from Google Sheets data."
+        id="gui.extension.decisionTree.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="YOLO Object Detection"
+        description="YOLO object detection"
+        id="gui.extension.yoloDetection.title"
+      />
+    ),
+    extensionId: "yoloDetection",
+    collaborator: "Andrew Yang",
+    iconURL: yoloDetectionImage,
+    insetIconURL: yoloDetectionIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Detect people, animals and objects in images, the stage or the camera with YOLO."
+        description="YOLO object detection for images, stage and video."
+        id="gui.extension.yoloDetection.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: true,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Keyword Risk Detector"
+        description="Keyword risk detector"
+        id="gui.extension.keywordRisk.title"
+      />
+    ),
+    extensionId: "keywordRisk",
+    collaborator: "Andrew Yang",
+    iconURL: keywordRiskImage,
+    insetIconURL: keywordRiskIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Score messages with keyword features learned from labeled examples, e.g. to spot scam texts."
+        description="Keyword feature risk scoring, e.g. scam message detection."
+        id="gui.extension.keywordRisk.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
 ];
 export { extensions };
 export default extensions;
