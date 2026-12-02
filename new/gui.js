@@ -74184,7 +74184,6 @@ const builtinExtensions = {
   tm2scratch: () => __webpack_require__(/*! ../extensions/scratch3_tm2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_tm2scratch/index.js"),
   facemesh2scratch: () => __webpack_require__(/*! ../extensions/scratch3_facemesh2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_facemesh2scratch/index.js"),
   handpose2scratch: () => __webpack_require__(/*! ../extensions/scratch3_handpose2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_handpose2scratch/index.js"),
-  ic2scratch: () => __webpack_require__(/*! ../extensions/scratch3_ic2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_ic2scratch/index.js"),
   microbitMore: () => __webpack_require__(/*! ../extensions/scratch3_microbitMore */ "./node_modules/scratch-vm/src/extensions/scratch3_microbitMore/index.js"),
   webserialArduino: () => __webpack_require__(/*! ../extensions/scratch3_webserialArduino */ "./node_modules/scratch-vm/src/extensions/scratch3_webserialArduino/index.js"),
   webserialEsp: () => __webpack_require__(/*! ../extensions/scratch3_webserialEsp8266 */ "./node_modules/scratch-vm/src/extensions/scratch3_webserialEsp8266/index.js"),
@@ -91827,372 +91826,6 @@ class Scratch3Handpose2ScratchBlocks {
   }
 }
 module.exports = Scratch3Handpose2ScratchBlocks;
-
-/***/ },
-
-/***/ "./node_modules/scratch-vm/src/extensions/scratch3_ic2scratch/index.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_ic2scratch/index.js ***!
-  \*****************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
-
-const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
-const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
-const Cast = __webpack_require__(/*! ../../util/cast */ "./node_modules/scratch-vm/src/util/cast.js");
-const log = __webpack_require__(/*! ../../util/log */ "./node_modules/scratch-vm/src/util/log.js");
-const ml5 = __webpack_require__(/*! ml5 */ "./node_modules/ml5/dist/ml5.min.js");
-const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const HAT_TIMEOUT = 100;
-const blockIconURI = 'data:image/png;base64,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';
-const Message = {
-  when_received_block: {
-    'ja': '認識の候補を受け取ったとき',
-    'ja-Hira': 'にんしきのこうほをうけとったとき',
-    'en': 'when received classification candidates',
-    'zh-cn': '收到分类结果时',
-    'zh-tw': '收到分類結果時'
-  },
-  result1: {
-    'ja': '候補1',
-    'ja-Hira': 'こうほ1',
-    'en': 'candidate1',
-    'zh-cn': '结果1',
-    'zh-tw': '結果1'
-  },
-  result2: {
-    'ja': '候補2',
-    'ja-Hira': 'こうほ2',
-    'en': 'candidate2',
-    'zh-cn': '结果2',
-    'zh-tw': '結果2'
-  },
-  result3: {
-    'ja': '候補3',
-    'ja-Hira': 'こうほ3',
-    'en': 'candidate3',
-    'zh-cn': '结果3',
-    'zh-tw': '結果3'
-  },
-  confidence1: {
-    'ja': '確信度1',
-    'ja-Hira': 'かくしんど1',
-    'en': 'confidence1',
-    'zh-cn': '置信度1',
-    'zh-tw': '置信度1'
-  },
-  confidence2: {
-    'ja': '確信度2',
-    'ja-Hira': 'かくしんど2',
-    'en': 'confidence2',
-    'zh-cn': '置信度2',
-    'zh-tw': '置信度2'
-  },
-  confidence3: {
-    'ja': '確信度3',
-    'ja-Hira': 'かくしんど3',
-    'en': 'confidence3',
-    'zh-cn': '置信度3',
-    'zh-tw': '置信度3'
-  },
-  toggle_classification: {
-    'ja': '画像認識を[CLASSIFICATION_STATE]にする',
-    'ja-Hira': 'がぞうにんしきを[CLASSIFICATION_STATE]にする',
-    'en': 'turn classification [CLASSIFICATION_STATE]',
-    'zh-cn': '[CLASSIFICATION_STATE]分类',
-    'zh-tw': '[CLASSIFICATION_STATE]分類'
-  },
-  set_classification_interval: {
-    'ja': '画像認識を[CLASSIFICATION_INTERVAL]秒間に1回行う',
-    'ja-Hira': 'がぞうにんしきを[CLASSIFICATION_INTERVAL]びょうかんに1かいおこなう',
-    'en': 'Classify once every [CLASSIFICATION_INTERVAL] seconds',
-    'zh-cn': '每隔[CLASSIFICATION_INTERVAL]秒标记一次',
-    'zh-tw': '每隔[CLASSIFICATION_INTERVAL]秒標記一次'
-  },
-  video_toggle: {
-    'ja': 'ビデオを[VIDEO_STATE]にする',
-    'ja-Hira': 'ビデオを[VIDEO_STATE]にする',
-    'en': 'turn video [VIDEO_STATE]',
-    'zh-cn': '[VIDEO_STATE]摄像头',
-    'zh-tw': '[VIDEO_STATE]攝像頭'
-  },
-  on: {
-    'ja': '入',
-    'ja-Hira': 'いり',
-    'en': 'on',
-    'zh-cn': '开启',
-    'zh-tw': '開啟'
-  },
-  off: {
-    'ja': '切',
-    'ja-Hira': 'きり',
-    'en': 'off',
-    'zh-cn': '关闭',
-    'zh-tw': '關閉'
-  },
-  video_on_flipped: {
-    'ja': '左右反転',
-    'ja-Hira': 'さゆうはんてん',
-    'en': 'on flipped',
-    'zh-cn': '镜像开启',
-    'zh-tw': '鏡像開啟'
-  }
-};
-const AvailableLocales = ['en', 'ja', 'ja-Hira', 'zh-cn', 'zh-tw'];
-class Scratch3ImageClassifierBlocks {
-  constructor(runtime) {
-    this.runtime = runtime;
-    this.when_received = false;
-    this.results = [];
-    this.locale = this.setLocale();
-    this.blockClickedAt = null;
-    this.interval = 1000;
-    this.detect = () => {
-      this.video = this.runtime.ioDevices.video.provider.video;
-      this.classifier = ml5.imageClassifier('MobileNet', () => {
-        console.log('Model Loaded!');
-        this.timer = setInterval(() => {
-          this.classify();
-        }, this.interval);
-      });
-    };
-    this.runtime.ioDevices.video.enableVideo().then(this.detect);
-  }
-  getInfo() {
-    this.locale = this.setLocale();
-    return {
-      id: 'ic2scratch',
-      name: 'ic2scratch',
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'getResult1',
-        text: Message.result1[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'getResult2',
-        text: Message.result2[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'getResult3',
-        text: Message.result3[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'getConfidence1',
-        text: Message.confidence1[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'getConfidence2',
-        text: Message.confidence2[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'getConfidence3',
-        text: Message.confidence3[this.locale],
-        blockType: BlockType.REPORTER
-      }, {
-        opcode: 'whenReceived',
-        text: Message.when_received_block[this.locale],
-        blockType: BlockType.HAT
-      }, {
-        opcode: 'toggleClassification',
-        text: Message.toggle_classification[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          CLASSIFICATION_STATE: {
-            type: ArgumentType.STRING,
-            menu: 'classification_menu',
-            defaultValue: 'off'
-          }
-        }
-      }, {
-        opcode: 'setClassificationInterval',
-        text: Message.set_classification_interval[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          CLASSIFICATION_INTERVAL: {
-            type: ArgumentType.STRING,
-            menu: 'classification_interval_menu',
-            defaultValue: '1'
-          }
-        }
-      }, {
-        opcode: 'videoToggle',
-        text: Message.video_toggle[this.locale],
-        blockType: BlockType.COMMAND,
-        arguments: {
-          VIDEO_STATE: {
-            type: ArgumentType.STRING,
-            menu: 'video_menu',
-            defaultValue: 'off'
-          }
-        }
-      }, {
-        opcode: 'setVideoTransparency',
-        text: formatMessage({
-          id: 'videoSensing.setVideoTransparency',
-          default: 'set video transparency to [TRANSPARENCY]',
-          description: 'Controls transparency of the video preview layer'
-        }),
-        arguments: {
-          TRANSPARENCY: {
-            type: ArgumentType.NUMBER,
-            defaultValue: 50
-          }
-        }
-      }],
-      menus: {
-        video_menu: this.getVideoMenu(),
-        classification_interval_menu: this.getClassificationIntervalMenu(),
-        classification_menu: this.getClassificationMenu()
-      }
-    };
-  }
-  getResult1() {
-    return this.results[0]['label'];
-  }
-  getResult2() {
-    return this.results[1]['label'];
-  }
-  getResult3() {
-    return this.results[2]['label'];
-  }
-  getConfidence1() {
-    return this.results[0]['confidence'];
-  }
-  getConfidence2() {
-    return this.results[1]['confidence'];
-  }
-  getConfidence3() {
-    return this.results[2]['confidence'];
-  }
-  whenReceived(args) {
-    if (this.when_received) {
-      setTimeout(() => {
-        this.when_received = false;
-      }, HAT_TIMEOUT);
-      return true;
-    }
-    return false;
-  }
-  toggleClassification(args) {
-    if (this.actionRepeated()) {
-      return;
-    }
-    ;
-    let state = args.CLASSIFICATION_STATE;
-    if (this.timer) {
-      clearTimeout(this.timer);
-    }
-    if (state === 'on') {
-      this.timer = setInterval(() => {
-        this.classify();
-      }, this.interval);
-    }
-  }
-  setClassificationInterval(args) {
-    if (this.actionRepeated()) {
-      return;
-    }
-    ;
-    if (this.timer) {
-      clearTimeout(this.timer);
-    }
-    this.interval = args.CLASSIFICATION_INTERVAL * 1000;
-    this.timer = setInterval(() => {
-      this.classify();
-    }, this.interval);
-  }
-  videoToggle(args) {
-    if (this.actionRepeated()) {
-      return;
-    }
-    ;
-    let state = args.VIDEO_STATE;
-    if (state === 'off') {
-      this.runtime.ioDevices.video.disableVideo();
-    } else {
-      this.runtime.ioDevices.video.enableVideo().then(this.detect);
-      this.runtime.ioDevices.video.mirror = state === "on";
-    }
-  }
-
-  /**
-   * A scratch command block handle that configures the video preview's
-   * transparency from passed arguments.
-   * @param {object} args - the block arguments
-   * @param {number} args.TRANSPARENCY - the transparency to set the video
-   *   preview to
-   */
-  setVideoTransparency(args) {
-    const transparency = Cast.toNumber(args.TRANSPARENCY);
-    this.globalVideoTransparency = transparency;
-    this.runtime.ioDevices.video.setPreviewGhost(transparency);
-  }
-  classify() {
-    this.classifier.classify(this.video, (err, results) => {
-      if (err) {
-        console.error(err);
-      } else {
-        this.when_received = true;
-        this.results = results;
-      }
-    });
-  }
-  actionRepeated() {
-    let currentTime = Date.now();
-    if (this.blockClickedAt && this.blockClickedAt + 250 > currentTime) {
-      console.log('Please do not repeat trigerring this block.');
-      this.blockClickedAt = currentTime;
-      return true;
-    } else {
-      this.blockClickedAt = currentTime;
-      return false;
-    }
-  }
-  getVideoMenu() {
-    return [{
-      text: Message.off[this.locale],
-      value: 'off'
-    }, {
-      text: Message.on[this.locale],
-      value: 'on'
-    }, {
-      text: Message.video_on_flipped[this.locale],
-      value: 'on-flipped'
-    }];
-  }
-  getClassificationIntervalMenu() {
-    return [{
-      text: '5',
-      value: '5'
-    }, {
-      text: '2',
-      value: '2'
-    }, {
-      text: '1',
-      value: '1'
-    }, {
-      text: '0.5',
-      value: '0.5'
-    }];
-  }
-  getClassificationMenu() {
-    return [{
-      text: Message.off[this.locale],
-      value: 'off'
-    }, {
-      text: Message.on[this.locale],
-      value: 'on'
-    }];
-  }
-  setLocale() {
-    let locale = formatMessage.setup().locale;
-    if (AvailableLocales.includes(locale)) {
-      return locale;
-    } else {
-      return 'en';
-    }
-  }
-}
-module.exports = Scratch3ImageClassifierBlocks;
 
 /***/ },
 
@@ -167621,40 +167254,38 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _facemesh2scratch_facemesh2scratch_small_png__WEBPACK_IMPORTED_MODULE_78__ = __webpack_require__(/*! ./facemesh2scratch/facemesh2scratch-small.png */ "./src/lib/libraries/extensions/facemesh2scratch/facemesh2scratch-small.png");
 /* harmony import */ var _handpose2scratch_handpose2scratch_png__WEBPACK_IMPORTED_MODULE_79__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch.png");
 /* harmony import */ var _handpose2scratch_handpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_80__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch-small.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch-small.png");
-/* harmony import */ var _ic2scratch_ic2scratch_png__WEBPACK_IMPORTED_MODULE_81__ = __webpack_require__(/*! ./ic2scratch/ic2scratch.png */ "./src/lib/libraries/extensions/ic2scratch/ic2scratch.png");
-/* harmony import */ var _ic2scratch_ic2scratch_small_png__WEBPACK_IMPORTED_MODULE_82__ = __webpack_require__(/*! ./ic2scratch/ic2scratch-small.png */ "./src/lib/libraries/extensions/ic2scratch/ic2scratch-small.png");
-/* harmony import */ var _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_83__ = __webpack_require__(/*! ./microbitMore/entry-icon.png */ "./src/lib/libraries/extensions/microbitMore/entry-icon.png");
-/* harmony import */ var _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_84__ = __webpack_require__(/*! ./microbitMore/inset-icon.svg */ "./src/lib/libraries/extensions/microbitMore/inset-icon.svg");
-/* harmony import */ var _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_85__ = __webpack_require__(/*! ./microbitMore/connection-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-icon.svg");
-/* harmony import */ var _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_86__ = __webpack_require__(/*! ./microbitMore/connection-small-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-small-icon.svg");
-/* harmony import */ var _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_87__ = __webpack_require__(/*! ./webserialArduino/webserialArduino.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino.png");
-/* harmony import */ var _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_88__ = __webpack_require__(/*! ./webserialArduino/webserialArduino-small.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino-small.png");
-/* harmony import */ var _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_89__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp.png");
-/* harmony import */ var _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp-small.png");
-/* harmony import */ var _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_91__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp32.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp32.png");
-/* harmony import */ var _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_92__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp-small.png");
-/* harmony import */ var _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_93__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3.png");
-/* harmony import */ var _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_94__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3-small.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3-small.png");
-/* harmony import */ var _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_95__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard.png");
-/* harmony import */ var _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_96__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard-small.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard-small.png");
-/* harmony import */ var _webserialMicrobit_microbit_png__WEBPACK_IMPORTED_MODULE_97__ = __webpack_require__(/*! ./webserialMicrobit/microbit.png */ "./src/lib/libraries/extensions/webserialMicrobit/microbit.png");
-/* harmony import */ var _webserialMicrobit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_98__ = __webpack_require__(/*! ./webserialMicrobit/microbit-small.svg */ "./src/lib/libraries/extensions/webserialMicrobit/microbit-small.svg");
-/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_99__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697.png");
-/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_100__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697-small.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697-small.png");
-/* harmony import */ var _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_101__ = __webpack_require__(/*! ./textSentiment/textSentiment.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment.png");
-/* harmony import */ var _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_102__ = __webpack_require__(/*! ./textSentiment/textSentiment-small.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment-small.png");
-/* harmony import */ var _claude_claude_png__WEBPACK_IMPORTED_MODULE_103__ = __webpack_require__(/*! ./claude/claude.png */ "./src/lib/libraries/extensions/claude/claude.png");
-/* harmony import */ var _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_104__ = __webpack_require__(/*! ./claude/claude-small.svg */ "./src/lib/libraries/extensions/claude/claude-small.svg");
-/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion.png");
-/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion-small.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion-small.png");
-/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe.png */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe.png");
-/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe-small.svg */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe-small.svg");
-/* harmony import */ var _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(/*! ./decisionTree/decisionTree.png */ "./src/lib/libraries/extensions/decisionTree/decisionTree.png");
-/* harmony import */ var _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(/*! ./decisionTree/decisionTree-small.svg */ "./src/lib/libraries/extensions/decisionTree/decisionTree-small.svg");
-/* harmony import */ var _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_111__ = __webpack_require__(/*! ./yoloDetection/yoloDetection.png */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection.png");
-/* harmony import */ var _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_112__ = __webpack_require__(/*! ./yoloDetection/yoloDetection-small.svg */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection-small.svg");
-/* harmony import */ var _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_113__ = __webpack_require__(/*! ./keywordRisk/keywordRisk.png */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk.png");
-/* harmony import */ var _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_114__ = __webpack_require__(/*! ./keywordRisk/keywordRisk-small.svg */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk-small.svg");
+/* harmony import */ var _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_81__ = __webpack_require__(/*! ./microbitMore/entry-icon.png */ "./src/lib/libraries/extensions/microbitMore/entry-icon.png");
+/* harmony import */ var _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_82__ = __webpack_require__(/*! ./microbitMore/inset-icon.svg */ "./src/lib/libraries/extensions/microbitMore/inset-icon.svg");
+/* harmony import */ var _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_83__ = __webpack_require__(/*! ./microbitMore/connection-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-icon.svg");
+/* harmony import */ var _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_84__ = __webpack_require__(/*! ./microbitMore/connection-small-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-small-icon.svg");
+/* harmony import */ var _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_85__ = __webpack_require__(/*! ./webserialArduino/webserialArduino.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino.png");
+/* harmony import */ var _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_86__ = __webpack_require__(/*! ./webserialArduino/webserialArduino-small.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino-small.png");
+/* harmony import */ var _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_87__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp.png");
+/* harmony import */ var _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp-small.png");
+/* harmony import */ var _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_89__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp32.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp32.png");
+/* harmony import */ var _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp-small.png");
+/* harmony import */ var _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_91__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3.png");
+/* harmony import */ var _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_92__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3-small.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3-small.png");
+/* harmony import */ var _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_93__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard.png");
+/* harmony import */ var _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_94__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard-small.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard-small.png");
+/* harmony import */ var _webserialMicrobit_microbit_png__WEBPACK_IMPORTED_MODULE_95__ = __webpack_require__(/*! ./webserialMicrobit/microbit.png */ "./src/lib/libraries/extensions/webserialMicrobit/microbit.png");
+/* harmony import */ var _webserialMicrobit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_96__ = __webpack_require__(/*! ./webserialMicrobit/microbit-small.svg */ "./src/lib/libraries/extensions/webserialMicrobit/microbit-small.svg");
+/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_97__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697.png");
+/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_98__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697-small.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697-small.png");
+/* harmony import */ var _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_99__ = __webpack_require__(/*! ./textSentiment/textSentiment.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment.png");
+/* harmony import */ var _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_100__ = __webpack_require__(/*! ./textSentiment/textSentiment-small.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment-small.png");
+/* harmony import */ var _claude_claude_png__WEBPACK_IMPORTED_MODULE_101__ = __webpack_require__(/*! ./claude/claude.png */ "./src/lib/libraries/extensions/claude/claude.png");
+/* harmony import */ var _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_102__ = __webpack_require__(/*! ./claude/claude-small.svg */ "./src/lib/libraries/extensions/claude/claude-small.svg");
+/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_103__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion.png");
+/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_104__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion-small.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion-small.png");
+/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe.png */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe.png");
+/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe-small.svg */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe-small.svg");
+/* harmony import */ var _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(/*! ./decisionTree/decisionTree.png */ "./src/lib/libraries/extensions/decisionTree/decisionTree.png");
+/* harmony import */ var _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(/*! ./decisionTree/decisionTree-small.svg */ "./src/lib/libraries/extensions/decisionTree/decisionTree-small.svg");
+/* harmony import */ var _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(/*! ./yoloDetection/yoloDetection.png */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection.png");
+/* harmony import */ var _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(/*! ./yoloDetection/yoloDetection-small.svg */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection-small.svg");
+/* harmony import */ var _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_111__ = __webpack_require__(/*! ./keywordRisk/keywordRisk.png */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk.png");
+/* harmony import */ var _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_112__ = __webpack_require__(/*! ./keywordRisk/keywordRisk-small.svg */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk-small.svg");
 
 
 
@@ -167692,8 +167323,6 @@ __webpack_require__.r(__webpack_exports__);
 
 
 //osep add 
-
-
 
 
 
@@ -168278,8 +167907,8 @@ const translationMap = {
   name: "Web Serial Arduino",
   extensionId: "webserialArduino",
   collaborator: "estea chen",
-  iconURL: _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_87__,
-  insetIconURL: _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_88__,
+  iconURL: _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_85__,
+  insetIconURL: _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_86__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect Arudino and Google Chrome using Web Serial API.",
     id: "gui.extension.WebSerialArduino.description"
@@ -168293,8 +167922,8 @@ const translationMap = {
   name: "Web Serial ESP-8266",
   extensionId: "webserialEsp",
   collaborator: "estea chen",
-  iconURL: _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_89__,
-  insetIconURL: _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__,
+  iconURL: _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_87__,
+  insetIconURL: _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-8266 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp.description"
@@ -168308,8 +167937,8 @@ const translationMap = {
   name: "Web Serial ESP-32",
   extensionId: "webserialEsp32",
   collaborator: "estea chen",
-  iconURL: _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_91__,
-  insetIconURL: _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_92__,
+  iconURL: _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_89__,
+  insetIconURL: _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-32 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp32.description"
@@ -168323,8 +167952,8 @@ const translationMap = {
   name: "Web Serial ESP-32c3",
   extensionId: "webserialEsp32c3",
   collaborator: "estea chen",
-  iconURL: _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_93__,
-  insetIconURL: _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_94__,
+  iconURL: _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_91__,
+  insetIconURL: _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_92__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-32 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp32.description"
@@ -168338,8 +167967,8 @@ const translationMap = {
   name: "Web Serial PicoBoard",
   extensionId: "webserialPicoboard",
   collaborator: "estea chen",
-  iconURL: _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_95__,
-  insetIconURL: _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_96__,
+  iconURL: _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_93__,
+  insetIconURL: _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_94__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect PicoBoard and Google Chrome with Web Serial API.",
     id: "gui.extension.WebSerialPcoboard.description"
@@ -168354,8 +167983,8 @@ const translationMap = {
   extensionId: "microbitMore",
   //extensionURL: 'https://microbit-more.github.io/dist/microbitMore.mjs',
   collaborator: "Yengawa Lab",
-  iconURL: _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_83__,
-  insetIconURL: _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_84__,
+  iconURL: _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_81__,
+  insetIconURL: _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_82__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Play with all functions of micro:bit.",
     id: "gui.extension.microbitMore.description"
@@ -168366,8 +167995,8 @@ const translationMap = {
   internetConnectionRequired: false,
   launchPeripheralConnectionFlow: true,
   useAutoScan: false,
-  connectionIconURL: _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_85__,
-  connectionSmallIconURL: _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_86__,
+  connectionIconURL: _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_83__,
+  connectionSmallIconURL: _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_84__,
   get connectingMessage() {
     return formatMessage({
       defaultMessage: "Connecting",
@@ -168384,8 +168013,8 @@ const translationMap = {
   name: "Web Serial Linkit7697",
   extensionId: "webserialLinkit7697",
   collaborator: "estea chen",
-  iconURL: _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_99__,
-  insetIconURL: _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_100__,
+  iconURL: _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_97__,
+  insetIconURL: _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_98__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect Linkit7697 and Google Chrome using Web Serial API.",
     id: "gui.extension.WebSerialLinkit7697.description"
@@ -168512,40 +168141,6 @@ const translationMap = {
   bluetoothRequired: false,
   helpLink: 'https://champierre.github.io/handpose2scratch/'
 }, {
-  name: "ic2scratch",
-  extensionId: "ic2scratch",
-  collaborator: "champierre",
-  iconURL: _ic2scratch_ic2scratch_png__WEBPACK_IMPORTED_MODULE_81__,
-  insetIconURL: _ic2scratch_ic2scratch_small_png__WEBPACK_IMPORTED_MODULE_82__,
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Image Classifier Blocks.",
-    id: "gui.extension.ic2scratch.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  bluetoothRequired: false,
-  helpLink: 'https://github.com/champierre/ic2scratch'
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Face Expression Recogintion",
-    id: "gui.extension.faceExpressionRecogintion.title"
-  }),
-  extensionId: "faceExpressionRecogintion",
-  collaborator: "TYiC",
-  iconURL: _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_105__,
-  insetIconURL: _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_106__,
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Face Expression Recogintion",
-    id: "gui.extension.faceExpressionRecogintion.description"
-  }),
-  featured: true,
-  disabled: false,
-  // bluetoothRequired: false,
-  internetConnectionRequired: true,
-  // launchPeripheralConnectionFlow: false,
-  useAutoScan: false
-}, {
   name: "OpenAI",
   extensionId: "openai",
   collaborator: "estea chen",
@@ -168566,8 +168161,8 @@ const translationMap = {
   name: "Claude",
   extensionId: "claude",
   collaborator: "Andrew Yang",
-  iconURL: _claude_claude_png__WEBPACK_IMPORTED_MODULE_103__,
-  insetIconURL: _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_104__,
+  iconURL: _claude_claude_png__WEBPACK_IMPORTED_MODULE_101__,
+  insetIconURL: _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_102__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use Claude\u2019s models to process natural language.",
     id: "gui.extension.claude.description"
@@ -168621,8 +168216,8 @@ const translationMap = {
   }),
   extensionId: "textSentiment",
   collaborator: "TYiC",
-  iconURL: _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_101__,
-  insetIconURL: _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_102__,
+  iconURL: _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_99__,
+  insetIconURL: _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_100__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Text Sentiment.",
     id: "gui.extension.textSentiment.description"
@@ -168639,8 +168234,8 @@ const translationMap = {
   }),
   extensionId: "faceExpressionRecogintion",
   collaborator: "TYiC",
-  iconURL: _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_105__,
-  insetIconURL: _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_106__,
+  iconURL: _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_103__,
+  insetIconURL: _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_104__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Face Expression Recogintion",
     id: "gui.extension.faceExpressionRecogintion.description"
@@ -168658,8 +168253,8 @@ const translationMap = {
   }),
   extensionId: "faceExpressionMediapipe",
   collaborator: "Andrew Yang",
-  iconURL: _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_107__,
-  insetIconURL: _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_108__,
+  iconURL: _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_105__,
+  insetIconURL: _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_106__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Recognize facial expressions, face actions and head pose with MediaPipe.",
     id: "gui.extension.faceExpressionMediapipe.description"
@@ -168675,8 +168270,8 @@ const translationMap = {
   }),
   extensionId: "decisionTree",
   collaborator: "Andrew Yang",
-  iconURL: _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_109__,
-  insetIconURL: _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_110__,
+  iconURL: _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_107__,
+  insetIconURL: _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_108__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Train a decision tree from Google Sheets data, draw it and make predictions.",
     id: "gui.extension.decisionTree.description"
@@ -168692,8 +168287,8 @@ const translationMap = {
   }),
   extensionId: "yoloDetection",
   collaborator: "Andrew Yang",
-  iconURL: _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_111__,
-  insetIconURL: _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_112__,
+  iconURL: _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_109__,
+  insetIconURL: _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_110__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Detect people, animals and objects in images, the stage or the camera with YOLO.",
     id: "gui.extension.yoloDetection.description"
@@ -168709,8 +168304,8 @@ const translationMap = {
   }),
   extensionId: "keywordRisk",
   collaborator: "Andrew Yang",
-  iconURL: _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_113__,
-  insetIconURL: _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_114__,
+  iconURL: _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_111__,
+  insetIconURL: _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_112__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Score messages with keyword features learned from labeled examples, e.g. to spot scam texts.",
     id: "gui.extension.keywordRisk.description"
@@ -465818,12 +465413,9 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.tm2scratchblocks.description": "圖像與聲音辨識",
     "gui.extension.tmpose2scratchblocks.description":"辨識自己的姿勢",
     "gui.extension.facemesh2scratch.description": "臉網辨識",
-    "gui.extension.handpose2scratchblocks.description" : "手掌辨識",
-    "gui.extension.ic2scratch.description": "影像分類器",
+    "gui.extension.handpose2scratchblocks.description" : "手掌辨識",    
     "gui.extension.textSentiment.title":"文本情緒辨識",
     "gui.extension.textSentiment.description": "使用文本情緒模型，辨識文本是否為正面或負面情緒",
-    "gui.extension.faceExpressionRecogintion.description":"使用攝影機捕捉臉部表情，辨識情緒如開心、平靜、生氣等",
-    "gui.extension.faceExpressionRecogintion.title":"臉部表情辨識",
     "gui.extension.gasojson.description": "JSON 資料",
     "gui.extension.gasolass.description": "LASS 環境偵測",
     "gui.extension.gasoifttt.description": "IFTTT 符合什麼就執行什麼",
@@ -520418,28 +520010,6 @@ module.exports = __webpack_require__.p + "static/assets/handpose2scratch-small.b
 
 "use strict";
 module.exports = __webpack_require__.p + "static/assets/handpose2scratch.fa162a721d967dde7c30.png";
-
-/***/ },
-
-/***/ "./src/lib/libraries/extensions/ic2scratch/ic2scratch-small.png"
-/*!**********************************************************************!*\
-  !*** ./src/lib/libraries/extensions/ic2scratch/ic2scratch-small.png ***!
-  \**********************************************************************/
-(module) {
-
-"use strict";
-module.exports = "data:image/png;base64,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";
-
-/***/ },
-
-/***/ "./src/lib/libraries/extensions/ic2scratch/ic2scratch.png"
-/*!****************************************************************!*\
-  !*** ./src/lib/libraries/extensions/ic2scratch/ic2scratch.png ***!
-  \****************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
-
-"use strict";
-module.exports = __webpack_require__.p + "static/assets/ic2scratch.c3873a5cbd8b72047db7.png";
 
 /***/ },
 
