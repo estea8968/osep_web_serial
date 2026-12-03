@@ -74171,7 +74171,6 @@ const builtinExtensions = {
   urlTXT: () => __webpack_require__(/*! ../extensions/scratch3_urltxt */ "./node_modules/scratch-vm/src/extensions/scratch3_urltxt/index.js"),
   rwGoogle: () => __webpack_require__(/*! ../extensions/scratch3_rwgoogle */ "./node_modules/scratch-vm/src/extensions/scratch3_rwgoogle/index.js"),
   googleMap: () => __webpack_require__(/*! ../extensions/scratch3_googleMap */ "./node_modules/scratch-vm/src/extensions/scratch3_googleMap/index.js"),
-  dataMining: () => __webpack_require__(/*! ../extensions/scratch3_dataMining */ "./node_modules/scratch-vm/src/extensions/scratch3_dataMining/index.js"),
   gasoThingSpeak: () => __webpack_require__(/*! ../extensions/scratch3_thingspeak */ "./node_modules/scratch-vm/src/extensions/scratch3_thingspeak/index.js"),
   gasoIFTTT: () => __webpack_require__(/*! ../extensions/scratch3_ifttt */ "./node_modules/scratch-vm/src/extensions/scratch3_ifttt/index.js"),
   dataProcessing: () => __webpack_require__(/*! ../extensions/scratch3_dataProcessing */ "./node_modules/scratch-vm/src/extensions/scratch3_dataProcessing/index.js"),
@@ -77994,340 +77993,6 @@ const errors = {
 const error_prefix = {
   'en': 'Error: ',
   'zh-tw': '錯誤：'
-};
-
-/***/ },
-
-/***/ "./node_modules/scratch-vm/src/extensions/scratch3_dataMining/index.js"
-/*!*****************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_dataMining/index.js ***!
-  \*****************************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
-
-const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
-const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
-const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_dataMining/translation.js");
-const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-var KoleksiItemset = __webpack_require__(/*! simple-apriori/KoleksiItemset */ "./node_modules/simple-apriori/KoleksiItemset.js");
-var Itemset = __webpack_require__(/*! simple-apriori/Itemset.js */ "./node_modules/simple-apriori/Itemset.js");
-//var Apriori = require('simple-apriori/Apriori');
-
-var DecisionTree = __webpack_require__(/*! decision-tree */ "./node_modules/decision-tree/lib/decision-tree.js");
-const menuIconURI = null;
-const blockIconURI = null;
-const defaultId = 'default';
-let theLocale = null;
-class dataMining {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    // communication related
-    this.comm = runtime.ioDevices.comm;
-    this.session = null;
-    this.runtime.registerPeripheralExtension('chart', this);
-    // session callbacks
-    this.reporter = null;
-    this.onmessage = this.onmessage.bind(this);
-    this.onclose = this.onclose.bind(this);
-    this.write = this.write.bind(this);
-    this.dataset; // 資料集資料
-    this.training_data; // 訓練資料
-    this.test_data; // 測試資料
-    this.featureColumn = []; // 特徵欄位
-    this.targetPredictionColumn; // 目標欄位
-    this.PredictionColumn = {}; // 預測欄位
-    this.predictedClassResults = ""; // 預測結果
-    this.dt; // 決策樹模型資料
-    this.treeJsonmodel; // 取得決策樹模型的樹狀結構
-  }
-  onclose() {
-    this.session = null;
-  }
-  write(data) {
-    let parser = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-    if (this.session) {
-      return new Promise(resolve => {
-        if (parser) {
-          this.reporter = {
-            parser,
-            resolve
-          };
-        }
-        this.session.write(data);
-      });
-    }
-  }
-  onmessage(data) {
-    const dataStr = this.decoder.decode(data);
-    this.lineBuffer += dataStr;
-    if (this.lineBuffer.indexOf('\n') !== -1) {
-      const lines = this.lineBuffer.split('\n');
-      this.lineBuffer = lines.pop();
-      for (const l of lines) {
-        if (this.reporter) {
-          const _this$reporter = this.reporter,
-            parser = _this$reporter.parser,
-            resolve = _this$reporter.resolve;
-          resolve(parser(l));
-        }
-      }
-    }
-  }
-  scan() {
-    this.comm.getDeviceList().then(result => {
-      this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
-    });
-  }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
-  }
-  getInfo() {
-    theLocale = this._setLocale();
-    return {
-      id: 'dataMining',
-      name: msg.title[theLocale],
-      color1: '#320A37',
-      color2: '#320A37',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
-      blocks: [{
-        opcode: 'setUpTheDataset',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          dataset: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.dataset[theLocale]
-          }
-        },
-        text: msg.setUpDataset[theLocale]
-      }, {
-        opcode: 'setUpData',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          trainingDataPercent: {
-            type: ArgumentType.STRING,
-            defaultValue: 70
-          },
-          testDataPercent: {
-            type: ArgumentType.STRING,
-            defaultValue: 30
-          }
-        },
-        text: msg.setUpData[theLocale]
-      }, {
-        opcode: 'setFeatureColumns',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          column: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.column[theLocale]
-          }
-        },
-        text: msg.setFeatureColumns[theLocale]
-      }, {
-        opcode: 'setTargetPredictionColumn',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          column: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.column[theLocale]
-          }
-        },
-        text: msg.setTargetPredictionColumn[theLocale]
-      }, {
-        opcode: 'trainDecisionTreeModel',
-        blockType: BlockType.COMMAND,
-        text: msg.trainDecisionTreeModel[theLocale]
-      }, {
-        opcode: 'visualizeDecisionTree',
-        blockType: BlockType.COMMAND,
-        text: msg.visualizeDecisionTree[theLocale]
-      },
-      // {
-      //     opcode: 'evaluateDecisionTreeModel',
-      //     blockType: BlockType.COMMAND,
-      //     text: msg.evaluateDecisionTreeModel[theLocale]
-      // },
-      {
-        opcode: 'correctRate',
-        blockType: BlockType.REPORTER,
-        text: msg.correctRate[theLocale]
-      }, '---', {
-        opcode: 'setForecastField',
-        blockType: BlockType.COMMAND,
-        arguments: {
-          column: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.column[theLocale]
-          },
-          value: {
-            type: ArgumentType.STRING,
-            defaultValue: msg.value[theLocale]
-          }
-        },
-        text: msg.setForecastField[theLocale]
-      }, {
-        opcode: 'predictedClass',
-        blockType: BlockType.COMMAND,
-        text: msg.predictedClass[theLocale]
-      }, {
-        opcode: 'forecastResult',
-        blockType: BlockType.REPORTER,
-        text: msg.forecastResult[theLocale]
-      }]
-    };
-  }
-  setUpTheDataset(args) {
-    this.dataset = JSON.parse(args.dataset);
-    this.featureColumn = [];
-  }
-  setUpData(args) {
-    var trainingDataPercent = args.trainingDataPercent;
-    var seventyPercentIndex = Math.floor(this.dataset.length * (trainingDataPercent / 100));
-    this.training_data = this.dataset.slice(0, seventyPercentIndex);
-    this.test_data = this.dataset.slice(seventyPercentIndex);
-  }
-  setFeatureColumns(args) {
-    this.featureColumn = this.featureColumn.concat(args.column);
-  }
-  setTargetPredictionColumn(args) {
-    this.targetPredictionColumn = args.column;
-  }
-  trainDecisionTreeModel(args) {
-    var class_name = this.targetPredictionColumn;
-    var features = this.featureColumn;
-    this.dt = new DecisionTree(class_name, features);
-    this.dt.train(this.training_data);
-    this.treeJson = this.dt.toJSON();
-    this.treeJsonmodel = this.treeJson.model;
-    console.log(this.treeJsonmodel);
-  }
-  visualizeDecisionTree(args) {
-    var width = screen.width / 2;
-    var height = screen.height / 2;
-    var dataMiningWindow = window.open('', '資料探勘擴充功能', 'width=' + width + ', height=' + height + ', toolbar=no, scrollbars=no, menubar=no, name=no, status=no');
-    var treeJsonmodel = JSON.stringify(this.treeJsonmodel);
-    dataMiningWindow.document.write("\n        <head>\n          <meta charset=\"UTF-8\">\n          <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n          <title>Responsive D3 Canvas</title>\n          <script src=\"https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js\"\n                  integrity=\"sha512-M7nHCiNUOwFt6Us3r8alutZLm9qMt4s9951uo8jqO4UwJ1hziseL6O3ndFyigx6+LREfZqnhHxYjKRJ8ZQ69DQ==\"\n                  crossorigin=\"anonymous\" referrerpolicy=\"no-referrer\"></script>\n          <style>\n            html, body, svg { height: 100%; }\n            line { stroke: red; }\n            path { stroke: green; fill: none; stroke-width: 2px; }\n            g.group0 path,g.group0 circle { stroke: red; fill: none; }\n            g.hidden line,g.hidden path { display: none; }\n            g.tick line { stroke: blue; }\n            g.tick text { font-size: 12px; fill: purple; }\n          </style>\n        </head>\n\n        <body>\n        \n            <script>\n\n            function clearCanvas() { d3.select(\"svg\").remove(); }\n            \n            var data = ".concat(treeJsonmodel, ";\n            \n            function buildTreeWithRoot(rootNode) {\n                var treeData = [];\n                var root = { name: rootNode.name, type: rootNode.type, val: undefined, depth: 0, parent: null };\n                treeData.push(root);\n            \n                function buildTree(node, parent, depth) {\n                    if (node.vals) {\n                        node.vals.forEach(function (child) {\n                        var newNode = { name: child.name, type: child.type, val: child.child.val, depth: depth, parent: parent };\n                        treeData.push(newNode);\n                        if (child.child.vals) { buildTree(child.child, newNode, depth + 1); }\n                        });\n                    }\n                }\n            \n                buildTree(rootNode, root, 1);\n                return treeData;\n            }\n            \n            function showChart() {\n                clearCanvas();\n            \n                var treeData = buildTreeWithRoot(data);\n                console.log(treeData);\n            \n                var width = window.innerWidth;\n                var height = window.innerHeight;\n                var margin = { left: 100, right: 50, top: 100, bottom: 50 };\n            \n                var svg = d3.select('body').append('svg')\n                .attr('width', '100%')\n                .attr('height', '100%')\n                .attr('viewBox', '0 0 ' + width + ' ' + height)\n                .attr('preserveAspectRatio', 'xMidYMid meet');\n            \n                var chartGroup = svg.append('g').attr('transform', 'translate(' + margin.left + ', ' + margin.top + ')');\n            \n                var treeLayout = d3.tree().size([width - 100, height - 200]);\n            \n                var root = d3.stratify()\n                .id(function (d) { return d.name; })\n                .parentId(function (d) { return d.parent ? d.parent.name : null; })\n                (treeData);\n            \n                var tree = treeLayout(root);\n            \n                var links = chartGroup.selectAll(\".link\")\n                .data(tree.links())\n                .enter().append(\"line\")\n                .attr(\"class\", \"link\")\n                .attr(\"x1\", function (d) { return d.source.x; })\n                .attr(\"y1\", function (d) { return d.source.y; })\n                .attr(\"x2\", function (d) { return d.target.x; })\n                .attr(\"y2\", function (d) { return d.target.y; });\n            \n                var nodes = chartGroup.selectAll(\".node\")\n                .data(tree.descendants())\n                .enter().append(\"circle\")\n                .attr(\"class\", \"node\")\n                .attr(\"cx\", function (d) { return d.x; })\n                .attr(\"cy\", function (d) { return d.y; })\n                .attr(\"r\", 10);\n            \n                var labels = chartGroup.selectAll(\".label\")\n                    .data(tree.descendants())\n                    .enter().append(\"text\")\n                    .attr(\"class\", \"label\")\n                    .attr(\"x\", function (d, i) {\n                        if (i == 0) { return d.x - 10; }\n                        else { return d.x - 30; }\n                    })\n                    .attr(\"y\", function (d, i) {\n                        if (i == 0) { return d.y - 20; }\n                        else { return d.y + 20; }\n                    })\n                    .text(function (d) {\n                        if (d.data.val != undefined) { return d.data.name + '(' + d.data.val + ')'; }\n                        else { return d.data.name; }\n                    });\n                }\n            \n                showChart();\n            \n                window.addEventListener('resize', function () { showChart(); });\n            \n            </script>\n        \n        </body>        \n        "));
-  }
-  correctRate(args) {
-    if (this.treeJsonmodel === undefined) return "";else return (this.treeJsonmodel.gain * 100).toFixed(2);
-  }
-
-  // evaluateDecisionTreeModel(args) {
-  //     var accuracy = this.dt.evaluate(this.test_data);
-  //     console.log("accuracy：",accuracy);
-  // }
-
-  setForecastField(args) {
-    var column = args.column;
-    var value = args.value;
-    this.PredictionColumn[column] = value;
-  }
-  predictedClass(args) {
-    this.predictedClassResults = this.dt.predict(this.PredictionColumn);
-    this.PredictionColumn = {};
-  }
-  forecastResult(args) {
-    return this.predictedClassResults;
-  }
-}
-module.exports = dataMining;
-
-/***/ },
-
-/***/ "./node_modules/scratch-vm/src/extensions/scratch3_dataMining/translation.js"
-/*!***********************************************************************************!*\
-  !*** ./node_modules/scratch-vm/src/extensions/scratch3_dataMining/translation.js ***!
-  \***********************************************************************************/
-(__unused_webpack_module, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   column: () => (/* binding */ column),
-/* harmony export */   correctRate: () => (/* binding */ correctRate),
-/* harmony export */   dataset: () => (/* binding */ dataset),
-/* harmony export */   evaluateDecisionTreeModel: () => (/* binding */ evaluateDecisionTreeModel),
-/* harmony export */   forecastResult: () => (/* binding */ forecastResult),
-/* harmony export */   predictedClass: () => (/* binding */ predictedClass),
-/* harmony export */   setFeatureColumns: () => (/* binding */ setFeatureColumns),
-/* harmony export */   setForecastField: () => (/* binding */ setForecastField),
-/* harmony export */   setTargetPredictionColumn: () => (/* binding */ setTargetPredictionColumn),
-/* harmony export */   setUpData: () => (/* binding */ setUpData),
-/* harmony export */   setUpDataset: () => (/* binding */ setUpDataset),
-/* harmony export */   title: () => (/* binding */ title),
-/* harmony export */   trainDecisionTreeModel: () => (/* binding */ trainDecisionTreeModel),
-/* harmony export */   value: () => (/* binding */ value),
-/* harmony export */   visualizeDecisionTree: () => (/* binding */ visualizeDecisionTree)
-/* harmony export */ });
-const title = {
-  'en': 'data mining',
-  'zh-tw': '資料探勘'
-};
-const setUpDataset = {
-  'en': 'set up the dataset [dataset]',
-  'zh-tw': '設定資料集[dataset]'
-};
-const setUpData = {
-  'en': 'Set training data [trainingDataPercent]% test data [testDataPercent]%',
-  'zh-tw': '設定訓練資料[trainingDataPercent]% 測試資料[testDataPercent]%'
-};
-const setFeatureColumns = {
-  'en': 'set the feature columns [column] ',
-  'zh-tw': '設定特徵欄位[column]'
-};
-const setTargetPredictionColumn = {
-  'en': 'set the target prediction column [column]',
-  'zh-tw': '設定預測目標欄位[column]'
-};
-const trainDecisionTreeModel = {
-  'en': 'train a decision tree model',
-  'zh-tw': '訓練決策樹模型'
-};
-const visualizeDecisionTree = {
-  'en': 'visualize the structure of the decision tree',
-  'zh-tw': '繪製決策樹的結構'
-};
-const setForecastField = {
-  'en': 'predicted value for column [column]: [value]',
-  'zh-tw': '預測欄位[column]值[value]'
-};
-const predictedClass = {
-  'en': 'predicted class',
-  'zh-tw': '預測類別標籤'
-};
-const forecastResult = {
-  'en': 'forecast result',
-  'zh-tw': '預測結果'
-};
-const correctRate = {
-  'en': 'correct rate',
-  'zh-tw': '正確率'
-};
-const evaluateDecisionTreeModel = {
-  'en': 'evaluate decision tree model',
-  'zh-tw': '評估決策樹模型'
-};
-const dataset = {
-  'en': 'dataset',
-  'zh-tw': '資料集'
-};
-const column = {
-  'en': 'column',
-  'zh-tw': '欄位名稱'
-};
-const value = {
-  'en': 'value',
-  'zh-tw': '資料值'
 };
 
 /***/ },
@@ -162356,75 +162021,73 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _rwgoogle_rwgoogle_png__WEBPACK_IMPORTED_MODULE_41__ = __webpack_require__(/*! ./rwgoogle/rwgoogle.png */ "./src/lib/libraries/extensions/rwgoogle/rwgoogle.png");
 /* harmony import */ var _googleMap_googleMap_png__WEBPACK_IMPORTED_MODULE_42__ = __webpack_require__(/*! ./googleMap/googleMap.png */ "./src/lib/libraries/extensions/googleMap/googleMap.png");
 /* harmony import */ var _googleMap_googleMap_small_png__WEBPACK_IMPORTED_MODULE_43__ = __webpack_require__(/*! ./googleMap/googleMap-small.png */ "./src/lib/libraries/extensions/googleMap/googleMap-small.png");
-/* harmony import */ var _dataMining_dataMining_png__WEBPACK_IMPORTED_MODULE_44__ = __webpack_require__(/*! ./dataMining/dataMining.png */ "./src/lib/libraries/extensions/dataMining/dataMining.png");
-/* harmony import */ var _dataMining_dataMining_small_png__WEBPACK_IMPORTED_MODULE_45__ = __webpack_require__(/*! ./dataMining/dataMining-small.png */ "./src/lib/libraries/extensions/dataMining/dataMining-small.png");
-/* harmony import */ var _rwgoogle_clound_small_png__WEBPACK_IMPORTED_MODULE_46__ = __webpack_require__(/*! ./rwgoogle/clound-small.png */ "./src/lib/libraries/extensions/rwgoogle/clound-small.png");
-/* harmony import */ var _qrcode_qrcode_png__WEBPACK_IMPORTED_MODULE_47__ = __webpack_require__(/*! ./qrcode/qrcode.png */ "./src/lib/libraries/extensions/qrcode/qrcode.png");
-/* harmony import */ var _qrcode_qrcode_small_svg__WEBPACK_IMPORTED_MODULE_48__ = __webpack_require__(/*! ./qrcode/qrcode-small.svg */ "./src/lib/libraries/extensions/qrcode/qrcode-small.svg");
-/* harmony import */ var _openai_openai_png__WEBPACK_IMPORTED_MODULE_49__ = __webpack_require__(/*! ./openai/openai.png */ "./src/lib/libraries/extensions/openai/openai.png");
-/* harmony import */ var _openai_openai_small_svg__WEBPACK_IMPORTED_MODULE_50__ = __webpack_require__(/*! ./openai/openai-small.svg */ "./src/lib/libraries/extensions/openai/openai-small.svg");
-/* harmony import */ var _gemini_gemini_png__WEBPACK_IMPORTED_MODULE_51__ = __webpack_require__(/*! ./gemini/gemini.png */ "./src/lib/libraries/extensions/gemini/gemini.png");
-/* harmony import */ var _gemini_gemini_small_svg__WEBPACK_IMPORTED_MODULE_52__ = __webpack_require__(/*! ./gemini/gemini-small.svg */ "./src/lib/libraries/extensions/gemini/gemini-small.svg");
-/* harmony import */ var _llmstudio_llmstudio_svg__WEBPACK_IMPORTED_MODULE_53__ = __webpack_require__(/*! ./llmstudio/llmstudio.svg */ "./src/lib/libraries/extensions/llmstudio/llmstudio.svg");
-/* harmony import */ var _llmstudio_llmstudio_small_png__WEBPACK_IMPORTED_MODULE_54__ = __webpack_require__(/*! ./llmstudio/llmstudio-small.png */ "./src/lib/libraries/extensions/llmstudio/llmstudio-small.png");
-/* harmony import */ var _ifttt_ifttt_png__WEBPACK_IMPORTED_MODULE_55__ = __webpack_require__(/*! ./ifttt/ifttt.png */ "./src/lib/libraries/extensions/ifttt/ifttt.png");
-/* harmony import */ var _ifttt_clound_small_png__WEBPACK_IMPORTED_MODULE_56__ = __webpack_require__(/*! ./ifttt/clound-small.png */ "./src/lib/libraries/extensions/ifttt/clound-small.png");
-/* harmony import */ var _thingspeak_thingspeak_png__WEBPACK_IMPORTED_MODULE_57__ = __webpack_require__(/*! ./thingspeak/thingspeak.png */ "./src/lib/libraries/extensions/thingspeak/thingspeak.png");
-/* harmony import */ var _thingspeak_clound_small_png__WEBPACK_IMPORTED_MODULE_58__ = __webpack_require__(/*! ./thingspeak/clound-small.png */ "./src/lib/libraries/extensions/thingspeak/clound-small.png");
-/* harmony import */ var _dataProcessing_dataProcessing_png__WEBPACK_IMPORTED_MODULE_59__ = __webpack_require__(/*! ./dataProcessing/dataProcessing.png */ "./src/lib/libraries/extensions/dataProcessing/dataProcessing.png");
-/* harmony import */ var _dataProcessing_dataProcessing_small_png__WEBPACK_IMPORTED_MODULE_60__ = __webpack_require__(/*! ./dataProcessing/dataProcessing-small.png */ "./src/lib/libraries/extensions/dataProcessing/dataProcessing-small.png");
-/* harmony import */ var _telegrambot_telegrambot_svg__WEBPACK_IMPORTED_MODULE_61__ = __webpack_require__(/*! ./telegrambot/telegrambot.svg */ "./src/lib/libraries/extensions/telegrambot/telegrambot.svg");
-/* harmony import */ var _telegrambot_telegrambot_small_svg__WEBPACK_IMPORTED_MODULE_62__ = __webpack_require__(/*! ./telegrambot/telegrambot_small.svg */ "./src/lib/libraries/extensions/telegrambot/telegrambot_small.svg");
-/* harmony import */ var _pushnotifyapi_pushnotifyapi_svg__WEBPACK_IMPORTED_MODULE_63__ = __webpack_require__(/*! ./pushnotifyapi/pushnotifyapi.svg */ "./src/lib/libraries/extensions/pushnotifyapi/pushnotifyapi.svg");
-/* harmony import */ var _pushnotifyapi_pushnotifyapi_small_png__WEBPACK_IMPORTED_MODULE_64__ = __webpack_require__(/*! ./pushnotifyapi/pushnotifyapi_small.png */ "./src/lib/libraries/extensions/pushnotifyapi/pushnotifyapi_small.png");
-/* harmony import */ var _chart_chart_png__WEBPACK_IMPORTED_MODULE_65__ = __webpack_require__(/*! ./chart/chart.png */ "./src/lib/libraries/extensions/chart/chart.png");
-/* harmony import */ var _chart_chart_small_png__WEBPACK_IMPORTED_MODULE_66__ = __webpack_require__(/*! ./chart/chart-small.png */ "./src/lib/libraries/extensions/chart/chart-small.png");
-/* harmony import */ var _stockInfo_stockInfo_png__WEBPACK_IMPORTED_MODULE_67__ = __webpack_require__(/*! ./stockInfo/stockInfo.png */ "./src/lib/libraries/extensions/stockInfo/stockInfo.png");
-/* harmony import */ var _stockInfo_stockInfo_small_png__WEBPACK_IMPORTED_MODULE_68__ = __webpack_require__(/*! ./stockInfo/stockInfo-small.png */ "./src/lib/libraries/extensions/stockInfo/stockInfo-small.png");
-/* harmony import */ var _ml2scratch_ml2scratch_png__WEBPACK_IMPORTED_MODULE_69__ = __webpack_require__(/*! ./ml2scratch/ml2scratch.png */ "./src/lib/libraries/extensions/ml2scratch/ml2scratch.png");
-/* harmony import */ var _ml2scratch_ml2scratch_small_png__WEBPACK_IMPORTED_MODULE_70__ = __webpack_require__(/*! ./ml2scratch/ml2scratch-small.png */ "./src/lib/libraries/extensions/ml2scratch/ml2scratch-small.png");
-/* harmony import */ var _posenet2scratch_posenet2scratch_png__WEBPACK_IMPORTED_MODULE_71__ = __webpack_require__(/*! ./posenet2scratch/posenet2scratch.png */ "./src/lib/libraries/extensions/posenet2scratch/posenet2scratch.png");
-/* harmony import */ var _posenet2scratch_posenet2scratch_small_png__WEBPACK_IMPORTED_MODULE_72__ = __webpack_require__(/*! ./posenet2scratch/posenet2scratch-small.png */ "./src/lib/libraries/extensions/posenet2scratch/posenet2scratch-small.png");
-/* harmony import */ var _tm2scratch_tm2scratch_png__WEBPACK_IMPORTED_MODULE_73__ = __webpack_require__(/*! ./tm2scratch/tm2scratch.png */ "./src/lib/libraries/extensions/tm2scratch/tm2scratch.png");
-/* harmony import */ var _tm2scratch_tm2scratch_small_png__WEBPACK_IMPORTED_MODULE_74__ = __webpack_require__(/*! ./tm2scratch/tm2scratch-small.png */ "./src/lib/libraries/extensions/tm2scratch/tm2scratch-small.png");
-/* harmony import */ var _tmpose2scratch_tmpose2scratch_png__WEBPACK_IMPORTED_MODULE_75__ = __webpack_require__(/*! ./tmpose2scratch/tmpose2scratch.png */ "./src/lib/libraries/extensions/tmpose2scratch/tmpose2scratch.png");
-/* harmony import */ var _tmpose2scratch_tmpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_76__ = __webpack_require__(/*! ./tmpose2scratch/tmpose2scratch-small.png */ "./src/lib/libraries/extensions/tmpose2scratch/tmpose2scratch-small.png");
-/* harmony import */ var _facemesh2scratch_facemesh2scratch_png__WEBPACK_IMPORTED_MODULE_77__ = __webpack_require__(/*! ./facemesh2scratch/facemesh2scratch.png */ "./src/lib/libraries/extensions/facemesh2scratch/facemesh2scratch.png");
-/* harmony import */ var _facemesh2scratch_facemesh2scratch_small_png__WEBPACK_IMPORTED_MODULE_78__ = __webpack_require__(/*! ./facemesh2scratch/facemesh2scratch-small.png */ "./src/lib/libraries/extensions/facemesh2scratch/facemesh2scratch-small.png");
-/* harmony import */ var _handpose2scratch_handpose2scratch_png__WEBPACK_IMPORTED_MODULE_79__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch.png");
-/* harmony import */ var _handpose2scratch_handpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_80__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch-small.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch-small.png");
-/* harmony import */ var _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_81__ = __webpack_require__(/*! ./microbitMore/entry-icon.png */ "./src/lib/libraries/extensions/microbitMore/entry-icon.png");
-/* harmony import */ var _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_82__ = __webpack_require__(/*! ./microbitMore/inset-icon.svg */ "./src/lib/libraries/extensions/microbitMore/inset-icon.svg");
-/* harmony import */ var _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_83__ = __webpack_require__(/*! ./microbitMore/connection-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-icon.svg");
-/* harmony import */ var _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_84__ = __webpack_require__(/*! ./microbitMore/connection-small-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-small-icon.svg");
-/* harmony import */ var _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_85__ = __webpack_require__(/*! ./webserialArduino/webserialArduino.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino.png");
-/* harmony import */ var _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_86__ = __webpack_require__(/*! ./webserialArduino/webserialArduino-small.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino-small.png");
-/* harmony import */ var _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_87__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp.png");
-/* harmony import */ var _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp-small.png");
-/* harmony import */ var _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_89__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp32.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp32.png");
-/* harmony import */ var _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp-small.png");
-/* harmony import */ var _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_91__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3.png");
-/* harmony import */ var _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_92__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3-small.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3-small.png");
-/* harmony import */ var _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_93__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard.png");
-/* harmony import */ var _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_94__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard-small.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard-small.png");
-/* harmony import */ var _webserialMicrobit_microbit_png__WEBPACK_IMPORTED_MODULE_95__ = __webpack_require__(/*! ./webserialMicrobit/microbit.png */ "./src/lib/libraries/extensions/webserialMicrobit/microbit.png");
-/* harmony import */ var _webserialMicrobit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_96__ = __webpack_require__(/*! ./webserialMicrobit/microbit-small.svg */ "./src/lib/libraries/extensions/webserialMicrobit/microbit-small.svg");
-/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_97__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697.png");
-/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_98__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697-small.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697-small.png");
-/* harmony import */ var _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_99__ = __webpack_require__(/*! ./textSentiment/textSentiment.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment.png");
-/* harmony import */ var _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_100__ = __webpack_require__(/*! ./textSentiment/textSentiment-small.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment-small.png");
-/* harmony import */ var _claude_claude_png__WEBPACK_IMPORTED_MODULE_101__ = __webpack_require__(/*! ./claude/claude.png */ "./src/lib/libraries/extensions/claude/claude.png");
-/* harmony import */ var _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_102__ = __webpack_require__(/*! ./claude/claude-small.svg */ "./src/lib/libraries/extensions/claude/claude-small.svg");
-/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_103__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion.png");
-/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_104__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion-small.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion-small.png");
-/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe.png */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe.png");
-/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe-small.svg */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe-small.svg");
-/* harmony import */ var _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(/*! ./decisionTree/decisionTree.png */ "./src/lib/libraries/extensions/decisionTree/decisionTree.png");
-/* harmony import */ var _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(/*! ./decisionTree/decisionTree-small.svg */ "./src/lib/libraries/extensions/decisionTree/decisionTree-small.svg");
-/* harmony import */ var _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(/*! ./yoloDetection/yoloDetection.png */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection.png");
-/* harmony import */ var _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(/*! ./yoloDetection/yoloDetection-small.svg */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection-small.svg");
-/* harmony import */ var _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_111__ = __webpack_require__(/*! ./keywordRisk/keywordRisk.png */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk.png");
-/* harmony import */ var _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_112__ = __webpack_require__(/*! ./keywordRisk/keywordRisk-small.svg */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk-small.svg");
+/* harmony import */ var _rwgoogle_clound_small_png__WEBPACK_IMPORTED_MODULE_44__ = __webpack_require__(/*! ./rwgoogle/clound-small.png */ "./src/lib/libraries/extensions/rwgoogle/clound-small.png");
+/* harmony import */ var _qrcode_qrcode_png__WEBPACK_IMPORTED_MODULE_45__ = __webpack_require__(/*! ./qrcode/qrcode.png */ "./src/lib/libraries/extensions/qrcode/qrcode.png");
+/* harmony import */ var _qrcode_qrcode_small_svg__WEBPACK_IMPORTED_MODULE_46__ = __webpack_require__(/*! ./qrcode/qrcode-small.svg */ "./src/lib/libraries/extensions/qrcode/qrcode-small.svg");
+/* harmony import */ var _openai_openai_png__WEBPACK_IMPORTED_MODULE_47__ = __webpack_require__(/*! ./openai/openai.png */ "./src/lib/libraries/extensions/openai/openai.png");
+/* harmony import */ var _openai_openai_small_svg__WEBPACK_IMPORTED_MODULE_48__ = __webpack_require__(/*! ./openai/openai-small.svg */ "./src/lib/libraries/extensions/openai/openai-small.svg");
+/* harmony import */ var _gemini_gemini_png__WEBPACK_IMPORTED_MODULE_49__ = __webpack_require__(/*! ./gemini/gemini.png */ "./src/lib/libraries/extensions/gemini/gemini.png");
+/* harmony import */ var _gemini_gemini_small_svg__WEBPACK_IMPORTED_MODULE_50__ = __webpack_require__(/*! ./gemini/gemini-small.svg */ "./src/lib/libraries/extensions/gemini/gemini-small.svg");
+/* harmony import */ var _llmstudio_llmstudio_svg__WEBPACK_IMPORTED_MODULE_51__ = __webpack_require__(/*! ./llmstudio/llmstudio.svg */ "./src/lib/libraries/extensions/llmstudio/llmstudio.svg");
+/* harmony import */ var _llmstudio_llmstudio_small_png__WEBPACK_IMPORTED_MODULE_52__ = __webpack_require__(/*! ./llmstudio/llmstudio-small.png */ "./src/lib/libraries/extensions/llmstudio/llmstudio-small.png");
+/* harmony import */ var _ifttt_ifttt_png__WEBPACK_IMPORTED_MODULE_53__ = __webpack_require__(/*! ./ifttt/ifttt.png */ "./src/lib/libraries/extensions/ifttt/ifttt.png");
+/* harmony import */ var _ifttt_clound_small_png__WEBPACK_IMPORTED_MODULE_54__ = __webpack_require__(/*! ./ifttt/clound-small.png */ "./src/lib/libraries/extensions/ifttt/clound-small.png");
+/* harmony import */ var _thingspeak_thingspeak_png__WEBPACK_IMPORTED_MODULE_55__ = __webpack_require__(/*! ./thingspeak/thingspeak.png */ "./src/lib/libraries/extensions/thingspeak/thingspeak.png");
+/* harmony import */ var _thingspeak_clound_small_png__WEBPACK_IMPORTED_MODULE_56__ = __webpack_require__(/*! ./thingspeak/clound-small.png */ "./src/lib/libraries/extensions/thingspeak/clound-small.png");
+/* harmony import */ var _dataProcessing_dataProcessing_png__WEBPACK_IMPORTED_MODULE_57__ = __webpack_require__(/*! ./dataProcessing/dataProcessing.png */ "./src/lib/libraries/extensions/dataProcessing/dataProcessing.png");
+/* harmony import */ var _dataProcessing_dataProcessing_small_png__WEBPACK_IMPORTED_MODULE_58__ = __webpack_require__(/*! ./dataProcessing/dataProcessing-small.png */ "./src/lib/libraries/extensions/dataProcessing/dataProcessing-small.png");
+/* harmony import */ var _telegrambot_telegrambot_svg__WEBPACK_IMPORTED_MODULE_59__ = __webpack_require__(/*! ./telegrambot/telegrambot.svg */ "./src/lib/libraries/extensions/telegrambot/telegrambot.svg");
+/* harmony import */ var _telegrambot_telegrambot_small_svg__WEBPACK_IMPORTED_MODULE_60__ = __webpack_require__(/*! ./telegrambot/telegrambot_small.svg */ "./src/lib/libraries/extensions/telegrambot/telegrambot_small.svg");
+/* harmony import */ var _pushnotifyapi_pushnotifyapi_svg__WEBPACK_IMPORTED_MODULE_61__ = __webpack_require__(/*! ./pushnotifyapi/pushnotifyapi.svg */ "./src/lib/libraries/extensions/pushnotifyapi/pushnotifyapi.svg");
+/* harmony import */ var _pushnotifyapi_pushnotifyapi_small_png__WEBPACK_IMPORTED_MODULE_62__ = __webpack_require__(/*! ./pushnotifyapi/pushnotifyapi_small.png */ "./src/lib/libraries/extensions/pushnotifyapi/pushnotifyapi_small.png");
+/* harmony import */ var _chart_chart_png__WEBPACK_IMPORTED_MODULE_63__ = __webpack_require__(/*! ./chart/chart.png */ "./src/lib/libraries/extensions/chart/chart.png");
+/* harmony import */ var _chart_chart_small_png__WEBPACK_IMPORTED_MODULE_64__ = __webpack_require__(/*! ./chart/chart-small.png */ "./src/lib/libraries/extensions/chart/chart-small.png");
+/* harmony import */ var _stockInfo_stockInfo_png__WEBPACK_IMPORTED_MODULE_65__ = __webpack_require__(/*! ./stockInfo/stockInfo.png */ "./src/lib/libraries/extensions/stockInfo/stockInfo.png");
+/* harmony import */ var _stockInfo_stockInfo_small_png__WEBPACK_IMPORTED_MODULE_66__ = __webpack_require__(/*! ./stockInfo/stockInfo-small.png */ "./src/lib/libraries/extensions/stockInfo/stockInfo-small.png");
+/* harmony import */ var _ml2scratch_ml2scratch_png__WEBPACK_IMPORTED_MODULE_67__ = __webpack_require__(/*! ./ml2scratch/ml2scratch.png */ "./src/lib/libraries/extensions/ml2scratch/ml2scratch.png");
+/* harmony import */ var _ml2scratch_ml2scratch_small_png__WEBPACK_IMPORTED_MODULE_68__ = __webpack_require__(/*! ./ml2scratch/ml2scratch-small.png */ "./src/lib/libraries/extensions/ml2scratch/ml2scratch-small.png");
+/* harmony import */ var _posenet2scratch_posenet2scratch_png__WEBPACK_IMPORTED_MODULE_69__ = __webpack_require__(/*! ./posenet2scratch/posenet2scratch.png */ "./src/lib/libraries/extensions/posenet2scratch/posenet2scratch.png");
+/* harmony import */ var _posenet2scratch_posenet2scratch_small_png__WEBPACK_IMPORTED_MODULE_70__ = __webpack_require__(/*! ./posenet2scratch/posenet2scratch-small.png */ "./src/lib/libraries/extensions/posenet2scratch/posenet2scratch-small.png");
+/* harmony import */ var _tm2scratch_tm2scratch_png__WEBPACK_IMPORTED_MODULE_71__ = __webpack_require__(/*! ./tm2scratch/tm2scratch.png */ "./src/lib/libraries/extensions/tm2scratch/tm2scratch.png");
+/* harmony import */ var _tm2scratch_tm2scratch_small_png__WEBPACK_IMPORTED_MODULE_72__ = __webpack_require__(/*! ./tm2scratch/tm2scratch-small.png */ "./src/lib/libraries/extensions/tm2scratch/tm2scratch-small.png");
+/* harmony import */ var _tmpose2scratch_tmpose2scratch_png__WEBPACK_IMPORTED_MODULE_73__ = __webpack_require__(/*! ./tmpose2scratch/tmpose2scratch.png */ "./src/lib/libraries/extensions/tmpose2scratch/tmpose2scratch.png");
+/* harmony import */ var _tmpose2scratch_tmpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_74__ = __webpack_require__(/*! ./tmpose2scratch/tmpose2scratch-small.png */ "./src/lib/libraries/extensions/tmpose2scratch/tmpose2scratch-small.png");
+/* harmony import */ var _facemesh2scratch_facemesh2scratch_png__WEBPACK_IMPORTED_MODULE_75__ = __webpack_require__(/*! ./facemesh2scratch/facemesh2scratch.png */ "./src/lib/libraries/extensions/facemesh2scratch/facemesh2scratch.png");
+/* harmony import */ var _facemesh2scratch_facemesh2scratch_small_png__WEBPACK_IMPORTED_MODULE_76__ = __webpack_require__(/*! ./facemesh2scratch/facemesh2scratch-small.png */ "./src/lib/libraries/extensions/facemesh2scratch/facemesh2scratch-small.png");
+/* harmony import */ var _handpose2scratch_handpose2scratch_png__WEBPACK_IMPORTED_MODULE_77__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch.png");
+/* harmony import */ var _handpose2scratch_handpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_78__ = __webpack_require__(/*! ./handpose2scratch/handpose2scratch-small.png */ "./src/lib/libraries/extensions/handpose2scratch/handpose2scratch-small.png");
+/* harmony import */ var _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_79__ = __webpack_require__(/*! ./microbitMore/entry-icon.png */ "./src/lib/libraries/extensions/microbitMore/entry-icon.png");
+/* harmony import */ var _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_80__ = __webpack_require__(/*! ./microbitMore/inset-icon.svg */ "./src/lib/libraries/extensions/microbitMore/inset-icon.svg");
+/* harmony import */ var _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_81__ = __webpack_require__(/*! ./microbitMore/connection-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-icon.svg");
+/* harmony import */ var _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_82__ = __webpack_require__(/*! ./microbitMore/connection-small-icon.svg */ "./src/lib/libraries/extensions/microbitMore/connection-small-icon.svg");
+/* harmony import */ var _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_83__ = __webpack_require__(/*! ./webserialArduino/webserialArduino.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino.png");
+/* harmony import */ var _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_84__ = __webpack_require__(/*! ./webserialArduino/webserialArduino-small.png */ "./src/lib/libraries/extensions/webserialArduino/webserialArduino-small.png");
+/* harmony import */ var _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_85__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp.png");
+/* harmony import */ var _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_86__ = __webpack_require__(/*! ./webserialEsp8266/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp8266/webserialEsp-small.png");
+/* harmony import */ var _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_87__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp32.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp32.png");
+/* harmony import */ var _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__ = __webpack_require__(/*! ./webserialEsp32/webserialEsp-small.png */ "./src/lib/libraries/extensions/webserialEsp32/webserialEsp-small.png");
+/* harmony import */ var _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_89__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3.png");
+/* harmony import */ var _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_90__ = __webpack_require__(/*! ./webserialEsp32c3/esp32c3-small.png */ "./src/lib/libraries/extensions/webserialEsp32c3/esp32c3-small.png");
+/* harmony import */ var _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_91__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard.png");
+/* harmony import */ var _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_92__ = __webpack_require__(/*! ./webserialPicoboard/webserialPicoboard-small.png */ "./src/lib/libraries/extensions/webserialPicoboard/webserialPicoboard-small.png");
+/* harmony import */ var _webserialMicrobit_microbit_png__WEBPACK_IMPORTED_MODULE_93__ = __webpack_require__(/*! ./webserialMicrobit/microbit.png */ "./src/lib/libraries/extensions/webserialMicrobit/microbit.png");
+/* harmony import */ var _webserialMicrobit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_94__ = __webpack_require__(/*! ./webserialMicrobit/microbit-small.svg */ "./src/lib/libraries/extensions/webserialMicrobit/microbit-small.svg");
+/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_95__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697.png");
+/* harmony import */ var _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_96__ = __webpack_require__(/*! ./webserialLinkit7697/webserialLinkit7697-small.png */ "./src/lib/libraries/extensions/webserialLinkit7697/webserialLinkit7697-small.png");
+/* harmony import */ var _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_97__ = __webpack_require__(/*! ./textSentiment/textSentiment.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment.png");
+/* harmony import */ var _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_98__ = __webpack_require__(/*! ./textSentiment/textSentiment-small.png */ "./src/lib/libraries/extensions/textSentiment/textSentiment-small.png");
+/* harmony import */ var _claude_claude_png__WEBPACK_IMPORTED_MODULE_99__ = __webpack_require__(/*! ./claude/claude.png */ "./src/lib/libraries/extensions/claude/claude.png");
+/* harmony import */ var _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_100__ = __webpack_require__(/*! ./claude/claude-small.svg */ "./src/lib/libraries/extensions/claude/claude-small.svg");
+/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_101__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion.png");
+/* harmony import */ var _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_102__ = __webpack_require__(/*! ./faceExpressionRecogintion/faceExpressionRecogintion-small.png */ "./src/lib/libraries/extensions/faceExpressionRecogintion/faceExpressionRecogintion-small.png");
+/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_103__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe.png */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe.png");
+/* harmony import */ var _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_104__ = __webpack_require__(/*! ./faceExpressionMediapipe/faceExpressionMediapipe-small.svg */ "./src/lib/libraries/extensions/faceExpressionMediapipe/faceExpressionMediapipe-small.svg");
+/* harmony import */ var _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_105__ = __webpack_require__(/*! ./decisionTree/decisionTree.png */ "./src/lib/libraries/extensions/decisionTree/decisionTree.png");
+/* harmony import */ var _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_106__ = __webpack_require__(/*! ./decisionTree/decisionTree-small.svg */ "./src/lib/libraries/extensions/decisionTree/decisionTree-small.svg");
+/* harmony import */ var _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_107__ = __webpack_require__(/*! ./yoloDetection/yoloDetection.png */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection.png");
+/* harmony import */ var _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_108__ = __webpack_require__(/*! ./yoloDetection/yoloDetection-small.svg */ "./src/lib/libraries/extensions/yoloDetection/yoloDetection-small.svg");
+/* harmony import */ var _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_109__ = __webpack_require__(/*! ./keywordRisk/keywordRisk.png */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk.png");
+/* harmony import */ var _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_110__ = __webpack_require__(/*! ./keywordRisk/keywordRisk-small.svg */ "./src/lib/libraries/extensions/keywordRisk/keywordRisk-small.svg");
 
 
 
@@ -162462,8 +162125,6 @@ __webpack_require__.r(__webpack_exports__);
 
 
 //osep add 
-
-
 
 
 
@@ -162766,8 +162427,8 @@ const translationMap = {
   }),
   extensionId: "chart",
   collaborator: "TYiC",
-  iconURL: _chart_chart_png__WEBPACK_IMPORTED_MODULE_65__,
-  insetIconURL: _chart_chart_small_png__WEBPACK_IMPORTED_MODULE_66__,
+  iconURL: _chart_chart_png__WEBPACK_IMPORTED_MODULE_63__,
+  insetIconURL: _chart_chart_small_png__WEBPACK_IMPORTED_MODULE_64__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Make charts to visualize data.",
     id: "gui.extension.chart.description"
@@ -162781,8 +162442,8 @@ const translationMap = {
   name: "IFTTT",
   extensionId: "gasoIFTTT",
   collaborator: "gasolin",
-  iconURL: _ifttt_ifttt_png__WEBPACK_IMPORTED_MODULE_55__,
-  insetIconURL: _ifttt_clound_small_png__WEBPACK_IMPORTED_MODULE_56__,
+  iconURL: _ifttt_ifttt_png__WEBPACK_IMPORTED_MODULE_53__,
+  insetIconURL: _ifttt_clound_small_png__WEBPACK_IMPORTED_MODULE_54__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "IFTTT Webhook",
     id: "gui.extension.gasoifttt.description"
@@ -162832,8 +162493,8 @@ const translationMap = {
   name: "ThingSpeak",
   extensionId: "gasoThingSpeak",
   collaborator: "gasolin",
-  iconURL: _thingspeak_thingspeak_png__WEBPACK_IMPORTED_MODULE_57__,
-  insetIconURL: _thingspeak_clound_small_png__WEBPACK_IMPORTED_MODULE_58__,
+  iconURL: _thingspeak_thingspeak_png__WEBPACK_IMPORTED_MODULE_55__,
+  insetIconURL: _thingspeak_clound_small_png__WEBPACK_IMPORTED_MODULE_56__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Send data to ThingSpeak.",
     id: "gui.extension.gasothingspeak.description"
@@ -162869,8 +162530,8 @@ const translationMap = {
   }),
   extensionId: "stockInfo",
   collaborator: "TYiC",
-  iconURL: _stockInfo_stockInfo_png__WEBPACK_IMPORTED_MODULE_67__,
-  insetIconURL: _stockInfo_stockInfo_small_png__WEBPACK_IMPORTED_MODULE_68__,
+  iconURL: _stockInfo_stockInfo_png__WEBPACK_IMPORTED_MODULE_65__,
+  insetIconURL: _stockInfo_stockInfo_small_png__WEBPACK_IMPORTED_MODULE_66__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Information about Taiwan Capitalization Weighted Stock Index (TAXIE).",
     id: "gui.extension.stockInfo.description"
@@ -162902,29 +162563,11 @@ const translationMap = {
   }),
   extensionId: "dataProcessing",
   collaborator: "TYiC",
-  iconURL: _dataProcessing_dataProcessing_png__WEBPACK_IMPORTED_MODULE_59__,
-  insetIconURL: _dataProcessing_dataProcessing_small_png__WEBPACK_IMPORTED_MODULE_60__,
+  iconURL: _dataProcessing_dataProcessing_png__WEBPACK_IMPORTED_MODULE_57__,
+  insetIconURL: _dataProcessing_dataProcessing_small_png__WEBPACK_IMPORTED_MODULE_58__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Number system conversion and string manipulation.",
     id: "gui.extension.dataProcessing.description"
-  }),
-  featured: true,
-  disabled: false,
-  internetConnectionRequired: true,
-  useAutoScan: false,
-  helpLink: "https://github.com/estea8968/scratch3-internet"
-}, {
-  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Data Mining",
-    id: "gui.extension.dataMining.title"
-  }),
-  extensionId: "dataMining",
-  collaborator: "TYiC",
-  iconURL: _dataMining_dataMining_png__WEBPACK_IMPORTED_MODULE_44__,
-  insetIconURL: _dataMining_dataMining_small_png__WEBPACK_IMPORTED_MODULE_45__,
-  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
-    defaultMessage: "Mining a large amount of data for knowledge exploration and using analytical models to evaluate and predict.",
-    id: "gui.extension.dataMining.description"
   }),
   featured: true,
   disabled: false,
@@ -162939,7 +162582,7 @@ const translationMap = {
   extensionId: "rwGoogle",
   collaborator: "estea chen, TYiC",
   iconURL: _rwgoogle_rwgoogle_png__WEBPACK_IMPORTED_MODULE_41__,
-  insetIconURL: _rwgoogle_clound_small_png__WEBPACK_IMPORTED_MODULE_46__,
+  insetIconURL: _rwgoogle_clound_small_png__WEBPACK_IMPORTED_MODULE_44__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Read and write Google Sheets and Google Forms.",
     id: "gui.extension.rwgoogle.description"
@@ -162970,8 +162613,8 @@ const translationMap = {
   name: "TelegramBot",
   extensionId: "telegrambot",
   collaborator: "estea chen",
-  iconURL: _telegrambot_telegrambot_svg__WEBPACK_IMPORTED_MODULE_61__,
-  insetIconURL: _telegrambot_telegrambot_small_svg__WEBPACK_IMPORTED_MODULE_62__,
+  iconURL: _telegrambot_telegrambot_svg__WEBPACK_IMPORTED_MODULE_59__,
+  insetIconURL: _telegrambot_telegrambot_small_svg__WEBPACK_IMPORTED_MODULE_60__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use Line Notify to send messages.",
     id: "gui.extension.telegrambot.description"
@@ -162985,8 +162628,8 @@ const translationMap = {
   name: "Push Notify API",
   extensionId: "pushnotifyapi",
   collaborator: "estea chen",
-  iconURL: _pushnotifyapi_pushnotifyapi_svg__WEBPACK_IMPORTED_MODULE_63__,
-  insetIconURL: _pushnotifyapi_pushnotifyapi_small_png__WEBPACK_IMPORTED_MODULE_64__,
+  iconURL: _pushnotifyapi_pushnotifyapi_svg__WEBPACK_IMPORTED_MODULE_61__,
+  insetIconURL: _pushnotifyapi_pushnotifyapi_small_png__WEBPACK_IMPORTED_MODULE_62__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use Push Notify API app to send messages.",
     id: "gui.extension.pushnotifyapi.description"
@@ -163003,8 +162646,8 @@ const translationMap = {
   }),
   extensionId: "qrcode",
   collaborator: "Sugiura Lab",
-  iconURL: _qrcode_qrcode_png__WEBPACK_IMPORTED_MODULE_47__,
-  insetIconURL: _qrcode_qrcode_small_svg__WEBPACK_IMPORTED_MODULE_48__,
+  iconURL: _qrcode_qrcode_png__WEBPACK_IMPORTED_MODULE_45__,
+  insetIconURL: _qrcode_qrcode_small_svg__WEBPACK_IMPORTED_MODULE_46__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Scan QR Code.{credit_en}",
     values: {
@@ -163046,8 +162689,8 @@ const translationMap = {
   name: "Web Serial Arduino",
   extensionId: "webserialArduino",
   collaborator: "estea chen",
-  iconURL: _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_85__,
-  insetIconURL: _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_86__,
+  iconURL: _webserialArduino_webserialArduino_png__WEBPACK_IMPORTED_MODULE_83__,
+  insetIconURL: _webserialArduino_webserialArduino_small_png__WEBPACK_IMPORTED_MODULE_84__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect Arudino and Google Chrome using Web Serial API.",
     id: "gui.extension.WebSerialArduino.description"
@@ -163061,8 +162704,8 @@ const translationMap = {
   name: "Web Serial ESP-8266",
   extensionId: "webserialEsp",
   collaborator: "estea chen",
-  iconURL: _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_87__,
-  insetIconURL: _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__,
+  iconURL: _webserialEsp8266_webserialEsp_png__WEBPACK_IMPORTED_MODULE_85__,
+  insetIconURL: _webserialEsp8266_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_86__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-8266 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp.description"
@@ -163076,8 +162719,8 @@ const translationMap = {
   name: "Web Serial ESP-32",
   extensionId: "webserialEsp32",
   collaborator: "estea chen",
-  iconURL: _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_89__,
-  insetIconURL: _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_90__,
+  iconURL: _webserialEsp32_webserialEsp32_png__WEBPACK_IMPORTED_MODULE_87__,
+  insetIconURL: _webserialEsp32_webserialEsp_small_png__WEBPACK_IMPORTED_MODULE_88__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-32 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp32.description"
@@ -163091,8 +162734,8 @@ const translationMap = {
   name: "Web Serial ESP-32c3",
   extensionId: "webserialEsp32c3",
   collaborator: "estea chen",
-  iconURL: _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_91__,
-  insetIconURL: _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_92__,
+  iconURL: _webserialEsp32c3_esp32c3_png__WEBPACK_IMPORTED_MODULE_89__,
+  insetIconURL: _webserialEsp32c3_esp32c3_small_png__WEBPACK_IMPORTED_MODULE_90__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect ESP-32 and Google Chrome with Web Serial API.",
     id: "gui.extension.WebserialEsp32.description"
@@ -163106,8 +162749,8 @@ const translationMap = {
   name: "Web Serial PicoBoard",
   extensionId: "webserialPicoboard",
   collaborator: "estea chen",
-  iconURL: _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_93__,
-  insetIconURL: _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_94__,
+  iconURL: _webserialPicoboard_webserialPicoboard_png__WEBPACK_IMPORTED_MODULE_91__,
+  insetIconURL: _webserialPicoboard_webserialPicoboard_small_png__WEBPACK_IMPORTED_MODULE_92__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect PicoBoard and Google Chrome with Web Serial API.",
     id: "gui.extension.WebSerialPcoboard.description"
@@ -163122,8 +162765,8 @@ const translationMap = {
   extensionId: "microbitMore",
   //extensionURL: 'https://microbit-more.github.io/dist/microbitMore.mjs',
   collaborator: "Yengawa Lab",
-  iconURL: _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_81__,
-  insetIconURL: _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_82__,
+  iconURL: _microbitMore_entry_icon_png__WEBPACK_IMPORTED_MODULE_79__,
+  insetIconURL: _microbitMore_inset_icon_svg__WEBPACK_IMPORTED_MODULE_80__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Play with all functions of micro:bit.",
     id: "gui.extension.microbitMore.description"
@@ -163134,8 +162777,8 @@ const translationMap = {
   internetConnectionRequired: false,
   launchPeripheralConnectionFlow: true,
   useAutoScan: false,
-  connectionIconURL: _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_83__,
-  connectionSmallIconURL: _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_84__,
+  connectionIconURL: _microbitMore_connection_icon_svg__WEBPACK_IMPORTED_MODULE_81__,
+  connectionSmallIconURL: _microbitMore_connection_small_icon_svg__WEBPACK_IMPORTED_MODULE_82__,
   get connectingMessage() {
     return formatMessage({
       defaultMessage: "Connecting",
@@ -163152,8 +162795,8 @@ const translationMap = {
   name: "Web Serial Linkit7697",
   extensionId: "webserialLinkit7697",
   collaborator: "estea chen",
-  iconURL: _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_97__,
-  insetIconURL: _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_98__,
+  iconURL: _webserialLinkit7697_webserialLinkit7697_png__WEBPACK_IMPORTED_MODULE_95__,
+  insetIconURL: _webserialLinkit7697_webserialLinkit7697_small_png__WEBPACK_IMPORTED_MODULE_96__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect Linkit7697 and Google Chrome using Web Serial API.",
     id: "gui.extension.WebSerialLinkit7697.description"
@@ -163184,8 +162827,8 @@ const translationMap = {
   name: "ML2Scratch",
   extensionId: "ml2scratch",
   collaborator: "champierre",
-  iconURL: _ml2scratch_ml2scratch_png__WEBPACK_IMPORTED_MODULE_69__,
-  insetIconURL: _ml2scratch_ml2scratch_small_png__WEBPACK_IMPORTED_MODULE_70__,
+  iconURL: _ml2scratch_ml2scratch_png__WEBPACK_IMPORTED_MODULE_67__,
+  insetIconURL: _ml2scratch_ml2scratch_small_png__WEBPACK_IMPORTED_MODULE_68__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Machine learning for Scratch",
     id: "gui.extension.ml2scratchblocks.description"
@@ -163198,8 +162841,8 @@ const translationMap = {
   name: "Posenet2Scratch",
   extensionId: "posenet2scratch",
   collaborator: "champierre",
-  iconURL: _posenet2scratch_posenet2scratch_png__WEBPACK_IMPORTED_MODULE_71__,
-  insetIconURL: _posenet2scratch_posenet2scratch_small_png__WEBPACK_IMPORTED_MODULE_72__,
+  iconURL: _posenet2scratch_posenet2scratch_png__WEBPACK_IMPORTED_MODULE_69__,
+  insetIconURL: _posenet2scratch_posenet2scratch_small_png__WEBPACK_IMPORTED_MODULE_70__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Pose detection for Scratch",
     id: "gui.extension.posenet2scratchblocks.description"
@@ -163212,8 +162855,8 @@ const translationMap = {
   name: "TM2Scratch",
   extensionId: "tm2scratch",
   collaborator: "Tsukurusha, YengawaLab and Google",
-  iconURL: _tm2scratch_tm2scratch_png__WEBPACK_IMPORTED_MODULE_73__,
-  insetIconURL: _tm2scratch_tm2scratch_small_png__WEBPACK_IMPORTED_MODULE_74__,
+  iconURL: _tm2scratch_tm2scratch_png__WEBPACK_IMPORTED_MODULE_71__,
+  insetIconURL: _tm2scratch_tm2scratch_small_png__WEBPACK_IMPORTED_MODULE_72__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Machine learning for images and sound",
     id: "gui.extension.tm2scratchblocks.description"
@@ -163226,8 +162869,8 @@ const translationMap = {
   name: "TMPose2Scratch",
   extensionId: "tmpose2scratch",
   collaborator: "Tsukurusha, YengawaLab and Google",
-  iconURL: _tmpose2scratch_tmpose2scratch_png__WEBPACK_IMPORTED_MODULE_75__,
-  insetIconURL: _tmpose2scratch_tmpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_76__,
+  iconURL: _tmpose2scratch_tmpose2scratch_png__WEBPACK_IMPORTED_MODULE_73__,
+  insetIconURL: _tmpose2scratch_tmpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_74__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Recognize your own poses.",
     id: "gui.extension.tmpose2scratchblocks.description"
@@ -163254,8 +162897,8 @@ const translationMap = {
   name: "Facemesh2Scratch",
   extensionId: "facemesh2scratch",
   collaborator: "champierre",
-  iconURL: _facemesh2scratch_facemesh2scratch_png__WEBPACK_IMPORTED_MODULE_77__,
-  insetIconURL: _facemesh2scratch_facemesh2scratch_small_png__WEBPACK_IMPORTED_MODULE_78__,
+  iconURL: _facemesh2scratch_facemesh2scratch_png__WEBPACK_IMPORTED_MODULE_75__,
+  insetIconURL: _facemesh2scratch_facemesh2scratch_small_png__WEBPACK_IMPORTED_MODULE_76__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Face Tracking",
     id: "gui.extension.facemesh2scratch.description"
@@ -163268,8 +162911,8 @@ const translationMap = {
   name: "Handpose2Scratch",
   extensionId: "handpose2scratch",
   collaborator: "champierre",
-  iconURL: _handpose2scratch_handpose2scratch_png__WEBPACK_IMPORTED_MODULE_79__,
-  insetIconURL: _handpose2scratch_handpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_80__,
+  iconURL: _handpose2scratch_handpose2scratch_png__WEBPACK_IMPORTED_MODULE_77__,
+  insetIconURL: _handpose2scratch_handpose2scratch_small_png__WEBPACK_IMPORTED_MODULE_78__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "HandPose2Scratch Blocks.",
     id: "gui.extension.handpose2scratchblocks.description"
@@ -163283,8 +162926,8 @@ const translationMap = {
   name: "OpenAI",
   extensionId: "openai",
   collaborator: "estea chen",
-  iconURL: _openai_openai_png__WEBPACK_IMPORTED_MODULE_49__,
-  insetIconURL: _openai_openai_small_svg__WEBPACK_IMPORTED_MODULE_50__,
+  iconURL: _openai_openai_png__WEBPACK_IMPORTED_MODULE_47__,
+  insetIconURL: _openai_openai_small_svg__WEBPACK_IMPORTED_MODULE_48__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use OpenAI\u2019s models to process natural language and generate images.",
     id: "gui.extension.openai.description"
@@ -163300,8 +162943,8 @@ const translationMap = {
   name: "Claude",
   extensionId: "claude",
   collaborator: "Andrew Yang",
-  iconURL: _claude_claude_png__WEBPACK_IMPORTED_MODULE_101__,
-  insetIconURL: _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_102__,
+  iconURL: _claude_claude_png__WEBPACK_IMPORTED_MODULE_99__,
+  insetIconURL: _claude_claude_small_svg__WEBPACK_IMPORTED_MODULE_100__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use Claude\u2019s models to process natural language.",
     id: "gui.extension.claude.description"
@@ -163315,8 +162958,8 @@ const translationMap = {
   name: "Gemini",
   extensionId: "gemini",
   collaborator: "estea chen",
-  iconURL: _gemini_gemini_png__WEBPACK_IMPORTED_MODULE_51__,
-  insetIconURL: _gemini_gemini_small_svg__WEBPACK_IMPORTED_MODULE_52__,
+  iconURL: _gemini_gemini_png__WEBPACK_IMPORTED_MODULE_49__,
+  insetIconURL: _gemini_gemini_small_svg__WEBPACK_IMPORTED_MODULE_50__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Use Gemini\u2019s models to process natural language and generate images.",
     id: "gui.extension.gemini.description"
@@ -163335,8 +162978,8 @@ const translationMap = {
   }),
   extensionId: "llmstudio",
   collaborator: "estea chen ",
-  iconURL: _llmstudio_llmstudio_svg__WEBPACK_IMPORTED_MODULE_53__,
-  insetIconURL: _llmstudio_llmstudio_small_png__WEBPACK_IMPORTED_MODULE_54__,
+  iconURL: _llmstudio_llmstudio_svg__WEBPACK_IMPORTED_MODULE_51__,
+  insetIconURL: _llmstudio_llmstudio_small_png__WEBPACK_IMPORTED_MODULE_52__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "LLM Studio AI.",
     id: "gui.extension.llmstudio.description"
@@ -163355,8 +162998,8 @@ const translationMap = {
   }),
   extensionId: "textSentiment",
   collaborator: "TYiC",
-  iconURL: _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_99__,
-  insetIconURL: _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_100__,
+  iconURL: _textSentiment_textSentiment_png__WEBPACK_IMPORTED_MODULE_97__,
+  insetIconURL: _textSentiment_textSentiment_small_png__WEBPACK_IMPORTED_MODULE_98__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Text Sentiment.",
     id: "gui.extension.textSentiment.description"
@@ -163373,8 +163016,8 @@ const translationMap = {
   }),
   extensionId: "faceExpressionRecogintion",
   collaborator: "TYiC",
-  iconURL: _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_103__,
-  insetIconURL: _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_104__,
+  iconURL: _faceExpressionRecogintion_faceExpressionRecogintion_png__WEBPACK_IMPORTED_MODULE_101__,
+  insetIconURL: _faceExpressionRecogintion_faceExpressionRecogintion_small_png__WEBPACK_IMPORTED_MODULE_102__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Face Expression Recogintion",
     id: "gui.extension.faceExpressionRecogintion.description"
@@ -163392,8 +163035,8 @@ const translationMap = {
   }),
   extensionId: "faceExpressionMediapipe",
   collaborator: "Andrew Yang",
-  iconURL: _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_105__,
-  insetIconURL: _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_106__,
+  iconURL: _faceExpressionMediapipe_faceExpressionMediapipe_png__WEBPACK_IMPORTED_MODULE_103__,
+  insetIconURL: _faceExpressionMediapipe_faceExpressionMediapipe_small_svg__WEBPACK_IMPORTED_MODULE_104__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Recognize facial expressions, face actions and head pose with MediaPipe.",
     id: "gui.extension.faceExpressionMediapipe.description"
@@ -163409,8 +163052,8 @@ const translationMap = {
   }),
   extensionId: "decisionTree",
   collaborator: "Andrew Yang",
-  iconURL: _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_107__,
-  insetIconURL: _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_108__,
+  iconURL: _decisionTree_decisionTree_png__WEBPACK_IMPORTED_MODULE_105__,
+  insetIconURL: _decisionTree_decisionTree_small_svg__WEBPACK_IMPORTED_MODULE_106__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Train a decision tree from Google Sheets data, draw it and make predictions.",
     id: "gui.extension.decisionTree.description"
@@ -163426,8 +163069,8 @@ const translationMap = {
   }),
   extensionId: "yoloDetection",
   collaborator: "Andrew Yang",
-  iconURL: _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_109__,
-  insetIconURL: _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_110__,
+  iconURL: _yoloDetection_yoloDetection_png__WEBPACK_IMPORTED_MODULE_107__,
+  insetIconURL: _yoloDetection_yoloDetection_small_svg__WEBPACK_IMPORTED_MODULE_108__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Detect people, animals and objects in images, the stage or the camera with YOLO.",
     id: "gui.extension.yoloDetection.description"
@@ -163443,8 +163086,8 @@ const translationMap = {
   }),
   extensionId: "keywordRisk",
   collaborator: "Andrew Yang",
-  iconURL: _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_111__,
-  insetIconURL: _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_112__,
+  iconURL: _keywordRisk_keywordRisk_png__WEBPACK_IMPORTED_MODULE_109__,
+  insetIconURL: _keywordRisk_keywordRisk_small_svg__WEBPACK_IMPORTED_MODULE_110__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Score messages with keyword features learned from labeled examples, e.g. to spot scam texts.",
     id: "gui.extension.keywordRisk.description"
@@ -455940,9 +455583,7 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.googleMap.description":"使用經緯度坐標顯示地理位置【實驗性】",
     "gui.extension.dataProcessing.description":"對資料進行資料處理、轉換、整合、表示及分析等應用",
     "gui.extension.dataProcessing.title":"數位資料表示與處理",
-    "gui.extension.dataProcessing.description":"進制轉換與字串處理",
-    "gui.extension.dataMining.title":"資料探勘",
-    "gui.extension.dataMining.description":"挖掘大量資料進行知識探索，並使用分析模型來評估與預測",
+    "gui.extension.dataProcessing.description":"進制轉換與字串處理",    
     "gui.extension.telegrambot.description":"Telegram bot通知，傳送訊息",
     "gui.extension.pushnotifyapi.description":"使用Push Notify API app通知，傳送訊息",
     "gui.extension.gasoifttt.description": "IFTTT 符合什麼就執行什麼",
@@ -476391,106 +476032,6 @@ exports.Request = ctx.Request
 exports.Response = ctx.Response
 module.exports = exports
 
-
-/***/ },
-
-/***/ "./node_modules/simple-apriori/Itemset.js"
-/*!************************************************!*\
-  !*** ./node_modules/simple-apriori/Itemset.js ***!
-  \************************************************/
-(module) {
-
-"use strict";
-
-
-class Itemset extends Array {
-    constructor() {
-        super();
-    }
-    
-    gabungkanItemset(itemset) {
-        for (var i = 0; i < itemset.length; i += 1) {
-            var item = itemset[i];
-            if (!this.includes(item)) {
-                return false;
-            }
-        }
-        //console.log(itemset);
-        return true;
-    }
-
-    hapusItemset(itemset) {
-        var hapus = new Itemset();
-        for (var i = 0; i < this.length; i += 1) {
-            var item = this[i];
-            if (!itemset.includes(item)) {
-                hapus.push(item);
-            }
-        }
-        //console.log(itemset);
-        return hapus;
-    }
-}
-
-
-module.exports = Itemset
-
-/***/ },
-
-/***/ "./node_modules/simple-apriori/KoleksiItemset.js"
-/*!*******************************************************!*\
-  !*** ./node_modules/simple-apriori/KoleksiItemset.js ***!
-  \*******************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
-
-"use strict";
-
-
-const Itemset = __webpack_require__(/*! ./Itemset.js */ "./node_modules/simple-apriori/Itemset.js")
-
-class KoleksiItemset extends Array {
-    constructor() {
-        super();
-    }
-
-    getItemUnik() {
-        let itemUnik = new Itemset();
-
-        for (var index in this) {
-            let itemset = this[index];
-            for (var i = 0; i < itemset.length; i += 1) {
-                if (!itemUnik.includes(itemset[i])) {
-                    itemUnik.push(itemset[i]);
-                }
-            }
-        }
-
-        //console.log(itemUnik);
-
-        return itemUnik;
-    }
-
-    cariAprioriSupport(itemset) {
-        let matchCount = 0;
-        for (var index in this) {
-            let is = this[index];
-            if (is.gabungkanItemset(itemset)) {
-                matchCount += 1;
-            }
-        }
-
-        let support = (matchCount / this.length) * 100.0;
-        // console.log(support);
-        return support;
-    }
-
-    clear() {
-        this.length = 0;
-    }
-
-}
-
-module.exports = KoleksiItemset
 
 /***/ },
 
@@ -510230,28 +509771,6 @@ module.exports = __webpack_require__.p + "static/assets/claude-small.1eddc8d969b
 
 "use strict";
 module.exports = __webpack_require__.p + "static/assets/claude.e62eb9970cc35b423f8a.png";
-
-/***/ },
-
-/***/ "./src/lib/libraries/extensions/dataMining/dataMining-small.png"
-/*!**********************************************************************!*\
-  !*** ./src/lib/libraries/extensions/dataMining/dataMining-small.png ***!
-  \**********************************************************************/
-(module) {
-
-"use strict";
-module.exports = "data:image/png;base64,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";
-
-/***/ },
-
-/***/ "./src/lib/libraries/extensions/dataMining/dataMining.png"
-/*!****************************************************************!*\
-  !*** ./src/lib/libraries/extensions/dataMining/dataMining.png ***!
-  \****************************************************************/
-(module, __unused_webpack_exports, __webpack_require__) {
-
-"use strict";
-module.exports = __webpack_require__.p + "static/assets/dataMining.129aac2eee457171d9f8.png";
 
 /***/ },
 
@@ -591210,474 +590729,6 @@ const isSafeIterable = (thing) =>
   isSafeIterable,
 });
 
-
-/***/ },
-
-/***/ "./node_modules/decision-tree/lib/decision-tree.js"
-/*!*********************************************************!*\
-  !*** ./node_modules/decision-tree/lib/decision-tree.js ***!
-  \*********************************************************/
-(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   "default": () => (__WEBPACK_DEFAULT_EXPORT__)
-/* harmony export */ });
-/* harmony import */ var lodash__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! lodash */ "./node_modules/lodash/lodash.js");
-/* harmony import */ var _shared_types_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./shared/types.js */ "./node_modules/decision-tree/lib/shared/types.js");
-/* harmony import */ var _shared_id3_algorithm_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./shared/id3-algorithm.js */ "./node_modules/decision-tree/lib/shared/id3-algorithm.js");
-
-
-
-/**
- * Decision Tree Algorithm
- * @module DecisionTree
- */
-/**
- * Decision Tree class implementing ID3 algorithm
- */
-class DecisionTree {
-    static NODE_TYPES = _shared_types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES;
-    model;
-    data = [];
-    target;
-    features;
-    constructor(...args) {
-        const numArgs = args.length;
-        if (numArgs === 1) {
-            this.import(args[0]);
-        }
-        else if (numArgs === 2) {
-            const [target, features] = args;
-            if (!target || typeof target !== 'string') {
-                throw new Error('`target` argument is expected to be a String. Check documentation on usage');
-            }
-            if (!features || !Array.isArray(features)) {
-                throw new Error('`features` argument is expected to be an Array<String>. Check documentation on usage');
-            }
-            this.target = target;
-            this.features = features;
-        }
-        else if (numArgs === 3) {
-            const [data, target, features] = args;
-            const instance = new DecisionTree(target, features);
-            instance.train(data);
-            return instance;
-        }
-        else {
-            throw new Error('Invalid arguments passed to constructor. Check documentation on usage');
-        }
-    }
-    /**
-     * Trains the decision tree with provided data
-     * @param data - Array of training data objects
-     */
-    train(data) {
-        if (!data || !Array.isArray(data)) {
-            throw new Error('`data` argument is expected to be an Array<Object>. Check documentation on usage');
-        }
-        this.model = (0,_shared_id3_algorithm_js__WEBPACK_IMPORTED_MODULE_2__.createTree)(data, this.target, this.features);
-    }
-    /**
-     * Predicts class for a given sample
-     * @param sample - Sample data to predict
-     * @returns Predicted class value
-     */
-    predict(sample) {
-        let root = this.model;
-        while (root.type !== _shared_types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.RESULT) {
-            let attr = root.name;
-            let sampleVal = sample[attr];
-            let childNode = lodash__WEBPACK_IMPORTED_MODULE_0__.find(root.vals, function (node) {
-                return node.name == sampleVal;
-            });
-            if (childNode) {
-                root = childNode.child;
-            }
-            else {
-                root = root.vals[0].child;
-            }
-        }
-        return root.val;
-    }
-    /**
-     * Evaluates prediction accuracy on samples
-     * @param samples - Array of test samples
-     * @returns Accuracy ratio (correct predictions / total predictions)
-     */
-    evaluate(samples) {
-        let total = 0;
-        let correct = 0;
-        lodash__WEBPACK_IMPORTED_MODULE_0__.each(samples, (s) => {
-            total++;
-            let pred = this.predict(s);
-            let actual = s[this.target];
-            if (lodash__WEBPACK_IMPORTED_MODULE_0__.isEqual(pred, actual)) {
-                correct++;
-            }
-        });
-        return correct / total;
-    }
-    /**
-     * Imports a previously saved model with the toJSON() method
-     * @param json - JSON representation of the model
-     */
-    import(json) {
-        const { model, data, target, features } = json;
-        this.model = model;
-        this.data = data;
-        this.target = target;
-        this.features = features;
-    }
-    /**
-     * Returns JSON representation of trained model
-     * @returns JSON object containing model data
-     */
-    toJSON() {
-        const { data, target, features } = this;
-        const model = this.model;
-        return { model, data, target, features };
-    }
-}
-// Export the DecisionTree class
-/* harmony default export */ const __WEBPACK_DEFAULT_EXPORT__ = (DecisionTree);
-//# sourceMappingURL=decision-tree.js.map
-
-/***/ },
-
-/***/ "./node_modules/decision-tree/lib/shared/id3-algorithm.js"
-/*!****************************************************************!*\
-  !*** ./node_modules/decision-tree/lib/shared/id3-algorithm.js ***!
-  \****************************************************************/
-(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   createTree: () => (/* binding */ createTree),
-/* harmony export */   entropy: () => (/* binding */ entropy),
-/* harmony export */   gain: () => (/* binding */ gain),
-/* harmony export */   maxGain: () => (/* binding */ maxGain)
-/* harmony export */ });
-/* harmony import */ var lodash__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! lodash */ "./node_modules/lodash/lodash.js");
-/* harmony import */ var _types_js__WEBPACK_IMPORTED_MODULE_1__ = __webpack_require__(/*! ./types.js */ "./node_modules/decision-tree/lib/shared/types.js");
-/* harmony import */ var _utils_js__WEBPACK_IMPORTED_MODULE_2__ = __webpack_require__(/*! ./utils.js */ "./node_modules/decision-tree/lib/shared/utils.js");
-/**
- * ID3 Algorithm implementation shared between Decision Tree and Random Forest
- */
-
-
-
-/**
- * Creates a new tree using ID3 algorithm
- * @private
- */
-function createTree(data, target, features, maxDepth, minSamplesSplit, currentDepth = 0) {
-    let targets = lodash__WEBPACK_IMPORTED_MODULE_0__.uniq(lodash__WEBPACK_IMPORTED_MODULE_0__.map(data, target));
-    // Base case: all samples have same target
-    if (targets.length == 1) {
-        return {
-            type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.RESULT,
-            val: targets[0],
-            name: targets[0],
-            alias: targets[0] + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)()
-        };
-    }
-    // Base case: no features left
-    if (features.length == 0) {
-        let topTarget = (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.mostCommon)(targets);
-        return {
-            type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.RESULT,
-            val: topTarget,
-            name: topTarget,
-            alias: topTarget + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)()
-        };
-    }
-    // Base case: max depth reached
-    if (maxDepth && currentDepth >= maxDepth) {
-        let topTarget = (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.mostCommon)(targets);
-        return {
-            type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.RESULT,
-            val: topTarget,
-            name: topTarget,
-            alias: topTarget + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)()
-        };
-    }
-    // Base case: not enough samples to split
-    if (minSamplesSplit && data.length < minSamplesSplit) {
-        let topTarget = (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.mostCommon)(targets);
-        return {
-            type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.RESULT,
-            val: topTarget,
-            name: topTarget,
-            alias: topTarget + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)()
-        };
-    }
-    let bestFeature = maxGain(data, target, features);
-    let bestFeatureName = bestFeature.name;
-    let bestFeatureGain = bestFeature.gain;
-    let remainingFeatures = lodash__WEBPACK_IMPORTED_MODULE_0__.without(features, bestFeatureName);
-    let possibleValues = lodash__WEBPACK_IMPORTED_MODULE_0__.uniq(lodash__WEBPACK_IMPORTED_MODULE_0__.map(data, bestFeatureName));
-    let node = {
-        name: bestFeatureName,
-        alias: bestFeatureName + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)(),
-        gain: bestFeatureGain,
-        sampleSize: data.length,
-        type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.FEATURE,
-        vals: lodash__WEBPACK_IMPORTED_MODULE_0__.map(possibleValues, function (featureVal) {
-            const featureValDataSample = data.filter((dataRow) => dataRow[bestFeatureName] == featureVal);
-            const featureValDataSampleSize = featureValDataSample.length;
-            const child_node = {
-                name: featureVal,
-                alias: featureVal + (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.randomUUID)(),
-                type: _types_js__WEBPACK_IMPORTED_MODULE_1__.NODE_TYPES.FEATURE_VALUE,
-                prob: featureValDataSampleSize / data.length,
-                sampleSize: featureValDataSampleSize
-            };
-            child_node.child = createTree(featureValDataSample, target, remainingFeatures, maxDepth, minSamplesSplit, currentDepth + 1);
-            return child_node;
-        })
-    };
-    return node;
-}
-/**
- * Computes entropy of a list
- * @private
- */
-function entropy(vals) {
-    let uniqueVals = lodash__WEBPACK_IMPORTED_MODULE_0__.uniq(vals);
-    let probs = uniqueVals.map(function (x) {
-        return (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.prob)(x, vals);
-    });
-    let logVals = probs.map(function (p) {
-        return -p * (0,_utils_js__WEBPACK_IMPORTED_MODULE_2__.log2)(p);
-    });
-    return logVals.reduce(function (a, b) {
-        return a + b;
-    }, 0);
-}
-/**
- * Computes information gain
- * @private
- */
-function gain(data, target, feature) {
-    let attrVals = lodash__WEBPACK_IMPORTED_MODULE_0__.uniq(lodash__WEBPACK_IMPORTED_MODULE_0__.map(data, feature));
-    let setEntropy = entropy(lodash__WEBPACK_IMPORTED_MODULE_0__.map(data, target));
-    let setSize = lodash__WEBPACK_IMPORTED_MODULE_0__.size(data);
-    let entropies = attrVals.map(function (n) {
-        let subset = data.filter(function (x) {
-            return x[feature] === n;
-        });
-        return (subset.length / setSize) * entropy(lodash__WEBPACK_IMPORTED_MODULE_0__.map(subset, target));
-    });
-    let sumOfEntropies = entropies.reduce(function (a, b) {
-        return a + b;
-    }, 0);
-    return setEntropy - sumOfEntropies;
-}
-/**
- * Computes Max gain across features to determine best split
- * @private
- */
-function maxGain(data, target, features) {
-    let maxGain;
-    let maxGainFeature;
-    for (let feature of features) {
-        const featureGain = gain(data, target, feature);
-        if (!maxGain || maxGain < featureGain) {
-            maxGain = featureGain;
-            maxGainFeature = feature;
-        }
-    }
-    return { gain: maxGain, name: maxGainFeature };
-}
-//# sourceMappingURL=id3-algorithm.js.map
-
-/***/ },
-
-/***/ "./node_modules/decision-tree/lib/shared/types.js"
-/*!********************************************************!*\
-  !*** ./node_modules/decision-tree/lib/shared/types.js ***!
-  \********************************************************/
-(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   NODE_TYPES: () => (/* binding */ NODE_TYPES)
-/* harmony export */ });
-/**
- * Shared type definitions for Decision Tree and Random Forest
- */
-// Node types constant
-const NODE_TYPES = {
-    RESULT: 'result',
-    FEATURE: 'feature',
-    FEATURE_VALUE: 'feature_value'
-};
-//# sourceMappingURL=types.js.map
-
-/***/ },
-
-/***/ "./node_modules/decision-tree/lib/shared/utils.js"
-/*!********************************************************!*\
-  !*** ./node_modules/decision-tree/lib/shared/utils.js ***!
-  \********************************************************/
-(__unused_webpack___webpack_module__, __webpack_exports__, __webpack_require__) {
-
-"use strict";
-__webpack_require__.r(__webpack_exports__);
-/* harmony export */ __webpack_require__.d(__webpack_exports__, {
-/* harmony export */   SeededRandom: () => (/* binding */ SeededRandom),
-/* harmony export */   bootstrapSample: () => (/* binding */ bootstrapSample),
-/* harmony export */   log2: () => (/* binding */ log2),
-/* harmony export */   majorityVote: () => (/* binding */ majorityVote),
-/* harmony export */   mostCommon: () => (/* binding */ mostCommon),
-/* harmony export */   prob: () => (/* binding */ prob),
-/* harmony export */   randomUUID: () => (/* binding */ randomUUID),
-/* harmony export */   selectRandomFeatures: () => (/* binding */ selectRandomFeatures)
-/* harmony export */ });
-/* harmony import */ var lodash__WEBPACK_IMPORTED_MODULE_0__ = __webpack_require__(/*! lodash */ "./node_modules/lodash/lodash.js");
-/**
- * Shared utility functions for Decision Tree and Random Forest
- */
-
-/**
- * Generates random UUID
- * @private
- */
-function randomUUID() {
-    return "_r" + Math.random().toString(32).slice(2);
-}
-/**
- * Computes probability of a given value existing in a given list
- * @private
- */
-function prob(value, list) {
-    let occurrences = lodash__WEBPACK_IMPORTED_MODULE_0__.filter(list, function (element) {
-        return element === value;
-    });
-    let numOccurrences = occurrences.length;
-    let numElements = list.length;
-    return numOccurrences / numElements;
-}
-/**
- * Computes Log with base-2
- * @private
- */
-function log2(n) {
-    return Math.log(n) / Math.log(2);
-}
-/**
- * Finds element with highest occurrence in a list
- * @private
- */
-function mostCommon(list) {
-    let elementFrequencyMap = {};
-    let largestFrequency = -1;
-    let mostCommonElement = null;
-    list.forEach(function (element) {
-        let elementFrequency = (elementFrequencyMap[element] || 0) + 1;
-        elementFrequencyMap[element] = elementFrequency;
-        if (largestFrequency < elementFrequency) {
-            mostCommonElement = element;
-            largestFrequency = elementFrequency;
-        }
-    });
-    return mostCommonElement;
-}
-/**
- * Simple seeded random number generator for reproducible results
- * @private
- */
-class SeededRandom {
-    seed;
-    constructor(seed) {
-        this.seed = seed;
-    }
-    next() {
-        this.seed = (this.seed * 9301 + 49297) % 233280;
-        return this.seed / 233280;
-    }
-    nextInt(max) {
-        return Math.floor(this.next() * max);
-    }
-}
-/**
- * Bootstrap sampling with replacement
- * @private
- */
-function bootstrapSample(data, sampleSize, random) {
-    if (data.length === 0) {
-        throw new Error('Cannot create bootstrap sample from empty data');
-    }
-    const sample = [];
-    for (let i = 0; i < sampleSize; i++) {
-        const randomIndex = random.nextInt(data.length);
-        sample.push(data[randomIndex]);
-    }
-    return sample;
-}
-/**
- * Random feature selection for Random Forest
- * @private
- */
-function selectRandomFeatures(features, maxFeatures, random) {
-    const totalFeatures = features.length;
-    let numFeatures;
-    switch (maxFeatures) {
-        case 'sqrt':
-            numFeatures = Math.floor(Math.sqrt(totalFeatures));
-            break;
-        case 'log2':
-            numFeatures = Math.floor(Math.log2(totalFeatures));
-            break;
-        case 'auto':
-            numFeatures = Math.floor(Math.sqrt(totalFeatures));
-            break;
-        default:
-            numFeatures = Math.min(maxFeatures, totalFeatures);
-    }
-    // Ensure we have at least 1 feature
-    numFeatures = Math.max(1, numFeatures);
-    // Shuffle and select features
-    const shuffledFeatures = [...features];
-    for (let i = shuffledFeatures.length - 1; i > 0; i--) {
-        const j = random.nextInt(i + 1);
-        [shuffledFeatures[i], shuffledFeatures[j]] = [shuffledFeatures[j], shuffledFeatures[i]];
-    }
-    return shuffledFeatures.slice(0, numFeatures);
-}
-/**
- * Majority voting for ensemble predictions
- * @private
- */
-function majorityVote(predictions) {
-    const frequencyMap = {};
-    predictions.forEach(prediction => {
-        const key = String(prediction);
-        frequencyMap[key] = (frequencyMap[key] || 0) + 1;
-    });
-    let maxCount = 0;
-    let result = null;
-    Object.entries(frequencyMap).forEach(([key, count]) => {
-        if (count > maxCount) {
-            maxCount = count;
-            result = key;
-        }
-    });
-    // Convert back to original type if possible
-    const firstPrediction = predictions[0];
-    if (typeof firstPrediction === 'boolean') {
-        return result === 'true';
-    }
-    else if (typeof firstPrediction === 'number') {
-        return Number(result);
-    }
-    return result;
-}
-//# sourceMappingURL=utils.js.map
 
 /***/ },
 
