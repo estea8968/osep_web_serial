@@ -142105,7 +142105,7 @@ class MenuBar extends react__WEBPACK_IMPORTED_MODULE_7__.Component {
     }), /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_7__.createElement("span", null, 'scratch-cat'), /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_7__.createElement("img", {
       className: _menu_bar_css__WEBPACK_IMPORTED_MODULE_34__["default"].dropdownCaretIcon,
       src: _dropdown_caret_svg__WEBPACK_IMPORTED_MODULE_39__
-    })))) : [])), aboutButton, "/*// add estea*/", this.state.driveModalOpen && /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_7__.createElement("div", {
+    })))) : [])), aboutButton, this.state.driveModalOpen && /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_7__.createElement("div", {
       style: {
         position: 'fixed',
         top: 0,
@@ -142192,7 +142192,7 @@ class MenuBar extends react__WEBPACK_IMPORTED_MODULE_7__.Component {
       /* eslint-disable react/jsx-no-bind */,
       onClick: () => this.handleLoadDriveFile(file.id)
       /* eslint-enable react/jsx-no-bind */
-    }, file.name))))), "/*//end*/");
+    }, file.name))))));
   }
 }
 MenuBar.propTypes = {
