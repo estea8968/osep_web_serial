@@ -148097,7 +148097,10 @@ class LibraryItem extends react__WEBPACK_IMPORTED_MODULE_2__.PureComponent {
   }
   render() {
     const iconMd5 = this.curIconMd5();
-    const iconURL = iconMd5 ? "https://cdn.assets.scratch.mit.edu/internalapi/asset/".concat(iconMd5, "/get/") : this.props.iconRawURL;
+    const iconURL = iconMd5 ? //`https://cdn.assets.scratch.mit.edu/internalapi/asset/${iconMd5}/get/` :
+    "./static/asset/".concat(iconMd5) :
+    //`http://localhost:8601/internalapi/asset/${iconMd5}/` :
+    this.props.iconRawURL;
     return /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_2__.createElement(_components_library_item_library_item_jsx__WEBPACK_IMPORTED_MODULE_4__["default"], {
       bluetoothRequired: this.props.bluetoothRequired,
       collaborator: this.props.collaborator,
@@ -161863,7 +161866,8 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
     setProjectId: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().func)
   };
   ProjectFetcherComponent.defaultProps = {
-    assetHost: 'https://assets.scratch.mit.edu',
+    //assetHost: 'https://assets.scratch.mit.edu',
+    assetHost: 'https://estea8968.github.io/osep_web_serial/app',
     projectHost: 'https://projects.scratch.mit.edu'
   };
   const mapStateToProps = state => ({
@@ -163137,7 +163141,9 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
     this.assetHost = assetHost;
   }
   getAssetGetConfig(asset) {
-    return "".concat(this.assetHost, "/internalapi/asset/").concat(asset.assetId, ".").concat(asset.dataFormat, "/get/");
+    //return `${this.assetHost}/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`;
+    //return `${this.assetHost}/static/asset/${asset.assetId}.${asset.dataFormat}`;
+    return "".concat(this.assetHost, "/static/asset/").concat(asset.assetId, ".").concat(asset.dataFormat);
   }
   getAssetCreateConfig(asset) {
     return {
