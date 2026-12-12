@@ -163107,8 +163107,10 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
     // We set both the create and update configs to the same method because
     // storage assumes it should update if there is an assetId, but the
     // asset store uses the assetId as part of the create URI.
-    this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this));
-    this.addWebStore([this.AssetType.Sound], asset => "static/extension-assets/scratch3_music/".concat(asset.assetId, ".").concat(asset.dataFormat));
+    this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this));
+    this.addWebStore([this.AssetType.Sound], asset => "static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat)
+    //asset => `static/extension-assets/scratch3_music/${asset.assetId}.${asset.dataFormat}`
+    );
   }
   setProjectHost(projectHost) {
     this.projectHost = projectHost;
@@ -163138,7 +163140,7 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
   }
   getAssetGetConfig(asset) {
     //return `${this.assetHost}/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`;
-    return "".concat(this.assetHost, "/static/asset/").concat(asset.assetId, ".").concat(asset.dataFormat);
+    return "./static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat);
   }
   getAssetCreateConfig(asset) {
     return {
@@ -163147,7 +163149,8 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
       // assetId as part of the create URI. So, force the method to POST.
       // Then when storage finds this config to use for the "update", still POSTs
       method: 'post',
-      url: "".concat(this.assetHost, "/").concat(asset.assetId, ".").concat(asset.dataFormat),
+      //url: `${this.assetHost}/static/asset/${asset.assetId}.${asset.dataFormat}`,            
+      url: "./static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat),
       withCredentials: true
     };
   }
