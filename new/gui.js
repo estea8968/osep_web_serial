@@ -161780,7 +161780,6 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
       super(props);
       lodash_bindall__WEBPACK_IMPORTED_MODULE_3___default()(this, ['fetchProject']);
       _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setProjectHost(props.projectHost);
-      _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setProjectToken(props.projectToken);
       _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setAssetHost(props.assetHost);
       _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setTranslatorFunction(props.intl.formatMessage);
       // props.projectId might be unset, in which case we use our default;
@@ -161794,9 +161793,6 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
     componentDidUpdate(prevProps) {
       if (prevProps.projectHost !== this.props.projectHost) {
         _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setProjectHost(this.props.projectHost);
-      }
-      if (prevProps.projectToken !== this.props.projectToken) {
-        _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setProjectToken(this.props.projectToken);
       }
       if (prevProps.assetHost !== this.props.assetHost) {
         _storage__WEBPACK_IMPORTED_MODULE_9__["default"].setAssetHost(this.props.assetHost);
@@ -161860,7 +161856,6 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
     onFetchedProjectData: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().func),
     onProjectUnchanged: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().func),
     projectHost: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
-    projectToken: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().string),
     projectId: prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     reduxProjectId: prop_types__WEBPACK_IMPORTED_MODULE_1___default().oneOfType([(prop_types__WEBPACK_IMPORTED_MODULE_1___default().string), (prop_types__WEBPACK_IMPORTED_MODULE_1___default().number)]),
     setProjectId: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().func)
@@ -161868,6 +161863,7 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
   ProjectFetcherComponent.defaultProps = {
     //assetHost: 'https://assets.scratch.mit.edu',
     assetHost: 'https://estea8968.github.io/osep_web_serial/app',
+    //assetHost: `${window.location.origin}${window.location.pathname}`,        
     projectHost: 'https://projects.scratch.mit.edu'
   };
   const mapStateToProps = state => ({
@@ -163142,7 +163138,6 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
   }
   getAssetGetConfig(asset) {
     //return `${this.assetHost}/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`;
-    //return `${this.assetHost}/static/asset/${asset.assetId}.${asset.dataFormat}`;
     return "".concat(this.assetHost, "/static/asset/").concat(asset.assetId, ".").concat(asset.dataFormat);
   }
   getAssetCreateConfig(asset) {
