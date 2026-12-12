@@ -148098,9 +148098,7 @@ class LibraryItem extends react__WEBPACK_IMPORTED_MODULE_2__.PureComponent {
   render() {
     const iconMd5 = this.curIconMd5();
     const iconURL = iconMd5 ? //`https://cdn.assets.scratch.mit.edu/internalapi/asset/${iconMd5}/get/` :
-    "./static/asset/".concat(iconMd5) :
-    //`http://localhost:8601/internalapi/asset/${iconMd5}/` :
-    this.props.iconRawURL;
+    "./static/asset/".concat(iconMd5) : this.props.iconRawURL;
     return /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_2__.createElement(_components_library_item_library_item_jsx__WEBPACK_IMPORTED_MODULE_4__["default"], {
       bluetoothRequired: this.props.bluetoothRequired,
       collaborator: this.props.collaborator,
@@ -151313,11 +151311,31 @@ class SpriteLibrary extends react__WEBPACK_IMPORTED_MODULE_2__.PureComponent {
     super(props);
     lodash_bindall__WEBPACK_IMPORTED_MODULE_0___default()(this, ['handleItemSelect']);
   }
+  /*handleItemSelect (item) {
+      // Randomize position of library sprite
+      randomizeSpritePosition(item);
+      this.props.vm.addSprite(JSON.stringify(item)).then(() => {
+          this.props.onActivateBlocksTab();
+      });
+  }*/
   handleItemSelect(item) {
-    // Randomize position of library sprite
+    //console.log('1. 點選的角色資料:', item);
+    const storage = this.props.vm.runtime.storage;
+    //console.log('2. storage 狀態:', storage, 'webStores數量:', storage && storage.webHelper && storage.webHelper.stores.length);
+
+    if (item.costumes && item.costumes[0]) {
+      const c = item.costumes[0];
+      //console.log('3. 開始測試 storage.load:', c.assetId, c.dataFormat);
+      /*storage.load(storage.AssetType.ImageVector, c.assetId, c.dataFormat)
+          .then(asset => console.log('4. storage.load 成功:', asset))
+          .catch(err => console.error('4. storage.load 失敗:', err));*/
+    }
     (0,_lib_randomize_sprite_position__WEBPACK_IMPORTED_MODULE_6__["default"])(item);
     this.props.vm.addSprite(JSON.stringify(item)).then(() => {
+      //console.log('5. 新增角色成功');
       this.props.onActivateBlocksTab();
+    }).catch(err => {
+      //console.error('5. 新增角色失敗:', err);
     });
   }
   render() {
@@ -161861,7 +161879,7 @@ const ProjectFetcherHOC = function ProjectFetcherHOC(WrappedComponent) {
     setProjectId: (prop_types__WEBPACK_IMPORTED_MODULE_1___default().func)
   };
   ProjectFetcherComponent.defaultProps = {
-    //assetHost: 'https://assets.scratch.mit.edu',
+    //assetHost: 'https://assets.scratch.mit.edu',        
     assetHost: 'https://estea8968.github.io/osep_web_serial/app',
     //assetHost: `${window.location.origin}${window.location.pathname}`,        
     projectHost: 'https://projects.scratch.mit.edu'
@@ -163100,6 +163118,18 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
   constructor() {
     super();
     this.cacheDefaultProject();
+
+    // 直接覆寫底層抓檔函式，強制改用瀏覽器原生 fetch（徹底繞過 Web Worker）
+    if (this.webHelper && this.webHelper.assetTool) {
+      this.webHelper.assetTool.get = reqConfig => {
+        const url = typeof reqConfig === 'string' ? reqConfig : reqConfig.url;
+        //console.log('實際發出 fetch 請求:', url);
+        return fetch(url).then(res => {
+          if (!res.ok) return null;
+          return res.arrayBuffer();
+        }).then(buf => buf ? new Uint8Array(buf) : null);
+      };
+    }
   }
   addOfficialScratchWebStores() {
     this.addWebStore([this.AssetType.Project], this.getProjectGetConfig.bind(this), this.getProjectCreateConfig.bind(this), this.getProjectUpdateConfig.bind(this));
@@ -163107,10 +163137,10 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
     // We set both the create and update configs to the same method because
     // storage assumes it should update if there is an assetId, but the
     // asset store uses the assetId as part of the create URI.
-    this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this));
-    this.addWebStore([this.AssetType.Sound], asset => "static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat)
-    //asset => `static/extension-assets/scratch3_music/${asset.assetId}.${asset.dataFormat}`
-    );
+    this.getAssetCreateConfig.bind(this), this.getAssetCreateConfig.bind(this));
+    this.addWebStore([this.AssetType.Sound],
+    //asset => `static/asset/${asset.assetId}.${asset.dataFormat}`
+    asset => "static/extension-assets/scratch3_music/".concat(asset.assetId, ".").concat(asset.dataFormat));
   }
   setProjectHost(projectHost) {
     this.projectHost = projectHost;
@@ -163139,8 +163169,10 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
     this.assetHost = assetHost;
   }
   getAssetGetConfig(asset) {
+    return new URL("./static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat), window.location.href).href;
     //return `${this.assetHost}/internalapi/asset/${asset.assetId}.${asset.dataFormat}/get/`;
-    return "./static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat);
+    //return `${this.assetHost}/static/asset/${asset.assetId}.${asset.dataFormat}`;
+    //return `./static/asset/${asset.assetId}.${asset.dataFormat}`;
   }
   getAssetCreateConfig(asset) {
     return {
@@ -163149,8 +163181,8 @@ class Storage extends scratch_storage__WEBPACK_IMPORTED_MODULE_0__.ScratchStorag
       // assetId as part of the create URI. So, force the method to POST.
       // Then when storage finds this config to use for the "update", still POSTs
       method: 'post',
-      //url: `${this.assetHost}/static/asset/${asset.assetId}.${asset.dataFormat}`,            
-      url: "./static/asset/".concat(asset.assetId, ".").concat(asset.dataFormat),
+      url: "".concat(this.assetHost, "/static/asset/").concat(asset.assetId, ".").concat(asset.dataFormat),
+      //url: `${this.assetHost}/${asset.assetId}.${asset.dataFormat}`,
       withCredentials: true
     };
   }
