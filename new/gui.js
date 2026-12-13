@@ -91465,7 +91465,7 @@ class Scratch3TextBayes {
             },
             {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
             {
-                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'),
+                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'), hideFromPalette: true,
                 arguments: {TEXT: text, LABEL: label}
             },
             {
@@ -91493,17 +91493,17 @@ class Scratch3TextBayes {
                 arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
             },
             {
-                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'),
+                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'), hideFromPalette: true,
                 arguments: {ONOFF: {type: ArgumentType.STRING, menu: 'onoff', defaultValue: 'on'}}
             },
             {
-                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'),
+                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'), hideFromPalette: true,
                 arguments: {
                     NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
                     KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
                 }
             },
-            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords')},
+            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords'), hideFromPalette: true},
             {opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'), arguments: {TEXT: text}}
         ];
         const classify = [
