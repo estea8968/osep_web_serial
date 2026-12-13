@@ -1,10 +1,10 @@
 /*
  * Decision Tree extension: English descriptions.
  * Block text, menus and defaults come from plugins/decisionTree.js (synced from the extension source).
- * Blocks hidden from the palette (training settings, accuracy, rules, status, layer order text, predict with text, confidence) are not shown on the site, so they have no English text here.
+ * Blocks hidden from the palette (training settings, accuracy, rules, status, layer order text, predict with text, confidence, conditions, chance, path) are not shown on the site, so they have no English text here.
  */
 OSEP.addText('decisionTree', 'en', {
-  tagline: 'Turn Google Sheets data (text or numbers) into a decision tree, draw it in a new window, predict answers and work out chances.',
+  tagline: 'Turn Google Sheets data (text or numbers) into a decision tree, draw it in a new window, and predict answers.',
   tags: ['AI', 'Data analysis'],
   needs: ['Google Sheets extension (for your own data)'],
 
@@ -13,8 +13,7 @@ OSEP.addText('decisionTree', 'en', {
 Load the data and the extension **builds the tree automatically**. Then use [[showTree]] to see it in a new window. You can use the built-in sample "play tennis", or read your own sheet with the Google Sheets extension.
 
 - Let the extension choose the question for each layer, or **choose them yourself** with [[setLayer]] and compare the two trees
-- **Predict**: fill in a new case with [[setInput]], then ask the tree for the answer with [[predict]] and see the path it took with [[getPath]]
-- Use [[probability]] to count chances straight from the data, for example "the chance of playing tennis when it is sunny and the humidity is above 75"
+- **Predict**: fill in a new case with [[setInput]], then ask the tree for the answer with [[predict]]; with the window open, the path it took is highlighted in orange
 
 > **Training settings are turned off for now**: the tree is always built from all the rows, with no split into training and testing data.
 
@@ -36,7 +35,7 @@ Row 1 holds the column names. **The last column is the answer** (what the tree s
   highlights: [
     {icon: '🌳', title: 'Built on load', text: 'The tree is built as soon as the data is loaded. Text and number columns both work.'},
     {icon: '🪜', title: 'Choose each layer', text: 'Pick the question for layer 1, layer 2 and so on from dropdown menus, and compare with the automatic tree.'},
-    {icon: '🔮', title: 'Predict and count chances', text: 'Ask the tree about a new case, or count "the chance of playing tennis when it is sunny" straight from the data.'},
+    {icon: '🔮', title: 'Predict', text: 'Ask the tree about a new case; the tree picture highlights the path it took in orange.'},
     {icon: '🖼️', title: 'Big picture in a new window', text: 'Zoom, drag and download as PNG. If the browser blocks pop-ups, the tree is shown on the same page.'}
   ],
 
@@ -46,17 +45,7 @@ Row 1 holds the column names. **The last column is the answer** (what the tree s
 
 You can set the order before or after loading the data. If data is already loaded, changing the order rebuilds the tree at once, and an open window updates too.`},
     {name: 'See the tree', intro: 'Once data is loaded you can look at the tree.'},
-    {name: 'Conditions and chances', intro: `Ask the data with conditions, written as \`column=value\`, with several conditions separated by commas, for example \`Outlook=Sunny, Humidity>75\`.
-
-| Written as | Text column | Number column |
-|---|---|---|
-| \`=\` | Yes (the value must appear in that column) | Yes |
-| \`>\` \`<\` \`>=\` \`<=\` | No | Yes |
-
-You can type the conditions, or build them with [[condition]] and [[condAnd]] so there are no typos.
-
-[[probability]] counts straight from the **data**, whatever the tree looks like. To ask the **tree** for an answer, use [[setInput]] and [[predict]] in the next group.`},
-    {name: 'Predict: fill in a case column by column', intro: `Give a new case and ask the **tree** for the answer: fill it in one column at a time with [[setInput]], then get the answer with [[predict]] and the path taken with [[getPath]]. Handy with the "ask" block, so the user answers one question at a time.
+    {name: 'Predict: fill in a case column by column', intro: `Give a new case and ask the **tree** for the answer: fill it in one column at a time with [[setInput]], then get the answer with [[predict]]; with the window open, the path taken is highlighted in orange. Handy with the "ask" block, so the user answers one question at a time.
 
 - Only the columns the tree asks about are needed (the sample tree never asks about Temperature, for example)
 - If the tree asks about a column you did not fill in, that step follows the way most rows went, so there is still an answer
@@ -154,48 +143,6 @@ Running it again reuses the same window. While the window is open, loading new d
       summary: 'Close the decision tree window (or the floating panel on this page).',
       detail: 'Nothing goes wrong if no window is open.'
     },
-    condition: {
-      args: {
-        COL: 'A column. The menu lists the columns of the current data (not the answer).',
-        YN: 'The value. For a text column, the dropdown lists the values in that column. A number column has no dropdown: type a number, or `>75`, `<=80` and so on.'
-      },
-      summary: 'Build one condition, for example "Outlook=Sunny" or "Humidity>75".',
-      detail: 'When you change the column, the value switches to the first value of the new column (cleared for a number column, so you can type your own).',
-      returns: 'Text like `Outlook=Sunny` or `Humidity>75`, to put into [[probability]] or [[condAnd]].'
-    },
-    condAnd: {
-      args: {A: 'A condition, usually [[condition]].', B: 'Another condition.'},
-      summary: 'Join two conditions; both must match.',
-      returns: 'For example `Outlook=Sunny, Humidity>75`. Empty inputs are skipped. For three or more conditions, put a [[condAnd]] inside another [[condAnd]].'
-    },
-    getPath: {
-      summary: 'The questions the last prediction went through.',
-      detail: 'Use it after [[predict]] to explain "why this answer".',
-      returns: 'For example `Outlook = Sunny → Humidity > 77.5 → Play = No`. Empty before any prediction or if it failed.'
-    },
-    probability: {
-      args: {
-        COND: 'Conditions, for example `Outlook=Sunny, Humidity>75`. Type them, or put in [[condition]] or [[condAnd]]. Empty = all rows.',
-        ANS: 'Which answer to work out the chance for. The menu lists the values in the answer column (for example Yes, No).'
-      },
-      summary: 'The chance that the answer is a given value under some conditions.',
-      detail: `How it is worked out: find every row that matches the conditions, then see what percentage of them have the chosen answer. In the sample data, "Outlook=Sunny" matches 5 rows and tennis was played on 2 of them, so the chance of "Yes" is 40.
-
-- Separate conditions with commas; all of them must match
-- Number columns can use \`>\` \`<\` \`>=\` \`<=\`, for example \`Temperature>=80\`
-- With no condition (empty), it uses all the rows (in the sample, 9 of 14 rows are "Yes": 64.3)`,
-      returns: 'A number from 0 to 100 (one decimal place). Empty when no data is loaded, a column or value in the conditions is wrong (for example > on a text column, or a value not in that column), or no rows match.',
-      tips: 'To compare with the tree, build your own tree in the order of the condition columns; the counts on the leaf then match how the chance is counted.',
-      example: [
-        {t: 'say [M]', cat: 'looks', args: {M: {use: 'probability', args: {
-          COND: {use: 'condAnd', args: {
-            A: {use: 'condition', args: {COL: {v: 'Outlook', menu: true}, YN: {v: 'Sunny', menu: true}}},
-            B: {use: 'condition', args: {COL: {v: 'Humidity', menu: true}, YN: '>75'}}
-          }},
-          ANS: {v: 'Yes', menu: true}
-        }}}}
-      ]
-    },
     setInput: {
       args: {
         COL: 'A column. The menu lists the columns of the current data (not the answer).',
@@ -216,7 +163,7 @@ Running it again reuses the same window. While the window is open, loading new d
     },
     predict: {
       summary: 'Ask the decision tree for the answer, using the values filled in with [[setInput]].',
-      detail: `Starting at the top of the tree, the values you filled in lead down the branches; the most common answer in the leaf it reaches is the prediction. Afterwards, [[getPath]] shows the path taken.
+      detail: `Starting at the top of the tree, the values you filled in lead down the branches; the most common answer in the leaf it reaches is the prediction. With the window open, the path taken is highlighted in orange.
 
 If a text value is not in the data (for example "Snow" for Outlook), it stops at the layer that asks about Outlook and uses the most common answer there.`,
       returns: 'The answer (for example `No`). Empty before data is loaded. With the window open, the path taken is highlighted in orange.'
@@ -258,7 +205,7 @@ If a text value is not in the data (for example "Snow" for Outlook), it stops at
     },
     {
       title: 'Ask the sprite: will we play tennis today?',
-      intro: 'The sprite asks about the outlook, humidity and wind one at a time, then says the tree\'s prediction and the reason.',
+      intro: 'The sprite asks about the outlook, humidity and wind one at a time, then says the tree\'s prediction.',
       script: [
         {t: 'when 🏁 clicked', cat: 'events', type: 'hat'},
         {use: 'useSample'},
@@ -269,24 +216,27 @@ If a text value is not in the data (for example "Snow" for Outlook), it stops at
         {use: 'setInput', args: {COL: {v: 'Humidity', menu: true}, VAL: {t: 'answer', cat: 'sensing', type: 'reporter'}}},
         {t: 'ask [Q] and wait', cat: 'sensing', args: {Q: 'How is the wind? (Weak, Strong)'}},
         {use: 'setInput', args: {COL: {v: 'Wind', menu: true}, VAL: {t: 'answer', cat: 'sensing', type: 'reporter'}}},
-        {t: 'say [M] for [S] seconds', cat: 'looks', args: {M: {t: 'join [A] [B]', cat: 'operators', type: 'reporter', args: {A: 'Play tennis: ', B: {use: 'predict'}}}, S: {num: '2'}}},
-        {t: 'say [M]', cat: 'looks', args: {M: {use: 'getPath'}}}
+        {t: 'say [M]', cat: 'looks', args: {M: {t: 'join [A] [B]', cat: 'operators', type: 'reporter', args: {A: 'Play tennis: ', B: {use: 'predict'}}}}}
       ],
-      explain: 'Answering "Sunny, 70, Weak" gives "Yes", with the path "Outlook = Sunny → Humidity ≤ 77.5 → Play = Yes". If the outlook is "Overcast", the tree does not need the humidity or wind at all.'
+      explain: 'Answering "Sunny, 70, Weak" gives "Yes". If you click the sprite first to open the tree window (example 1), the path "Outlook = Sunny → Humidity ≤ 77.5 → Yes" is highlighted in orange. If the outlook is "Overcast", the tree does not need the humidity or wind at all.'
     },
     {
-      title: 'Ask the sprite for a chance',
-      intro: 'Type some conditions; the sprite says the chance of playing tennis under them.',
+      title: 'Same day, two trees: same answer?',
+      intro: 'Fill in one day, ask the automatic tree, then ask the tree that asks "Wind" first and "Outlook" next, and compare the answers.',
       script: [
         {t: 'when 🏁 clicked', cat: 'events', type: 'hat'},
         {use: 'useSample'},
-        {t: 'ask [Q] and wait', cat: 'sensing', args: {Q: 'Type conditions, e.g. Outlook=Sunny, Humidity>75'}},
-        {t: 'say [M] for [S] seconds', cat: 'looks', args: {M: {t: 'join [A] [B]', cat: 'operators', type: 'reporter', args: {
-          A: {use: 'probability', args: {COND: {t: 'answer', cat: 'sensing', type: 'reporter'}, ANS: {v: 'Yes', menu: true}}},
-          B: ' %'
-        }}, S: {num: '2'}}}
+        {use: 'clearInput'},
+        {use: 'setInput', args: {COL: {v: 'Outlook', menu: true}, VAL: {v: 'Sunny', menu: true}}},
+        {use: 'setInput', args: {COL: {v: 'Humidity', menu: true}, VAL: '70'}},
+        {use: 'setInput', args: {COL: {v: 'Wind', menu: true}, VAL: {v: 'Weak', menu: true}}},
+        {t: 'say [M] for [S] seconds', cat: 'looks', args: {M: {t: 'join [A] [B]', cat: 'operators', type: 'reporter', args: {A: 'Automatic tree: ', B: {use: 'predict'}}}, S: {num: '2'}}},
+        {use: 'setLayer', args: {LAYER: {v: '1', menu: true}, COL: {v: 'Wind', menu: true}}},
+        {use: 'setLayer', args: {LAYER: {v: '2', menu: true}, COL: {v: 'Outlook', menu: true}}},
+        {t: 'say [M] for [S] seconds', cat: 'looks', args: {M: {t: 'join [A] [B]', cat: 'operators', type: 'reporter', args: {A: 'Wind-first tree: ', B: {use: 'predict'}}}, S: {num: '2'}}},
+        {use: 'useAutoOrder'}
       ],
-      explain: 'Try `Outlook=Sunny` (40%), `Wind=Strong` (50%) or `Temperature>=80` (50%). If a column or value is misspelled, or no rows match, the sprite only says " %" (no chance can be worked out).'
+      explain: 'The automatic tree says "Yes": on a sunny day it also checks the humidity, and 70 is not high. The wind-first tree says "No": it only asks about the wind and the outlook, never the humidity, and 2 of the 3 rows that are "Weak wind, Sunny" are "No". The last block, [[useAutoOrder]], switches back so the next run starts from the automatic tree.'
     },
     {
       title: 'Use your own Google Sheet',
@@ -312,13 +262,11 @@ If a text value is not in the data (for example "Snow" for Outlook), it stops at
     {q: 'Which column is the answer?', a: '**The last one.** Put the column the tree should decide (for example "Play") at the far right of the sheet. The answer can be any text, not only "Yes / No".'},
     {q: 'The columns or values in the dropdown are wrong?', a: 'Before any data is loaded, the menus list the sample data. After you load your own data the menus change to its columns and values; blocks already in the code area read the list again when you open the menu.'},
     {q: 'Why does the value box sometimes have a dropdown and sometimes not?', a: 'When the column before it is a text column, it lists the values in that column for you to pick. A number column has no fixed choices, so the box is empty and you type a number.'},
-    {q: 'What is the difference between predicting and chances?', a: '[[predict]] asks the **tree**: it follows the tree\'s questions down to a leaf. [[probability]] counts the **data**: what percentage of the matching rows have an answer, whatever the tree looks like.'},
     {q: 'I left a column out when predicting, but still got an answer?', a: 'The tree asked about a column you did not fill in, so that step followed the way most rows went, and there is still an answer. For a more reliable answer, fill in every column the tree asks about (the tree picture shows which).'},
-    {q: 'The chance block is empty?', a: 'It means the chance cannot be worked out. Common reasons:\n\n- No data loaded yet: check whether [[getRowCount]] is 0\n- A column or value is misspelled: pick them from the dropdowns in [[condition]] to avoid typos\n- A text column used > or <: text columns only allow `=`\n- No rows match: for example no row in the sample has a humidity of exactly 25, so `Humidity=25` cannot be worked out; for number columns, > and < usually work better'},
     {q: 'My tree and the automatic tree differ. Which is right?', a: 'Both come from the same data. The automatic tree picks the question that best separates the answers at each layer, so it is usually shorter with purer leaves. Your own tree asks in your order all the way down, which is useful for comparing how much each question matters.'},
     {q: 'No new window opens?', a: 'The browser blocked the pop-up, so the tree is shown on the same page. To get a new window, allow pop-ups for this site in the address bar, and put [[showTree]] under an event like "when this sprite clicked".'},
     {q: 'A column is missing from the tree?', a: 'A text column that is the same in every row, or different in every row (like names; checked only when there are 6 rows or more), cannot help decide, so it is skipped. Number columns are never skipped. Also, if any column does not help separate the answers, the automatic tree will not use it.'},
-    {q: 'Where are the training, accuracy and status blocks?', a: 'To keep the palette simple, the training settings, accuracy and rules blocks, and also "decision tree status", "set tree layer order to", "predict with [ ]" and "prediction confidence", are hidden for now; the tree is always built from all the rows. Old projects that use them still load and run.'},
+    {q: 'Where are the training, accuracy and chance blocks?', a: 'To keep the palette simple, the training settings, accuracy and rules blocks, and also "decision tree status", "set tree layer order to", "predict with [ ]", "prediction confidence", "[column] is [value]", "[ ] and [ ]", the chance block and "prediction path", are hidden for now; the tree is always built from all the rows. Old projects that use them still load and run.'},
     {q: 'Is my data sent anywhere?', a: 'Building the tree, predicting and drawing all happen in your browser; nothing is uploaded. When reading a Google Sheet, the Google Sheets extension downloads the data from Google.'}
   ],
 
@@ -328,6 +276,7 @@ If a text value is not in the data (for example "Snow" for Outlook), it stops at
     {date: '2026-11-21', text: 'Added blocks to choose each layer yourself (columns from a dropdown menu) and a block to work out chances'},
     {date: '2026-11-27', text: 'Text and number data are accepted (values kept as they are; number columns find their own split point). The sample is back to the original play tennis data (Outlook, Temperature, Humidity, Wind). Prediction blocks are back (predict with conditions, fill in column by column, confidence, path). Conditions can use > < >= <=. The chance block lets you choose the answer. The value box shows a dropdown or stays empty depending on the column'},
     {date: '2026-11-29', text: 'Hidden from the palette: "decision tree status", "set tree layer order to", "predict with [ ]" and "prediction confidence" (old projects still run them). "prediction path" moved to the prediction group. Examples use other blocks instead'},
-    {date: '2026-12-06', text: 'Simplified Chinese added for the blocks, menus, status messages and the tree window (shown when Scratch is set to 简体中文); the sample data has a Simplified Chinese version too'}
+    {date: '2026-12-06', text: 'Simplified Chinese added for the blocks, menus, status messages and the tree window (shown when Scratch is set to 简体中文); the sample data has a Simplified Chinese version too'},
+    {date: '2026-12-13', text: 'Also hidden from the palette: "[column] is [value]", "[ ] and [ ]", the chance block and "prediction path" (old projects still run them), leaving 11 blocks. Example 4 now compares the predictions of two trees'}
   ]
 });
