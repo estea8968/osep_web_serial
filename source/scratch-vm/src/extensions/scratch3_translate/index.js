@@ -2,10 +2,9 @@ const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
 const Cast = require('../../util/cast');
 const log = require('../../util/log');
-const fetchWithTimeout = require('../../util/fetch-with-timeout');
+const {fetchWithTimeout} = require('../../util/fetch-with-timeout');
 const languageNames = require('scratch-translate-extension-languages');
 const formatMessage = require('format-message');
-const ml5 = require('ml5');
 
 /**
  * Icon svg to be displayed in the blocks category menu, encoded as a data URI.
@@ -26,8 +25,7 @@ const blockIconURI = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABQCAYA
  * @type {string}
  */
 const serverURL = 'https://translate-service.scratch.mit.edu/';
-const cors_url=`https://script.google.com/macros/s/AKfycbw1NlgIow437hbalepBnPBIOWiLdEU8ZqhS-CVI2nBD1V1nY2Y-mMFSzSK9YUbE7waH/exec`;
-//const cors_url=`https://script.google.com/macros/s/AKfycby5JcCay-H52OFbNW9vQZ24yvlQr13vNhwGSBaFpogzj5XIXD8Hpnj4QIFSoH1WQA/exec`;
+
 /**
  * How long to wait in ms before timing out requests to translate server.
  * @type {int}
@@ -224,11 +222,11 @@ class Scratch3TranslateBlocks {
     getLanguageCodeFromArg (arg) {
         const languageArg = Cast.toString(arg).toLowerCase();
         // Check if the arg matches a language code in the menu.
-        if (languageNames.menuMap.hasOwnProperty(languageArg)) {
+        if (Object.prototype.hasOwnProperty.call(languageNames.menuMap, languageArg)) {
             return languageArg;
         }
         // Check for a dropped-in language name, and convert to a language code.
-        if (languageNames.nameMap.hasOwnProperty(languageArg)) {
+        if (Object.prototype.hasOwnProperty.call(languageNames.nameMap, languageArg)) {
             return languageNames.nameMap[languageArg];
         }
 
@@ -248,7 +246,7 @@ class Scratch3TranslateBlocks {
      * @param {object} args - the block arguments.
      * @return {Promise} - a promise that resolves after the response from the translate server.
      */
-    async getTranslate (args) {
+    getTranslate (args) {
         // If the text contains only digits 0-9 and nothing else, return it without
         // making a request.
         if (/^\d+$/.test(args.WORDS)) return Promise.resolve(args.WORDS);
@@ -261,38 +259,16 @@ class Scratch3TranslateBlocks {
 
         const lang = this.getLanguageCodeFromArg(args.LANGUAGE);
 
-        //let urlBase = `${serverURL}translate?language=`;
-        let urlBase = `${cors_url}?lang=`;
+        let urlBase = `${serverURL}translate?language=`;
         urlBase += lang;
-        //urlBase += '&text=';
-        urlBase += '&t=';
-        //urlBase += encodeURIComponent(args.WORDS);
-        let endtext=args.WORDS;
-        //提出數字陣列
-        let aa = args.WORDS.match(/\d+(\.\d+)?/g);
-        console.log('aa=',aa);
-        if(aa!=null){
-            if(aa.length>0){
-                for (let step = 0; step < aa.length; step++) {
-                    // Runs 5 times, with values of step 0 through 4.
-                    endtext = args.WORDS.replace(aa[step],' '+aa[step]);
-                }
-                
-            }
-        }        
-        console.log('endtext=',endtext);
-         
-        //urlBase += args.WORDS;
-        urlBase += endtext;
-        //urlBase += args.WORDS;
-        console.log('urlBase=',urlBase);
+        urlBase += '&text=';
+        urlBase += encodeURIComponent(args.WORDS);
 
         const tempThis = this;
-        const translatePromise = await fetchWithTimeout(urlBase, {}, serverTimeoutMs)
+        const translatePromise = fetchWithTimeout(urlBase, {}, serverTimeoutMs)
             .then(response => response.text())
             .then(responseText => {
                 const translated = JSON.parse(responseText).result;
-                console.log('translated=',translated);
                 tempThis._translateResult = translated;
                 // Cache what we just translated so we don't keep making the
                 // same call over and over.

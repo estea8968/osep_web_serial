@@ -107,6 +107,7 @@ class LibraryItem extends React.PureComponent {
         const iconMd5 = this.curIconMd5();
         const iconURL = iconMd5 ?
             `https://cdn.assets.scratch.mit.edu/internalapi/asset/${iconMd5}/get/` :
+            //`./static/asset/${iconMd5}` :            
             this.props.iconRawURL;
         return (
             <LibraryItemComponent

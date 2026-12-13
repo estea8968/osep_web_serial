@@ -1174,13 +1174,21 @@ class Scratch3EspWebSerial {
         if(!navigator?.serial){
             alert(browser_not_support[the_locale]);
         }
-        if(!esp_port){
-           //await esp_port.close();
-           esp_port = await navigator.serial.requestPort({});
-           await esp_port.open({ baudRate: 115200 });
-    	   console.log('esp_port:',esp_port);
-         }
-    }
+        if(!esp_port){           
+         try {
+                esp_port = await navigator.serial.requestPort({});
+                await esp_port.open({ baudRate: 115200 });
+                console.log('esp_port:',esp_port);                
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            } 
+        }    
+    }   
    
     
 }

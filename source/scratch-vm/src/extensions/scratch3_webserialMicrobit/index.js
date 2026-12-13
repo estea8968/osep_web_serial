@@ -289,26 +289,6 @@ class Scratch3WebserialMicroBitBlocks {
                     }    
                 },
                 {
-                    opcode: 'displayOne',
-                    text: msg.ledDisplayOne[the_locale],
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        X: {
-                                type: ArgumentType.NUMBER,
-                                defaultValue: 0
-                            },
-                        Y: {
-                                type: ArgumentType.NUMBER,
-                                defaultValue: 0
-                            },
-                        OF: {
-                                type: ArgumentType.STRING,
-                                defaultValue: '1',
-                                menu:'onoff'
-                            },
-                    }    
-                },
-                {
                     opcode: 'displayClear',
                     text: formatMessage({
                         id: 'microbit.clearDisplay',
@@ -490,6 +470,17 @@ class Scratch3WebserialMicroBitBlocks {
                     opcode: 'radio_read',
                     text: msg.radioRead[the_locale],
                     blockType: BlockType.REPORTER,
+                },
+                {
+                    opcode: 'radio_groupid',
+                    text: msg.radioGroupid[the_locale],
+                    blockType: BlockType.COMMAND,
+                    arguments: {
+                        TEXT: {
+                            type: ArgumentType.NUMBER,
+                            defaultValue: '10'
+                        }
+                    }
                 },
                 {
                     opcode: 'radio_send',
@@ -885,14 +876,7 @@ class Scratch3WebserialMicroBitBlocks {
         await this.serialSend(sendData);
         //new Promise(resolve => setTimeout(resolve, 1000));
     }
-    async displayOne(args){
-        const xx=this.my_range(args.X,0,4);
-        const yy=this.my_range(args.Y,0,4);
-        const of=this.my_range(args.OF,0,4);
-        const sendData = 'led#matrixone#'+xx+','+yy+'#'+of;
-        console.log('sendData=',sendData);
-        await this.serialSend(sendData);
-    }
+    
     /**
      * Turn all 5x5 matrix LEDs off.
      * @return {Promise} - a Promise that resolves after a tick.
@@ -1364,7 +1348,15 @@ class Scratch3WebserialMicroBitBlocks {
             return v_ary[1];
         }        
     }
-
+    async radio_groupid(args){
+        let send_text = parseInt(args.TEXT,10); 
+        if (send_text<0){
+            send_text = 0;
+        }else if (send_text>255){
+            send_text =255;
+        }
+        this.serialSend('radioid#'+send_text);
+    }
     async radio_send(args){
         const send_text = args.TEXT; 
         this.serialSend('radio#'+send_text);
@@ -1499,15 +1491,21 @@ class Scratch3WebserialMicroBitBlocks {
         if(!navigator?.serial){
             alert(msg.browser_not_support[the_locale]);
         }
-        if (!mic_port) {
-            mic_port = await navigator.serial.requestPort({});
-            /*port = await navigator.bluetooth.requestDevice({acceptAllDevices: true,
-                optionalServices: ['battery_service']  });*/
-            await mic_port.open({ baudRate: 115200 });
-            connected = true;
-            console.log('mic_port:', mic_port);
-        }
-        this.listener();
+        if(!mic_port){           
+         try {
+                mic_port = await navigator.serial.requestPort({});
+                await mic_port.open({ baudRate: 115200 });
+                console.log('mic_port:',mic_port); 
+                connected = true;               
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            } 
+        }        
     }
 
     async serialSend(sendData) {

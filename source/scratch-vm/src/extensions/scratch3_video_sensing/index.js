@@ -9,13 +9,6 @@ const Video = require('../../io/video');
 
 const VideoMotion = require('./library');
 
-const ml5 = require('ml5');
-const { toArray } = require('lodash');
-let webcam_obj ;
-//let now_webcamId;
-let webcamId_ary=[];
-let webcamLabel_ary=[];
-
 /**
  * Icon svg to be displayed in the blocks category menu, encoded as a data URI.
  * @type {string}
@@ -79,7 +72,6 @@ const VideoState = {
  */
 class Scratch3VideoSensingBlocks {
     constructor (runtime) {
-        this.getdeviceid();
         /**
          * The runtime instantiating this block package.
          * @type {Runtime}
@@ -117,9 +109,6 @@ class Scratch3VideoSensingBlocks {
             // Kick off looping the analysis logic.
             this._loop();
         }
-
-        this.getdeviceid();
-        
     }
 
     /**
@@ -178,7 +167,6 @@ class Scratch3VideoSensingBlocks {
         if (stage) {
             stage.videoTransparency = transparency;
         }
-        return transparency;
     }
 
     /**
@@ -202,7 +190,6 @@ class Scratch3VideoSensingBlocks {
         if (stage) {
             stage.videoState = state;
         }
-        return state;
     }
 
     /**
@@ -439,31 +426,6 @@ class Scratch3VideoSensingBlocks {
             menuIconURI: menuIconURI,
             blocks: [
                 {
-                    opcode:'changewebcam',
-                    text: formatMessage({
-                        id: 'videoSensing.changeUsbWebcam',
-                        default: 'use another camera',
-                        description: 'use another camera'
-                    }),
-                    blockType:BlockType.COMMAND,
-                },
-                {
-                    opcode:'ue_cam',
-                    text: formatMessage({
-                        id: 'videoSensing.ue_cam',
-                        default: 'use the [WEBCAM] camera',
-                        description: 'use the front/back camera'
-                    }),
-                    blockType:BlockType.COMMAND,
-                    arguments: {
-                        WEBCAM: {
-                            menu: 'UE_WEBCAM',
-                            type: ArgumentType.STRING,
-                            defaultValue: this.get_ue_cam()[0]
-                        }
-                    }
-                },
-                {
                     // @todo this hat needs to be set itself to restart existing
                     // threads like Scratch 2's behaviour.
                     opcode: 'whenMotionGreaterThan',
@@ -543,11 +505,7 @@ class Scratch3VideoSensingBlocks {
                 VIDEO_STATE: {
                     acceptReporters: true,
                     items: this._buildMenu(this.VIDEO_STATE_INFO)
-                },
-                UE_WEBCAM:{
-                    acceptReporters: true,
-                    items:this.get_ue_cam(),
-                },                
+                }
             }
         };
     }
@@ -563,12 +521,7 @@ class Scratch3VideoSensingBlocks {
         this.detect.getLocalMotion(drawable, state);
         return state;
     }
-    
-    get_ue_cam(){
-        const uecam =formatMessage({id:'videoSensing.u_or_e'}).split(',');
-        console.log('uecam0=',uecam);
-        return uecam; 
-    }
+
     /**
      * A scratch reporter block handle that analyzes the last two frames and
      * depending on the arguments, returns the motion or direction for the
@@ -578,8 +531,6 @@ class Scratch3VideoSensingBlocks {
      * @returns {number} the motion amount or direction of the stage or sprite
      */
     videoOn (args, util) {
-        //console.log('video device=',this.runtime.ioDevices.video.provider._track.label);
-        console.log('video device=',this.runtime.ioDevices.video.provider);
         this.detect.analyzeFrame();
 
         let state = this.detect;
@@ -607,78 +558,6 @@ class Scratch3VideoSensingBlocks {
         const state = this._analyzeLocalMotion(util.target);
         return state.motionAmount > Number(args.REFERENCE);
     }
-    async ue_cam(args){
-        const en_uewebcam=['environment','user'];
-        const choice_value=args.WEBCAM;
-        const ue_webcam = this.get_ue_cam();
-        for(var i=0;i<ue_webcam.length;i++){
-            if(choice_value==ue_webcam[i]){
-                window.now_webcamId= en_uewebcam[i];
-                break;
-            }
-        }
-        console.log('window.now_webcamId=',window.now_webcamId);
-        //console.log('formatMessage.videoSensing.u_or_e=',formatMessage({id:'videoSensing.u_or_e'}));
-        this.runtime.ioDevices.video.disableVideo();
-        //window.now_webcamId= 'environment';
-        await new Promise(resolve => setTimeout(resolve, 300));
-        this.runtime.ioDevices.video.enableVideo();
-
-    }
-    async changewebcam(){
-        const now_label =  this.runtime.ioDevices.video.provider._track.label
-        console.log('now_label=',now_label); 
-        this.runtime.ioDevices.video.disableVideo();
-        console.log('window.now_webcamId=',window.now_webcamId);
-        for(var i=0;i<webcamLabel_ary.length;i++){
-            if(webcamLabel_ary[i]==now_label){
-                if(i==webcamLabel_ary.length){
-                    window.now_webcamId= webcamId_ary[0];
-                }else{
-                    window.now_webcamId= webcamId_ary[i+1];
-                }                
-                break;
-            }
-        }   
-        await new Promise(resolve => setTimeout(resolve, 300));
-        this.runtime.ioDevices.video.enableVideo();
-        console.log('video device=',this.runtime.ioDevices.video.provider);
-        console.log('window.now_webcamId=',window.now_webcamId);
-    }
-    /**        */
-    async getdeviceid(){
-        //let webcamId ='' ; //"ec4cb0ec2e01046b378dae13099eb36aa3f9dcdb1695d32e5c524912c6ffe2f9";
-        //webcamId_ary =[];
-        navigator.mediaDevices.enumerateDevices()
-        .then((devices) => {
-          //webcamId.push(devices[1].deviceId);
-          webcam_obj=devices;
-          /*devices.forEach((device) => {
-            if(device.deviceId!=''){
-               webcamId.push((device.deviceId));
-               //webcamId.i.label=device.device.label;
-            }
-            console.log(`${device.kind}: ${device.label} a_id = ${device.deviceId}`);
-          });*/
-          console.log('webcam_obj=', webcam_obj);
-          
-        })
-        .catch((err) => {
-          console.error(`${err.name}: ${err.message}`);
-        });
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        webcamId_ary=[];
-        webcamLabel_ary=[];
-        for(var i=0;i<webcam_obj.length;i++){
-            if(webcam_obj[i].kind == 'videoinput'){
-              webcamId_ary.push(webcam_obj[i].deviceId);
-              webcamLabel_ary.push(webcam_obj[i].label);
-            }
-        }
-        console.log('webcam id label=',webcamId_ary,webcamLabel_ary)
-        //return  webcamLabel_ary;
-    }
-
 
     /**
      * A scratch command block handle that configures the video state from

@@ -12,196 +12,227 @@ const Message = {
     'ja': '[LANDMARK] のx座標',
     'ja-Hira': '[LANDMARK] のxざひょう',
     'en': 'x of [LANDMARK]',
-    'zh-tw': '[LANDMARK]的x',
+    'fr': 'x de [LANDMARK]',
+    'zh-tw': '[LANDMARK]的x'
   },
   getY: {
     'ja': '[LANDMARK] のy座標',
     'ja-Hira': '[LANDMARK] のyざひょう',
     'en': 'y of [LANDMARK]',
-    'zh-tw': '[LANDMARK]的y',
+    'fr': 'y de [LANDMARK]',
+    'zh-tw': '[LANDMARK]的y'
   },
   getZ: {
     'ja': '[LANDMARK] のz座標',
     'ja-Hira': '[LANDMARK] のzざひょう',
     'en': 'z of [LANDMARK]',
-    'zh-tw': '[LANDMARK]的z',
+    'fr': 'z de [LANDMARK]',
+    'zh-tw': '[LANDMARK]的z'
   },
   videoToggle: {
     'ja': 'ビデオを [VIDEO_STATE] にする',
     'ja-Hira': 'ビデオを [VIDEO_STATE] にする',
     'en': 'turn video [VIDEO_STATE]',
-    'zh-tw': '切換影像[VIDEO_STATE]',
+    'fr': 'mettre la vidéo [VIDEO_STATE]',
+    'zh-tw': '切換影像[VIDEO_STATE]'
   },
   setRatio: {
     'ja': '倍率を [RATIO] にする',
     'ja-Hira': 'ばいりつを [RATIO] にする',
     'en': 'set ratio to [RATIO]',
-    'zh-tw': '比值設置為 [RATIO]',
+    'fr': 'définir le ratio à [RATIO]',
+    'zh-tw': '比值設置為 [RATIO]'
   },
   setInterval: {
     'ja': '認識を [INTERVAL] 秒ごとに行う',
     'ja-Hira': 'にんしきを [INTERVAL] びょうごとにおこなう',
     'en': 'Label once every [INTERVAL] seconds',
-    'zh-tw': '每 [INTERVAL] 秒標記一次',
+    'fr': 'étiqueter toutes les [INTERVAL] secondes',
+    'zh-tw': '每 [INTERVAL] 秒標記一次'
   },
   on: {
     'ja': '入',
     'ja-Hira': 'いり',
     'en': 'on',
-    'zh-tw': '開',
+    'fr': 'activé',
+    'zh-tw': '開'
   },
   off: {
     'ja': '切',
     'ja-Hira': 'きり',
     'en': 'off',
-    'zh-tw': '關',
+    'fr': 'désactivé',
+    'zh-tw': '關'
   },
   video_on_flipped: {
     'ja': '左右反転',
     'ja-Hira': 'さゆうはんてん',
     'en': 'on flipped',
-    'zh-tw': '左右反轉',
+    'fr': 'vidéo inversée',
+    'zh-tw': '左右反轉'
   },
   please_wait: {
     'ja': '準備に時間がかかります。少しの間、操作ができなくなりますがお待ち下さい。',
     'ja-Hira': 'じゅんびにじかんがかかります。すこしのあいだ、そうさができなくなりますがおまちください。',
     'en': 'Setup takes a while. The browser will get stuck, but please wait.',
-    'zh-tw': '安裝需要一段時間。 瀏覽器會暫時卡頓，請稍候。',
+    'fr': 'La configuration prend un certain temps. Le navigateur peut sembler figé, veuillez patienter.',
+    'zh-tw': '安裝需要一段時間。 瀏覽器會暫時卡頓，請稍候。'
   },
   landmarks: [
     {
       'ja': '手首',
       'ja-Hira': 'てくび',
       'en': 'wrist',
+      'fr': 'poignet',
       'zh-tw': '手腕',
     },
     {
       'ja': '親指の根元',
       'ja-Hira': 'おやゆびのねもと',
       'en': 'the base of thumb',
+      'fr': 'base du pouce',
       'zh-tw': '拇指根部',
     },
     {
       'ja': '親指の第2関節',
       'ja-Hira': 'おやゆびのだい2かんせつ',
       'en': 'the 2nd joint of thumb',
-      'zh-tw': '拇指第二關節',
+      'fr': '2ᵉ articulation du pouce',
+      'zh-tw': '拇指第二關節'
     },
     {
       'ja': '親指の第1関節',
       'ja-Hira': 'おやゆびのだい1かんせつ',
       'en': 'the 1st joint of thumb',
-      'zh-tw': '拇指第一關節',
+      'fr': '1ʳᵉ articulation du pouce',
+      'zh-tw': '拇指第一關節'
     },
     {
       'ja': '親指の先端',
       'ja-Hira': 'おやゆびのさき',
       'en': 'thumb',
-      'zh-tw': '拇指尖',
+      'fr': 'bout du pouce',
+      'zh-tw': '拇指尖'
     },
     {
       'ja': '人差し指の第3関節',
       'ja-Hira': 'ひとさしゆびのだい3かんせつ',
       'en': 'the 3rd joint of index finger',
-      'zh-tw': '食指第三關節',
+      'fr': '3ᵉ articulation de l’index',
+      'zh-tw': '食指第三關節'
     },
     {
       'ja': '人差し指の第2関節',
       'ja-Hira': 'ひとさしゆびのだい2かんせつ',
       'en': 'the 2nd joint of index finger',
-      'zh-tw': '食指第二關節',
+      'fr': '2ᵉ articulation de l’index',
+      'zh-tw': '食指第二關節'
     },
     {
       'ja': '人差し指の第1関節',
       'ja-Hira': 'ひとさしゆびのだい1かんせつ',
       'en': 'the 1st joint of index finger',
-      'zh-tw': '食指第一關節',
+      'fr': '1ʳᵉ articulation de l’index',
+      'zh-tw': '食指第一關節'
     },
     {
       'ja': '人差し指の先端',
       'ja-Hira': 'ひとさしゆびのせんたん',
       'en': 'index finger',
-      'zh-tw': '食指尖',
+      'fr': 'bout de l’index',
+      'zh-tw': '食指尖'
     },
     {
       'ja': '中指の第3関節',
       'ja-Hira': 'なかゆびのだい3かんせつ',
       'en': 'the 3rd joint of middle finger',
-      'zh-tw': '中指第三關節',
+      'fr': '3ᵉ articulation du majeur',
+      'zh-tw': '中指第三關節'
     },
     {
       'ja': '中指の第2関節',
       'ja-Hira': 'なかゆびのだい2かんせつ',
       'en': 'the 2nd joint of middle finger',
-      'zh-tw': '中指第二關節',
+      'fr': '2ᵉ articulation du majeur',
+      'zh-tw': '中指第二關節'
     },
     {
       'ja': '中指の第1関節',
       'ja-Hira': 'なかゆびのだい1かんせつ',
       'en': 'the 1st joint of middle finger',
-      'zh-tw': '中指第一關節',
+      'fr': '1ʳᵉ articulation du majeur',
+      'zh-tw': '中指第一關節'
     },
     {
       'ja': '中指の先端',
       'ja-Hira': 'なかゆびのせんたん',
       'en': 'middle finger',
-      'zh-tw': '中指尖',
+      'fr': 'bout du majeur',
+      'zh-tw': '中指尖'
     },
     {
       'ja': '薬指の第3関節',
       'ja-Hira': 'くすりゆびのだい3かんせつ',
       'en': 'the 3rd joint of ring finger',
-      'zh-tw': '無名指第三關節',
+      'fr': '3ᵉ articulation de l’annulaire',
+      'zh-tw': '無名指第三關節'
     },
     {
       'ja': '薬指の第2関節',
       'ja-Hira': 'くすりゆびのだい2かんせつ',
       'en': 'the 2nd joint of ring finger',
-      'zh-tw': '無名指第二關節',
+      'fr': '2ᵉ articulation de l’annulaire',
+      'zh-tw': '無名指第二關節'
     },
     {
       'ja': '薬指の第1関節',
       'ja-Hira': 'くすりゆびのだい1かんせつ',
       'en': 'the 1st joint of ring finger',
-      'zh-tw': '無名指第一關節',
+      'fr': '1ʳᵉ articulation de l’annulaire',
+      'zh-tw': '無名指第一關節'
     },
     {
       'ja': '薬指の先端',
       'ja-Hira': 'くすりゆびのせんたん',
       'en': 'ring finger',
-      'zh-tw': '無名指尖',
+      'fr': 'bout de l’annulaire',
+      'zh-tw': '無名指尖'
     },
     {
       'ja': '小指の第3関節',
       'ja-Hira': 'こゆびのだい3かんせつ',
       'en': 'the 3rd joint of little finger',
-      'zh-tw': '小指第三關節',
+      'fr': '3ᵉ articulation de l’auriculaire',
+      'zh-tw': '小指第三關節' 
     },
     {
       'ja': '小指の第2関節',
       'ja-Hira': 'こゆびのだい2かんせつ',
       'en': 'the 2nd joint of little finger',
-      'zh-tw': '小指第二關節',
+      'fr': '2ᵉ articulation de l’auriculaire',
+      'zh-tw': '小指第二關節'
     },
     {
       'ja': '小指の第1関節',
       'ja-Hira': 'こゆびのだい1かんせつ',
       'en': 'the 1st joint of little finger',
-      'zh-tw': '小指第一關節',
+      'fr': '1ʳᵉ articulation de l’auriculaire',
+      'zh-tw': '小指第一關節'
     },
     {
       'ja': '小指の先端',
       'ja-Hira': 'こゆびのせんたん',
       'en': 'little finger',
-      'zh-tw': '小指尖',
+      'fr': 'bout de l’auriculaire',
+      'zh-tw': '小指尖'
     }
   ]
 }
-const AvailableLocales = ['en', 'ja', 'ja-Hira','zh-tw'];
+const AvailableLocales = ['en', 'ja', 'ja-Hira', 'fr','zh-tw'];
 
 class Scratch3Handpose2ScratchBlocks {
     get LANDMARK_MENU () {
-      landmark_menu = [];
+      const landmark_menu = [];
       for (let i = 1; i <= 21; i++) {
         landmark_menu.push({text: `${Message.landmarks[i - 1][this._locale]} (${i})`, value: String(i)})
       }

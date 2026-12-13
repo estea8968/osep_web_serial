@@ -50,6 +50,7 @@ let reader;
 let ws2812_pin = '9';
 let send_color_data = '';
 let firmware_ver ='';
+let isRequesting = false;
 // an array to save the current pin mode
 // this is common to all board types since it contains enough
 // entries for all the boards.
@@ -518,7 +519,7 @@ class Scratch3ArduinoWebSerial {
                         }
                     }
                 },*/
-                {
+                /*{
                     opcode: 'mfr_read',
                     blockType: BlockType.COMMAND,
                     text: msg.mfr_read[the_locale],
@@ -527,7 +528,7 @@ class Scratch3ArduinoWebSerial {
                             type: ArgumentType.NUMBER,
                             defaultValue:'10',
                             menu:'pwm_pins',
-                        },
+                        },*/
                         /*SCK:{
                             type: ArgumentType.NUMBER,
                             defaultValue:'13', 
@@ -543,18 +544,18 @@ class Scratch3ArduinoWebSerial {
                             defaultValue:'12', 
                             menu:'digital_pins',
                         },*/
-                        RST:{
+                        /*RST:{
                             type: ArgumentType.NUMBER,
                             defaultValue:'9', 
                             menu:'pwm_pins',
                         },
                     }
-                },
-                {
+                },*/
+                /*{
                     opcode: 'mfr_id',
                     blockType: BlockType.REPORTER,
                     text: msg.mfr_id[the_locale],
-                },
+                },*/
                 /*{
                     opcode: 'hx711_set',
                     blockType: BlockType.COMMAND,
@@ -777,12 +778,19 @@ class Scratch3ArduinoWebSerial {
             alert(msg.browser_not_support[the_locale]);
         }
         if (!port) {
-            port = await navigator.serial.requestPort({});
-            /*port = await navigator.bluetooth.requestDevice({acceptAllDevices: true,
-                optionalServices: ['battery_service']  });*/
-            await port.open({ baudRate: 115200 });
-            connected = true;
-            console.log('port:', port);
+            try {
+                port = await navigator.serial.requestPort({});
+                await port.open({ baudRate: 115200 });
+                connected = true;
+                console.log('port:', port);
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            }            
         }
         this.listener();
     }

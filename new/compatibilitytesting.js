@@ -160637,6 +160637,29 @@ const translationMap = {
   useAutoScan: false,
   helpLink: "https://github.com/estea8968/scratch3-internet"
 }, {
+  name: "webserialmicro:bit",
+  extensionId: "webserialmicrobit",
+  collaborator: "micro:bit estea chen",
+  iconURL: _webserialMicrobit_microbit_png__WEBPACK_IMPORTED_MODULE_93__,
+  insetIconURL: _webserialMicrobit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_94__,
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Connect your projects with the world.",
+    id: "gui.extension.microbit.description"
+  }),
+  featured: true,
+  disabled: false,
+  //bluetoothRequired: true,
+  internetConnectionRequired: true,
+  launchPeripheralConnectionFlow: false,
+  useAutoScan: false,
+  connectionIconURL: _microbit_microbit_illustration_svg__WEBPACK_IMPORTED_MODULE_16__,
+  connectionSmallIconURL: _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_15__,
+  connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Connecting",
+    id: "gui.extension.microbit.connectingMessage"
+  })
+  //helpLink: "https://scratch.mit.edu/microbit",
+}, {
   name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Face Expression Recogintion",
     id: "gui.extension.faceExpressionRecogintion.title"

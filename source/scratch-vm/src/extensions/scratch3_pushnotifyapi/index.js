@@ -114,40 +114,44 @@ class Scratch3PushNotifyAPI {
 
     async sendmessage(args){
         this.payload.content=args.CONTENT;
-        try {
-            this.payload.message = args.MESSAGE;
-            console.log('Sending message:', this.payload);
-            
-            const response = await fetch(
-                `https://xdroid.net/api/message?k=${this.payload.apikey}&t=${this.payload.title}&c=${this.payload.content}&u=${this.payload.url}`,
-                {
-                    method: 'get',
-                    /*headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        chat_id: this.payload.chat_id,
-                        text: this.payload.sticker+this.payload.message
-                    })*/
+        if(this.payload.apikey==='' || this.payload.content===''){
+            alert(msg.TokenNull)
+        }else{
+            try {
+                this.payload.message = args.MESSAGE;
+                console.log('Sending message:', this.payload);
+                
+                const response = await fetch(
+                    `https://xdroid.net/api/message?k=${this.payload.apikey}&t=${this.payload.title}&c=${this.payload.content}&u=${this.payload.url}`,
+                    {
+                        method: 'get',
+                        /*headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            chat_id: this.payload.chat_id,
+                            text: this.payload.sticker+this.payload.message
+                        })*/
+                    }
+                );
+
+                const result = await response.json();
+                console.log('API Response:', result);
+
+                if (!result.ok) {
+                    console.error('Telegram API Error:', result.description);
+                    return;
                 }
-            );
 
-            const result = await response.json();
-            console.log('API Response:', result);
-
-            if (!result.ok) {
-                console.error('Telegram API Error:', result.description);
-                return;
+                // 成功發送後再清空
+                this.payload.apikey='';
+                this.payload.content = '';
+                this.payload.title = '';
+                this.payload.url = '';
+                
+            } catch (error) {
+                console.error('Error sending message:', error);
             }
-
-            // 成功發送後再清空
-            this.payload.apikey='';
-            this.payload.content = '';
-            this.payload.title = '';
-            this.payload.url = '';
-            
-        } catch (error) {
-            console.error('Error sending message:', error);
         }
     }
     

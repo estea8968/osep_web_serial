@@ -31,6 +31,10 @@ export const lightRead = {
     'en': 'v2_temperature valume',
     'zh-tw': 'v2_光線值',
 };
+export const radioGroupid ={
+    'en': 'v2_radio group id[TEXT]',
+    'zh-tw': 'v2_設定廣群組ID[TEXT]',
+};
 
 export const radioRead = {
     'en': 'v2_radio valume',
@@ -78,10 +82,7 @@ export const ledDisplayLine ={
     'en': 'LED line on x:[BX] y:[BY] ,to x:[EX] y:[EY]',
     'zh-tw': 'x:[BX] y:[BY],到點x:[EX] y:[EY]亮燈'
 };
-export const ledDisplayOne ={
-    'en': 'LED  x:[X] y:[Y] on or off[OF]',
-    'zh-tw': 'x:[X] y:[Y],亮息:[OF]'
-}
+
 export const displaydrawPixel = {
     'en': 'x:[X] y:[Y] LED [ONOFF]',
     'zh-tw': 'x:[X] y:[Y]亮熄[ONOFF]'

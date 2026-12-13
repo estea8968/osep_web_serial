@@ -15,7 +15,6 @@ import CommunityButton from './community-button.jsx';
 import ShareButton from './share-button.jsx';
 import {ComingSoonTooltip} from '../coming-soon/coming-soon.jsx';
 import Divider from '../divider/divider.jsx';
-import LanguageSelector from '../../containers/language-selector.jsx';
 import SaveStatus from './save-status.jsx';
 import ProjectWatcher from '../../containers/project-watcher.jsx';
 import MenuBarMenu from './menu-bar-menu.jsx';
@@ -28,9 +27,18 @@ import SB3Downloader from '../../containers/sb3-downloader.jsx';
 import DeletionRestorer from '../../containers/deletion-restorer.jsx';
 import TurboMode from '../../containers/turbo-mode.jsx';
 import MenuBarHOC from '../../containers/menu-bar-hoc.jsx';
+import SettingsMenu from './settings-menu.jsx';
 
-import {openTipsLibrary} from '../../reducers/modals';
+import {openTipsLibrary, openDebugModal} from '../../reducers/modals';
 import {setPlayer} from '../../reducers/mode';
+import {
+    isTimeTravel220022BC,
+    isTimeTravel1920,
+    isTimeTravel1990,
+    isTimeTravel2020,
+    isTimeTravelNow,
+    setTimeTravel
+} from '../../reducers/time-travel';
 import {
     autoUpdateProject,
     getIsUpdating,
@@ -53,12 +61,15 @@ import {
     openEditMenu,
     closeEditMenu,
     editMenuOpen,
-    openLanguageMenu,
-    closeLanguageMenu,
-    languageMenuOpen,
     openLoginMenu,
     closeLoginMenu,
-    loginMenuOpen
+    loginMenuOpen,
+    openModeMenu,
+    closeModeMenu,
+    modeMenuOpen,
+    settingsMenuOpen,
+    openSettingsMenu,
+    closeSettingsMenu
 } from '../../reducers/menus';
 
 import collectMetadata from '../../lib/collect-metadata';
@@ -70,23 +81,32 @@ import mystuffIcon from './icon--mystuff.png';
 import profileIcon from './icon--profile.png';
 import remixIcon from './icon--remix.svg';
 import dropdownCaret from './dropdown-caret.svg';
-import languageIcon from '../language-selector/language-icon.svg';
 import aboutIcon from './icon--about.svg';
+import fileIcon from './icon--file.svg';
+import editIcon from './icon--edit.svg';
+import fireIcon from './icon--fire.svg';
+import debugIcon from '../debug-modal/icons/icon--debug.svg';
 
 import scratchLogo from './scratch-logo.svg';
+import ninetiesLogo from './nineties_logo.svg';
+import catLogo from './cat_logo.svg';
+import prehistoricLogo from './prehistoric-logo.svg';
+import oldtimeyLogo from './oldtimey-logo.svg';
 
 import sharedMessages from '../../lib/shared-messages';
-
+//add estea
+//const GAS_URL = '貼上你剛剛複製的GAS網頁應用程式網址';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbzyYk4nman9LKwtBUxGlwnejQp-1Xsqx6oX6I3_EgehQumGZ1IYfaImdkt1fz0EMnE/exec';
 const ariaMessages = defineMessages({
-    language: {
-        id: 'gui.menuBar.LanguageSelector',
-        defaultMessage: 'language selector',
-        description: 'accessibility text for the language selection menu'
-    },
     tutorials: {
         id: 'gui.menuBar.tutorialsLibrary',
         defaultMessage: 'Tutorials',
         description: 'accessibility text for the tutorials button'
+    },
+    debug: {
+        id: 'gui.menuBar.debug',
+        defaultMessage: 'Debug',
+        description: 'accessibility text for the debug button'
     }
 });
 
@@ -160,6 +180,15 @@ AboutButton.propTypes = {
 class MenuBar extends React.Component {
     constructor (props) {
         super(props);
+        this.state = {
+            flashMenuOpen: false,
+            //google雲端硬碟使用
+            flashMenuOpen: false,
+            driveModalOpen: false,
+            driveFolderUrl: '',
+            driveFiles: [],
+            isLoadingDrive: false,
+        };
         bindAll(this, [
             'handleClickNew',
             'handleClickRemix',
@@ -167,11 +196,25 @@ class MenuBar extends React.Component {
             'handleClickSaveAsCopy',
             'handleClickSeeCommunity',
             'handleClickShare',
+            'handleSetMode',
             'handleKeyPress',
-            'handleLanguageMouseUp',
             'handleRestoreOption',
             'getSaveToComputerHandler',
-            'restoreOptionMessage'
+            'restoreOptionMessage',
+            //add estea
+            'handleClickFlash',
+            'handleRequestCloseFlash',
+            'handleOpenFlashLink',
+            //google雲端硬碟            
+            'handleOpenDriveModal',    // 確認有這行
+            'handleCloseDriveModal',   // 確認有這行
+            'handleLoadDriveFile',      // 確認有這行            
+            //'handleOpenDriveModal',
+            //'handleCloseDriveModal',
+            'handleDriveUrlChange',
+            'handleFetchDriveFiles',
+            //'handleLoadDriveFile'
+            
         ]);
     }
     componentDidMount () {
@@ -228,12 +271,125 @@ class MenuBar extends React.Component {
             }
         }
     }
-    handleRestoreOption (restoreFun) {
+    handleSetMode (mode) {
+        return () => {
+            // Turn on/off filters for modes.
+            if (mode === '1920') {
+                document.documentElement.style.filter = 'brightness(.9)contrast(.8)sepia(1.0)';
+                document.documentElement.style.height = '100%';
+            } else if (mode === '1990') {
+                document.documentElement.style.filter = 'hue-rotate(40deg)';
+                document.documentElement.style.height = '100%';
+            } else {
+                document.documentElement.style.filter = '';
+                document.documentElement.style.height = '';
+            }
+
+            // Change logo for modes
+            if (mode === '1990') {
+                document.getElementById('logo_img').src = ninetiesLogo;
+            } else if (mode === '2020') {
+                document.getElementById('logo_img').src = catLogo;
+            } else if (mode === '1920') {
+                document.getElementById('logo_img').src = oldtimeyLogo;
+            } else if (mode === '220022BC') {
+                document.getElementById('logo_img').src = prehistoricLogo;
+            } else {
+                document.getElementById('logo_img').src = this.props.logo;
+            }
+
+            this.props.onSetTimeTravelMode(mode);
+        };
+    }
+    handleRestoreOption (restoreFun) {    	
         return () => {
             restoreFun();
             this.props.onRequestCloseEdit();
         };
     }
+    //add estea
+    handleClickFlash () {
+        this.setState({flashMenuOpen: true});
+    }
+    handleRequestCloseFlash () {
+        this.setState({flashMenuOpen: false});
+    }
+    handleOpenFlashLink (url) {
+        return () => {
+            window.open(url, '_blank', 'noopener,noreferrer');
+            this.handleRequestCloseFlash();
+        };
+    }
+    //google 雲端硬碟
+    handleOpenDriveModal () {
+        this.props.onRequestCloseFile();
+        this.setState({
+            driveModalOpen: true
+        });
+    }
+    handleDriveUrlChange (e) {
+        this.setState({driveFolderUrl: e.target.value});
+    }
+    async handleFetchDriveFiles () {
+        const input = this.state.driveFolderUrl.trim();
+        if (!input) {
+            alert('請先貼上 Google 雲端資料夾連結');
+            return;
+        }
+        // 從連結中萃取出 folderId，若直接貼 ID 也能相容
+        const match = input.match(/\/folders\/([a-zA-Z0-9_-]+)/);
+        const folderId = match ? match[1] : input;
+
+        this.setState({
+            isLoadingDrive: true,
+            driveFiles: []
+        });
+        try {
+            const res = await fetch(`${GAS_URL}?folderId=${encodeURIComponent(folderId)}`);
+            const result = await res.json();
+            if (result.success) {
+                this.setState({driveFiles: result.files, isLoadingDrive: false});
+            } else {
+                alert('讀取清單失敗：' + result.error);
+                this.setState({isLoadingDrive: false});
+            }
+        } catch (err) {
+            console.error(err);
+            alert('連線到 Google 雲端失敗');
+            this.setState({isLoadingDrive: false});
+        }
+    }
+    
+    handleCloseDriveModal () {
+        this.setState({driveModalOpen: false});
+    }
+
+    async handleLoadDriveFile (fileId) {
+        this.setState({isLoadingDrive: true});
+        try {
+            const res = await fetch(`${GAS_URL}?fileId=${fileId}`);
+            const result = await res.json();
+            if (result.success) {
+                // 將 Base64 轉回 ArrayBuffer 給 Scratch VM 載入
+                const binaryString = window.atob(result.data);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                await this.props.vm.loadProject(bytes.buffer);
+                this.setState({driveModalOpen: false, isLoadingDrive: false});
+            } else {
+                alert('載入檔案失敗：' + result.error);
+                this.setState({isLoadingDrive: false});
+            }
+        } catch (err) {
+            console.error(err);
+            alert('下載檔案失敗');
+            this.setState({isLoadingDrive: false});
+        }
+    }      
+    
+    //end
     handleKeyPress (event) {
         const modifier = bowser.mac ? event.metaKey : event.ctrlKey;
         if (modifier && event.key === 's') {
@@ -250,11 +406,6 @@ class MenuBar extends React.Component {
                 this.props.onProjectTelemetryEvent('projectDidSave', metadata);
             }
         };
-    }
-    handleLanguageMouseUp (e) {
-        if (!this.props.languageMenuOpen) {
-            this.props.onClickLanguage(e);
-        }
     }
     restoreOptionMessage (deletedItem) {
         switch (deletedItem) {
@@ -390,6 +541,7 @@ class MenuBar extends React.Component {
                     <div className={styles.fileGroup}>
                         <div className={classNames(styles.menuBarItem)}>
                             <img
+                                id="logo_img"
                                 alt="Scratch"
                                 className={classNames(styles.scratchLogo, {
                                     [styles.clickable]: typeof this.props.onClickLogo !== 'undefined'
@@ -399,21 +551,14 @@ class MenuBar extends React.Component {
                                 onClick={this.props.onClickLogo}
                             />
                         </div>
-                        {(this.props.canChangeLanguage) && (<div
-                            className={classNames(styles.menuBarItem, styles.hoverable, styles.languageMenu)}
-                        >
-                            <div>
-                                <img
-                                    className={styles.languageIcon}
-                                    src={languageIcon}
-                                />
-                                <img
-                                    className={styles.languageCaret}
-                                    src={dropdownCaret}
-                                />
-                            </div>
-                            <LanguageSelector label={this.props.intl.formatMessage(ariaMessages.language)} />
-                        </div>)}
+                        {(this.props.canChangeTheme || this.props.canChangeLanguage) && (<SettingsMenu
+                            canChangeLanguage={this.props.canChangeLanguage}
+                            canChangeTheme={this.props.canChangeTheme}
+                            isRtl={this.props.isRtl}
+                            onRequestClose={this.props.onRequestCloseSettings}
+                            onRequestOpen={this.props.onClickSettings}
+                            settingsMenuOpen={this.props.settingsMenuOpen}
+                        />)}
                         {(this.props.canManageFiles) && (
                             <div
                                 className={classNames(styles.menuBarItem, styles.hoverable, {
@@ -421,11 +566,15 @@ class MenuBar extends React.Component {
                                 })}
                                 onMouseUp={this.props.onClickFile}
                             >
-                                <FormattedMessage
-                                    defaultMessage="File"
-                                    description="Text for file dropdown menu"
-                                    id="gui.menuBar.file"
-                                />
+                                <img src={fileIcon} />
+                                <span className={styles.collapsibleLabel}>
+                                    <FormattedMessage
+                                        defaultMessage="File"
+                                        description="Text for file dropdown menu"
+                                        id="gui.menuBar.file"
+                                    />
+                                </span>
+                                <img src={dropdownCaret} />
                                 <MenuBarMenu
                                     className={classNames(styles.menuBarMenu)}
                                     open={this.props.fileMenuOpen}
@@ -465,6 +614,15 @@ class MenuBar extends React.Component {
                                         >
                                             {this.props.intl.formatMessage(sharedMessages.loadFromComputerTitle)}
                                         </MenuItem>
+                                        <MenuItem
+                                            onClick={this.handleOpenDriveModal}
+                                        >
+                                        {<FormattedMessage
+                                                    defaultMessage="Open file from google device"
+                                                    description="Open file from google device" // eslint-disable-line max-len
+                                                    id="gui.menuBar.openfilegoogle"
+                                                />}                                            
+                                        </MenuItem>
                                         <SB3Downloader>{(className, downloadProjectCallback) => (
                                             <MenuItem
                                                 className={className}
@@ -487,13 +645,15 @@ class MenuBar extends React.Component {
                             })}
                             onMouseUp={this.props.onClickEdit}
                         >
-                            <div className={classNames(styles.editMenu)}>
+                            <img src={editIcon} />
+                            <span className={styles.collapsibleLabel}>
                                 <FormattedMessage
                                     defaultMessage="Edit"
                                     description="Text for edit dropdown menu"
                                     id="gui.menuBar.edit"
                                 />
-                            </div>
+                            </span>
+                            <img src={dropdownCaret} />
                             <MenuBarMenu
                                 className={classNames(styles.menuBarMenu)}
                                 open={this.props.editMenuOpen}
@@ -528,52 +688,108 @@ class MenuBar extends React.Component {
                                     )}</TurboMode>
                                 </MenuSection>
                             </MenuBarMenu>
+
+                        </div>                                                
+                        <Divider className={classNames(styles.divider)} />
+                        <div
+                            className={classNames(styles.menuBarItem, styles.hoverable, {
+                                [styles.active]: this.state.flashMenuOpen
+                            })}
+                            onMouseUp={this.handleClickFlash}
+                        >
+                        <img src={fireIcon} />
+                            <span className={styles.collapsibleLabel}>
+                                {<FormattedMessage
+                                                    defaultMessage="Load Firmware"
+                                                    description="Menu bar item for Load Firmware"
+                                                    id="gui.menuBar.burnFirm"
+                                                />}
+                            </span>
+                            <img src={dropdownCaret} />
+                            <MenuBarMenu
+                                className={classNames(styles.menuBarMenu)}
+                                open={this.state.flashMenuOpen}
+                                place={this.props.isRtl ? 'left' : 'right'}
+                                onRequestClose={this.handleRequestCloseFlash}
+                            >
+                                <MenuSection>
+                                    <MenuItem onClick={this.handleOpenFlashLink('./static/burn_hex/')}>
+                                        {<FormattedMessage
+				            defaultMessage="Load Firmware A"
+				            description="Load Firmware Arduino"
+				            id="gui.menuBar.burnFirmware_a"
+				            />}
+                                    </MenuItem>
+                                    <MenuItem onClick={this.handleOpenFlashLink('./static/burn_esp/')}>
+                                        {<FormattedMessage
+				            defaultMessage="Load Firmware E"
+				            description="Load Firmware esp"
+				            id="gui.menuBar.burnFirmware_e"
+				            />}
+                                    </MenuItem>
+                                    <MenuItem onClick={this.handleOpenFlashLink('./static/microbit/')}>
+                                        {<FormattedMessage
+				            defaultMessage="Load Firmware microbit"
+				            description="Load Firmware microbit"
+				            id="gui.menuBar.burnFirmware_m"
+				            />}
+                                    </MenuItem>
+                                </MenuSection>
+                            </MenuBarMenu>
                         </div>
-                    </div>
-                    <Divider className={classNames(styles.divider)} />
-                    <div
-                        className={classNames(
-                            styles.menuBarItem,
-                            styles.hoverable
+                        
+                        
+                        
+                        
+                        
+                        {this.props.isTotallyNormal && (
+                            <div
+                                className={classNames(styles.menuBarItem, styles.hoverable, {
+                                    [styles.active]: this.props.modeMenuOpen
+                                })}
+                                onMouseUp={this.props.onClickMode}
+                            >
+                                <div className={classNames(styles.editMenu)}>
+                                    <FormattedMessage
+                                        defaultMessage="Mode"
+                                        description="Mode menu item in the menu bar"
+                                        id="gui.menuBar.modeMenu"
+                                    />
+                                </div>
+                                <MenuBarMenu
+                                    className={classNames(styles.menuBarMenu)}
+                                    open={this.props.modeMenuOpen}
+                                    place={this.props.isRtl ? 'left' : 'right'}
+                                    onRequestClose={this.props.onRequestCloseMode}
+                                >
+                                    <MenuSection>
+                                        <MenuItem onClick={this.handleSetMode('NOW')}>
+                                            <span className={classNames({[styles.inactive]: !this.props.modeNow})}>
+                                                {'✓'}
+                                            </span>
+                                            {' '}
+                                            <FormattedMessage
+                                                defaultMessage="Normal mode"
+                                                description="April fools: resets editor to not have any pranks"
+                                                id="gui.menuBar.normalMode"
+                                            />
+                                        </MenuItem>
+                                        <MenuItem onClick={this.handleSetMode('2020')}>
+                                            <span className={classNames({[styles.inactive]: !this.props.mode2020})}>
+                                                {'✓'}
+                                            </span>
+                                            {' '}
+                                            <FormattedMessage
+                                                defaultMessage="Caturday mode"
+                                                description="April fools: Cat blocks mode"
+                                                id="gui.menuBar.caturdayMode"
+                                            />
+                                        </MenuItem>
+                                    </MenuSection>
+                                </MenuBarMenu>
+                            </div>
                         )}
-                        onClick={() => (
-                            window.open('./static/burn_hex/')
-                        )}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Load Firmware A"
-                            description="Load Firmware Arduino"
-                            id="gui.menuBar.burnFirmware_a"
-                            />
                     </div>
-                    <div
-                        className={classNames(
-                            styles.menuBarItem,
-                            styles.hoverable
-                        )}
-                        onClick={() => (
-                            window.open('./static/burn_esp/')
-                        )}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Load Firmware E"
-                            description="Load Firmware esp"
-                            id="gui.menuBar.burnFirmware_e"
-                            />
-                    </div>
-                    
-                    <div
-                        aria-label={this.props.intl.formatMessage(ariaMessages.tutorials)}
-                        className={classNames(styles.menuBarItem, styles.hoverable)}
-                        onClick={this.props.onOpenTipLibrary}
-                    >
-                        <img
-                            className={styles.helpIcon}
-                            src={helpIcon}
-                        />
-                        <FormattedMessage {...ariaMessages.tutorials} />
-                    </div>
-                    <Divider className={classNames(styles.divider)} />
                     {this.props.canEditTitle ? (
                         <div className={classNames(styles.menuBarItem, styles.growable)}>
                             <MenuBarItemTooltip
@@ -622,6 +838,7 @@ class MenuBar extends React.Component {
                         )}
                         {this.props.canRemix ? remixButton : []}
                     </div>
+                    
                     <div className={classNames(styles.menuBarItem, styles.communityButtonWrapper)}>
                         {this.props.enableCommunity ? (
                             (this.props.isShowingProject || this.props.isUpdating) && (
@@ -645,6 +862,37 @@ class MenuBar extends React.Component {
                                 <CommunityButton className={styles.menuBarButton} />
                             </MenuBarItemTooltip>
                         ) : [])}
+                    </div>
+                    <Divider className={classNames(styles.divider)} />
+                    <div className={styles.fileGroup}>
+                        <div
+                            aria-label={this.props.intl.formatMessage(ariaMessages.tutorials)}
+                            className={
+                                classNames(styles.menuBarItem, styles.noOffset, styles.hoverable, 'tutorials-button')
+                            }
+                            onClick={this.props.onOpenTipLibrary}
+                        >
+                            <img
+                                className={styles.helpIcon}
+                                src={helpIcon}
+                            />
+                            <span className={styles.tutorialsLabel}>
+                                <FormattedMessage {...ariaMessages.tutorials} />
+                            </span>
+                        </div>
+                        <div
+                            aria-label={this.props.intl.formatMessage(ariaMessages.debug)}
+                            className={classNames(styles.menuBarItem, styles.noOffset, styles.hoverable)}
+                            onClick={this.props.onOpenDebugModal}
+                        >
+                            <img
+                                className={styles.helpIcon}
+                                src={debugIcon}
+                            />
+                            <span className={styles.debugLabel}>
+                                <FormattedMessage {...ariaMessages.debug} />
+                            </span>
+                        </div>
                     </div>
                 </div>
 
@@ -778,7 +1026,114 @@ class MenuBar extends React.Component {
                     )}
                 </div>
 
-                {aboutButton}
+                {aboutButton}                
+                {this.state.driveModalOpen && (
+                    <div
+                        style={{
+                            position: 'fixed',
+                            top: 0,
+                            left: 0,
+                            width: '100vw',
+                            height: '100vh',
+                            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            zIndex: 9999
+                        }}
+                    >
+                        <div
+                            style={{
+                                backgroundColor: '#fff',
+                                color: '#333',
+                                padding: '20px',
+                                borderRadius: '8px',
+                                width: '360px',
+                                maxHeight: '70vh',
+                                overflowY: 'auto',
+                                boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+                            }}
+                        >                            
+                            <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '12px'}}>
+                                <strong>{<FormattedMessage
+                                        defaultMessage="Open from Google Drive(.sb3)"
+                                        description="Open from Google Drive"
+                                        id="gui.menuBar.googledriveopen"
+                                    />}</strong>
+                                <button
+                                    style={{cursor: 'pointer'}}
+                                    onClick={this.handleCloseDriveModal}
+                                >
+                                    {'✕'}
+                                </button>
+                            </div>
+
+                            {/* 補上這段：輸入框與讀取按鈕 */}
+                            <div style={{display: 'flex', gap: '6px', marginBottom: '12px'}}>
+                                <input
+                                    placeholder="貼上 Google 雲端資料夾分享連結"
+                                    style={{
+                                        flex: 1,
+                                        padding: '6px 8px',
+                                        border: '1px solid #ccc',
+                                        borderRadius: '4px'
+                                    }}
+                                    type="text"
+                                    value={this.state.driveFolderUrl}
+                                    onChange={this.handleDriveUrlChange}
+                                />
+                                <button
+                                    style={{
+                                        padding: '6px 12px',
+                                        cursor: 'pointer',
+                                        backgroundColor: '#4C97FF',
+                                        color: '#fff',
+                                        border: 'none',
+                                        borderRadius: '4px'
+                                    }}
+                                    onClick={this.handleFetchDriveFiles}
+                                >
+                                    {'read 讀取'}
+                                </button>
+                            </div>
+                            
+                            {this.state.isLoadingDrive ? (
+                                <p>{<FormattedMessage
+                                        defaultMessage="Load file. Please wait ..."
+                                        description="Load file. Please wait ..."
+                                        id="gui.menuBar.pleasewait"
+                                    />}</p>
+                            ) : (
+                                this.state.driveFiles.length === 0 ? (
+                                    <p>{<FormattedMessage
+                                        defaultMessage="Not find .sb3 file"
+                                        description="Not find .sb3 file"
+                                        id="gui.menuBar.notfindsb3"
+                                    />}</p>
+                                ) : (
+                                    <ul style={{listStyle: 'none', padding: 0, margin: 0}}>
+                                        {this.state.driveFiles.map(file => (
+                                            <li
+                                                key={file.id}
+                                                style={{
+                                                    padding: '8px 10px',
+                                                    borderBottom: '1px solid #eee',
+                                                    cursor: 'pointer'
+                                                }}
+                                                /* eslint-disable react/jsx-no-bind */
+                                                onClick={() => this.handleLoadDriveFile(file.id)}
+                                                /* eslint-enable react/jsx-no-bind */
+                                            >
+                                                {file.name}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )
+                            )}
+                        </div>
+                    </div>
+                )}
+               
             </Box>
         );
     }
@@ -792,6 +1147,7 @@ MenuBar.propTypes = {
     authorUsername: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
     autoUpdateProject: PropTypes.func,
     canChangeLanguage: PropTypes.bool,
+    canChangeTheme: PropTypes.bool,
     canCreateCopy: PropTypes.bool,
     canCreateNew: PropTypes.bool,
     canEditTitle: PropTypes.bool,
@@ -801,6 +1157,7 @@ MenuBar.propTypes = {
     canShare: PropTypes.bool,
     className: PropTypes.string,
     confirmReadyToReplaceProject: PropTypes.func,
+    currentLocale: PropTypes.string.isRequired,
     editMenuOpen: PropTypes.bool,
     enableCommunity: PropTypes.bool,
     fileMenuOpen: PropTypes.bool,
@@ -808,11 +1165,17 @@ MenuBar.propTypes = {
     isRtl: PropTypes.bool,
     isShared: PropTypes.bool,
     isShowingProject: PropTypes.bool,
+    isTotallyNormal: PropTypes.bool,
     isUpdating: PropTypes.bool,
-    languageMenuOpen: PropTypes.bool,
     locale: PropTypes.string.isRequired,
     loginMenuOpen: PropTypes.bool,
     logo: PropTypes.string,
+    mode1920: PropTypes.bool,
+    mode1990: PropTypes.bool,
+    mode2020: PropTypes.bool,
+    mode220022BC: PropTypes.bool,
+    modeMenuOpen: PropTypes.bool,
+    modeNow: PropTypes.bool,
     onClickAbout: PropTypes.oneOfType([
         PropTypes.func, // button mode: call this callback when the About button is clicked
         PropTypes.arrayOf( // menu mode: list of items in the About menu
@@ -825,35 +1188,40 @@ MenuBar.propTypes = {
     onClickAccount: PropTypes.func,
     onClickEdit: PropTypes.func,
     onClickFile: PropTypes.func,
-    onClickLanguage: PropTypes.func,
     onClickLogin: PropTypes.func,
     onClickLogo: PropTypes.func,
+    onClickMode: PropTypes.func,
     onClickNew: PropTypes.func,
     onClickRemix: PropTypes.func,
     onClickSave: PropTypes.func,
     onClickSaveAsCopy: PropTypes.func,
+    onClickSettings: PropTypes.func,
     onLogOut: PropTypes.func,
     onOpenRegistration: PropTypes.func,
     onOpenTipLibrary: PropTypes.func,
+    onOpenDebugModal: PropTypes.func,
     onProjectTelemetryEvent: PropTypes.func,
-    onRequestOpenAbout: PropTypes.func,
     onRequestCloseAbout: PropTypes.func,
     onRequestCloseAccount: PropTypes.func,
     onRequestCloseEdit: PropTypes.func,
     onRequestCloseFile: PropTypes.func,
-    onRequestCloseLanguage: PropTypes.func,
     onRequestCloseLogin: PropTypes.func,
+    onRequestCloseMode: PropTypes.func,
+    onRequestCloseSettings: PropTypes.func,
+    onRequestOpenAbout: PropTypes.func,
     onSeeCommunity: PropTypes.func,
+    onSetTimeTravelMode: PropTypes.func,
     onShare: PropTypes.func,
     onStartSelectingFileUpload: PropTypes.func,
     onToggleLoginOpen: PropTypes.func,
     projectTitle: PropTypes.string,
     renderLogin: PropTypes.func,
     sessionExists: PropTypes.bool,
+    settingsMenuOpen: PropTypes.bool,
     shouldSaveBeforeTransition: PropTypes.func,
     showComingSoon: PropTypes.bool,
-    userOwnsProject: PropTypes.bool,
     username: PropTypes.string,
+    userOwnsProject: PropTypes.bool,
     vm: PropTypes.instanceOf(VM).isRequired
 };
 
@@ -868,43 +1236,54 @@ const mapStateToProps = (state, ownProps) => {
     return {
         aboutMenuOpen: aboutMenuOpen(state),
         accountMenuOpen: accountMenuOpen(state),
+        currentLocale: state.locales.locale,
         fileMenuOpen: fileMenuOpen(state),
         editMenuOpen: editMenuOpen(state),
         isRtl: state.locales.isRtl,
         isUpdating: getIsUpdating(loadingState),
         isShowingProject: getIsShowingProject(loadingState),
-        languageMenuOpen: languageMenuOpen(state),
         locale: state.locales.locale,
         loginMenuOpen: loginMenuOpen(state),
+        modeMenuOpen: modeMenuOpen(state),
         projectTitle: state.scratchGui.projectTitle,
         sessionExists: state.session && typeof state.session.session !== 'undefined',
+        settingsMenuOpen: settingsMenuOpen(state),
         username: user ? user.username : null,
         userOwnsProject: ownProps.authorUsername && user &&
             (ownProps.authorUsername === user.username),
-        vm: state.scratchGui.vm
+        vm: state.scratchGui.vm,
+        mode220022BC: isTimeTravel220022BC(state),
+        mode1920: isTimeTravel1920(state),
+        mode1990: isTimeTravel1990(state),
+        mode2020: isTimeTravel2020(state),
+        modeNow: isTimeTravelNow(state)
     };
 };
 
 const mapDispatchToProps = dispatch => ({
     autoUpdateProject: () => dispatch(autoUpdateProject()),
     onOpenTipLibrary: () => dispatch(openTipsLibrary()),
+    onOpenDebugModal: () => dispatch(openDebugModal()),
     onClickAccount: () => dispatch(openAccountMenu()),
     onRequestCloseAccount: () => dispatch(closeAccountMenu()),
     onClickFile: () => dispatch(openFileMenu()),
     onRequestCloseFile: () => dispatch(closeFileMenu()),
     onClickEdit: () => dispatch(openEditMenu()),
     onRequestCloseEdit: () => dispatch(closeEditMenu()),
-    onClickLanguage: () => dispatch(openLanguageMenu()),
-    onRequestCloseLanguage: () => dispatch(closeLanguageMenu()),
     onClickLogin: () => dispatch(openLoginMenu()),
     onRequestCloseLogin: () => dispatch(closeLoginMenu()),
+    onClickMode: () => dispatch(openModeMenu()),
+    onRequestCloseMode: () => dispatch(closeModeMenu()),
     onRequestOpenAbout: () => dispatch(openAboutMenu()),
     onRequestCloseAbout: () => dispatch(closeAboutMenu()),
+    onClickSettings: () => dispatch(openSettingsMenu()),
+    onRequestCloseSettings: () => dispatch(closeSettingsMenu()),
     onClickNew: needSave => dispatch(requestNewProject(needSave)),
     onClickRemix: () => dispatch(remixProject()),
     onClickSave: () => dispatch(manualUpdateProject()),
     onClickSaveAsCopy: () => dispatch(saveProjectAsCopy()),
-    onSeeCommunity: () => dispatch(setPlayer(true))
+    onSeeCommunity: () => dispatch(setPlayer(true)),
+    onSetTimeTravelMode: mode => dispatch(setTimeTravel(mode))
 });
 
 export default compose(

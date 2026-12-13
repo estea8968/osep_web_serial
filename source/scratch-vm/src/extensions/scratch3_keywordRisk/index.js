@@ -39,7 +39,6 @@ const blockIconURI = menuIconURI;
 const WINDOW_NAME = 'osepKeywordRisk';
 const OVERLAY_ID = 'osep-keyword-risk-overlay';
 const DEFAULT_IDS = ['F1', 'F2', 'F3', 'F4'];
-const MAX_MENU_IDS = 8;
 
 let theLocale = 'en';
 
@@ -113,8 +112,7 @@ class Scratch3KeywordRisk {
             {
                 opcode: 'setFeature', blockType: BlockType.COMMAND, text: s('setFeature'),
                 arguments: {
-                    // 選單一律有 F1～F8，才能新增特徵（其他積木只列已存在的特徵）
-                    FEAT: {type: ArgumentType.STRING, menu: 'newFeatures', defaultValue: this._firstId()},
+                    FEAT: feat,
                     NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
                     KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
                 }
@@ -143,14 +141,6 @@ class Scratch3KeywordRisk {
                 arguments: {
                     TEXT: text,
                     LABEL: {type: ArgumentType.STRING, menu: 'labels', defaultValue: this._riskLabel}
-                }
-            },
-            {
-                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
-                arguments: {
-                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
-                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
-                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
                 }
             },
             {
@@ -216,7 +206,6 @@ class Scratch3KeywordRisk {
             blocks: setup.concat(['---'], data, ['---'], judge, ['---'], tools, ['---'], show),
             menus: {
                 features: {acceptReporters: true, items: 'featureMenu'},
-                newFeatures: {acceptReporters: true, items: 'newFeatureMenu'},
                 labels: {acceptReporters: true, items: 'labelMenu'},
                 lists: {acceptReporters: true, items: 'listMenu'},
                 dataProps: {acceptReporters: true, items: 'dataPropMenu'},
@@ -237,16 +226,6 @@ class Scratch3KeywordRisk {
 
     featureMenu () {
         return this._features.length ? this._features.map(f => f.id) : DEFAULT_IDS.slice();
-    }
-
-    /** 設定特徵用：F1～F8，加上已存在的其他編號 */
-    newFeatureMenu () {
-        const ids = [];
-        for (let i = 1; i <= MAX_MENU_IDS; i++) ids.push(`F${i}`);
-        this._features.forEach(f => {
-            if (ids.indexOf(f.id) < 0) ids.push(f.id);
-        });
-        return ids;
     }
 
     labelMenu () {
@@ -419,21 +398,6 @@ class Scratch3KeywordRisk {
         this._data = data;
         this._changed();
         this._setStatus('st_loaded', {n: data.length});
-    }
-
-    loadFromSheet (args) {
-        const r = core.parseSheetData(args.DATA === undefined ? '' : args.DATA, args.TEXTCOL || '', args.LABELCOL || '');
-        if (r.error === 'noColumn') {
-            this._setStatus('st_noColumn', {name: r.name, cols: r.columns.join('、')});
-            return;
-        }
-        if (r.error) {
-            this._setStatus('st_badData');
-            return;
-        }
-        this._data = r.rows;
-        this._changed();
-        this._setStatus('st_sheet', {n: r.rows.length});
     }
 
     train () {

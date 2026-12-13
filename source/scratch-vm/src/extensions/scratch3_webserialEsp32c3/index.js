@@ -31,6 +31,7 @@ const ml5 = require('ml5');
 //require('babel-polyfill');
 let esp32_port;
 let esp_reader;
+let firmware_ver ='';
 // The following are constants used within the extension
 
 // Digital Modes
@@ -305,6 +306,11 @@ const FormWSClosed = {
     'de': "WebSocket-Verbindung geschlossen.",
     'ja': "ウェブソケット接続が切断されています",
 };
+const FirmwareVersion ={
+    'en': "firmware version",
+    'zh-tw':"韌體版本",
+};
+
 
 class Scratch3Esp32c3WebSerial {
     constructor(runtime) {
@@ -731,6 +737,11 @@ class Scratch3Esp32c3WebSerial {
                     blockType: BlockType.COMMAND,
                     text: Form7219_clear[the_locale],
                 },*/
+                {
+                    opcode: 'firmwareversion',
+                    blockType: BlockType.REPORTER,
+                    text: FirmwareVersion[the_locale],
+                },
             ],
             menus: {
                 digital_in_pins: {
@@ -1137,11 +1148,19 @@ class Scratch3Esp32c3WebSerial {
         if(esp32_port){
            await esp32_port.close();
          }
-         esp32_port = await navigator.serial.requestPort({});
-         await esp32_port.open({ baudRate: 115200 });
-    	 console.log('esp32_port:',esp32_port);
-         this.listener();
-    }
+         try {
+                esp32_port = await navigator.serial.requestPort({});
+                await esp32_port.open({ baudRate: 115200 });
+                console.log('esp32_port:',esp32_port);                
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            } 
+    }    
     //ws2812 sh
     ws2812_set_clear() {
         send_color_data = '';
@@ -1249,6 +1268,19 @@ class Scratch3Esp32c3WebSerial {
         console.log(sendData);
         this.serialSend(sendData);
         await new Promise(resolve => setTimeout(resolve, 15));   
+    }
+    async firmwareversion(){
+        if(firmware_ver == ''){
+        const sendData = "ver#";
+        await this.serialSend(sendData);
+        console.log(sendData);
+        //esp_reader = esp32_port.readable.getReader();        
+        //esp_reader.releaseLock();        
+        firmware_ver= await this.serialRead();
+        }
+        return firmware_ver;
+        //console.log(serial_data);
+        //return serial_data;
     }
 
 }
