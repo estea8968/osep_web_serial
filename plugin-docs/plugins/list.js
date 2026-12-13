@@ -4,7 +4,7 @@ OSEP_PLUGIN_LIST = [
     'faceExpressionMediapipe',
     'decisionTree',
     'yoloDetection',
-    'keywordRisk',
+    'textBayes',
     'gasoIFTTT',
     'gasoThingSpeak',
     'gasoLASS',

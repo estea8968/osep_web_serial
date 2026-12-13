@@ -196,20 +196,6 @@ window.OSEP_EXAMPLE_FILES = {
       "examples/tmpose2scratch/en-2.sb3"
     ]
   },
-  "keywordRisk": {
-    "zh": [
-      "examples/keywordRisk/zh-1.sb3",
-      "examples/keywordRisk/zh-2.sb3",
-      "examples/keywordRisk/zh-3.sb3",
-      "examples/keywordRisk/zh-4.sb3"
-    ],
-    "en": [
-      "examples/keywordRisk/en-1.sb3",
-      "examples/keywordRisk/en-2.sb3",
-      "examples/keywordRisk/en-3.sb3",
-      "examples/keywordRisk/en-4.sb3"
-    ]
-  },
   "arduinoUno": {
     "zh": [
       "examples/arduinoUno/zh-1.sb3",
@@ -224,6 +210,20 @@ window.OSEP_EXAMPLE_FILES = {
       "examples/arduinoUno/en-3.sb3",
       "examples/arduinoUno/en-4.sb3",
       "examples/arduinoUno/en-5.sb3"
+    ]
+  },
+  "textBayes": {
+    "zh": [
+      "examples/textBayes/zh-1.sb3",
+      "examples/textBayes/zh-2.sb3",
+      "examples/textBayes/zh-3.sb3",
+      "examples/textBayes/zh-4.sb3"
+    ],
+    "en": [
+      "examples/textBayes/en-1.sb3",
+      "examples/textBayes/en-2.sb3",
+      "examples/textBayes/en-3.sb3",
+      "examples/textBayes/en-4.sb3"
     ]
   }
 };

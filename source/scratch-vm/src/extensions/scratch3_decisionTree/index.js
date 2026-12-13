@@ -288,13 +288,10 @@ class Scratch3DecisionTree {
         // 訓練關閉（用全部資料建樹）：訓練設定、正確率、規則等積木隱藏（opcode 不變，舊專案仍可載入）
         // 2026-11-29 使用者要求再隱藏：決策樹狀態、分層順序設為、用 [] 預測、預測信心（舊專案照常執行）
         const hide = b => Object.assign({}, b, {hideFromPalette: true});
-        // 2026-12-13 再隱藏：[欄位] 為 [值]、[ ] 且 [ ]、機率、預測路徑
-        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence',
-            'condition', 'condAnd', 'probability', 'getPath'];
+        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence'];
         const pick = b => (hidden.indexOf(b.opcode) >= 0 ? hide(b) : b);
-        // 「條件與機率」整組都隱藏了，放到最後（不留空的分隔）
-        return data.concat([status], ['---'], order, ['---'], show, ['---'], oneByOne).map(pick)
-            .concat(ask.map(hide), train.filter(b => b !== status).map(hide));
+        return data.concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne).map(pick)
+            .concat(train.filter(b => b !== status).map(hide));
     }
 
     /* ---------- 資料 ---------- */
