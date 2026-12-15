@@ -71704,7 +71704,8 @@ const builtinExtensions = {
   speechToText: () => __webpack_require__(/*! ../extensions/scratch3_speechToText */ "./node_modules/scratch-vm/src/extensions/scratch3_speechToText/index.js"),
   textToSpeech: () => __webpack_require__(/*! ../extensions/scratch3_textToSpeech */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js"),
   arduinoUno: () => __webpack_require__(/*! ../extensions/scratch3_arduinoUno */ "./node_modules/scratch-vm/src/extensions/scratch3_arduinoUno/index.js"),
-  textBayes: () => __webpack_require__(/*! ../extensions/scratch3_textBayes */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/index.js")
+  textBayes: () => __webpack_require__(/*! ../extensions/scratch3_textBayes */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/index.js"),
+  hierarchicalClustering: () => __webpack_require__(/*! ../extensions/scratch3_hierarchicalClustering */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/index.js")
 };
 builtinExtensions['qrcode'] = () => __webpack_require__(/*! ../extensions/scratch3_qrcode */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js");
 builtinExtensions['tmpose2scratch'] = () => __webpack_require__(/*! ../extensions/scratch3_tmpose2scratch */ "./node_modules/scratch-vm/src/extensions/scratch3_tmpose2scratch/index.js");
@@ -92678,6 +92679,1569 @@ module.exports = {
     tbl_text: t('Sentence', '句子', '句子'),
     tbl_guess: t('Cross-validation guess', '交叉驗證猜的類別', '交叉验证猜的类别'),
     tbl_none: t('(none)', '（沒有）', '（没有）'),
+    close: t('Close', '關閉', '关闭')
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 階層式分群擴充功能（hierarchicalClustering，國小版）
+ *
+ * 依「階層式分群擴充功能積木一覽表（國小版）」：載入資料 → 設定 → 分群 → 使用結果。
+ * - 距離固定用曼哈頓距離；可調的只有標準化方式（0～1／不標準化）、合併方式（最短／最長／平均距離）、切成幾群
+ * - 計算：hc-core.js（純計算，可在 Node 測）；樹狀圖：hc-view.js 產生 HTML（SVG），
+ *   用 window.open 在新視窗顯示，被擋住時改在本頁浮動視窗顯示
+ * - 資料：Google 試算表擴充功能的「讀取的 Google 資料」、CSV 文字，或試算表的共用連結（要連網）
+ * - 錯誤：回報積木回傳學生看得懂的提示；堆疊積木的錯誤記下來，在「目前的分群設定」前面用 ⚠ 顯示，
+ *   分群失敗的原因也會在查詢積木回傳
+ *
+ * 重要：不可使用 async/await（專案 babel 會產生需要 regeneratorRuntime 的程式，GUI 沒有載入它）。
+ */
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/translation.js");
+const core = __webpack_require__(/*! ./hc-core */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/hc-core.js");
+const view = __webpack_require__(/*! ./hc-view */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/hc-view.js");
+const samples = __webpack_require__(/*! ./samples */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/samples.js");
+
+// 原創圖示：紫底、三片葉子往上合併成樹狀圖
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="19" fill="#6A3FC8"/>' +
+    '<path d="M10 29 V21 H17 V29 M13.5 21 V12 H27 V29" stroke="#FFFFFF" stroke-width="2.2" fill="none" ' +
+    'stroke-linejoin="round" stroke-linecap="round"/>' +
+    '<circle cx="10" cy="30" r="2.6" fill="#FFD43B"/><circle cx="17" cy="30" r="2.6" fill="#FFD43B"/>' +
+    '<circle cx="27" cy="30" r="2.6" fill="#FF7AB8"/>' +
+    '<path d="M7 17 H33" stroke="#FF7AB8" stroke-width="1.8" stroke-dasharray="3 2"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
+const blockIconURI = menuIconURI;
+
+const WINDOW_NAME = 'osepHierarchicalClustering';
+const OVERLAY_ID = 'osep-hierarchical-clustering-overlay';
+const NO_COLOR = '__none__';
+
+let theLocale = 'en';
+
+/** 試算表連結 → 可以讀 CSV 的網址；不是網址回傳 null（同 linearRegression） */
+function sheetCsvUrl (text) {
+    const s = String(text).trim();
+    if (!/^https?:\/\/\S+$/i.test(s)) return null;
+    const gidMatch = s.match(/[#&?]gid=(\d+)/);
+    const gid = gidMatch ? gidMatch[1] : '';
+    const pub = s.match(/docs\.google\.com\/spreadsheets\/d\/e\/([\w-]+)/);
+    if (pub) {
+        return `https://docs.google.com/spreadsheets/d/e/${pub[1]}/pub?output=csv${gid ? `&gid=${gid}` : ''}`;
+    }
+    const m = s.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
+    if (m) {
+        return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&headers=1` +
+            `${gid ? `&gid=${gid}` : ''}`;
+    }
+    return s;
+}
+
+/** 是不是 1 以上的整數 */
+function toIndex (v) {
+    const n = core.toNumber(v);
+    return n !== null && Math.floor(n) === n ? n : null;
+}
+
+class Scratch3HierarchicalClustering {
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._deps = deps;
+        theLocale = this._setLocale();
+        this._data = null; // {rows, columns}
+        this._ver = 0; // 每次載入資料加 1
+        this._cfg = {label: '', ignore: [], scaling: 'minmax', linkage: 'average'};
+        this._model = null; // {sig, res: core.run 的結果, cut: core.cut 的結果或 null}
+        this._runError = null; // {key, params}：分群失敗的原因
+        this._cutError = null; // {key, params}：切群失敗的原因
+        this._lastError = null; // {key, params}：最近一個堆疊積木的錯誤
+        this._colorBy = '';
+        this._win = null;
+    }
+
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
+    }
+
+    _t (key) {
+        const m = msg[key];
+        return m ? (m[theLocale] || m.en) : key;
+    }
+
+    _fmt (key, params) {
+        let s = this._t(key);
+        Object.keys(params || {}).forEach(k => {
+            s = s.split(`{${k}}`).join(params[k]);
+        });
+        return s;
+    }
+
+    _msg (e) {
+        if (!e) return '';
+        return e.text || this._fmt(e.key, e.params);
+    }
+
+    _window () {
+        return this._deps.win || (typeof window === 'undefined' ? null : window);
+    }
+
+    _document () {
+        return this._deps.doc || (typeof document === 'undefined' ? null : document);
+    }
+
+    _refreshToolbox () {
+        if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+            this.runtime.requestToolboxExtensionsUpdate();
+        }
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+        const s = k => this._t(k);
+        const md = this._menuData();
+        const sample = samples.get(theLocale);
+        const labels = this.labelMenu();
+        const col = (menu, def) => ({type: ArgumentType.STRING, menu, defaultValue: def});
+        const num = def => ({type: ArgumentType.NUMBER, defaultValue: def});
+        const nameArg = def => col('labels', labels.indexOf(def) >= 0 ? def : labels[0]);
+        const lastCol = md.columns[md.columns.length - 1];
+        const load = [
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
+            },
+            {opcode: 'rowCount', blockType: BlockType.REPORTER, text: s('rowCount')},
+            {
+                opcode: 'cellValue', blockType: BlockType.REPORTER, text: s('cellValue'),
+                arguments: {N: num(1), COL: col('columns', md.columns[0])}
+            }
+        ];
+        const settings = [
+            {
+                opcode: 'setLabel', blockType: BlockType.COMMAND, text: s('setLabel'),
+                arguments: {COL: col('columns', md.columns[0])}
+            },
+            {
+                opcode: 'ignoreColumn', blockType: BlockType.COMMAND, text: s('ignoreColumn'),
+                arguments: {COL: col('columns', lastCol)}
+            },
+            {opcode: 'useAllColumns', blockType: BlockType.COMMAND, text: s('useAllColumns')},
+            {
+                opcode: 'setScaling', blockType: BlockType.COMMAND, text: s('setScaling'),
+                arguments: {SCALE: col('scaling', 'minmax')}
+            },
+            {
+                opcode: 'setLinkage', blockType: BlockType.COMMAND, text: s('setLinkage'),
+                arguments: {LINK: col('linkage', 'average')}
+            },
+            {opcode: 'settings', blockType: BlockType.REPORTER, text: s('settings')}
+        ];
+        const run = [
+            {opcode: 'cluster', blockType: BlockType.COMMAND, text: s('cluster')}
+        ];
+        const tree = [
+            {opcode: 'showTree', blockType: BlockType.COMMAND, text: s('showTree')},
+            {
+                opcode: 'colorBy', blockType: BlockType.COMMAND, text: s('colorBy'),
+                arguments: {COL: col('colorColumns', this._data ? NO_COLOR : sample.classCol)}
+            },
+            {opcode: 'closeTree', blockType: BlockType.COMMAND, text: s('closeTree')}
+        ];
+        const use = [
+            {opcode: 'cutTree', blockType: BlockType.COMMAND, text: s('cutTree'), arguments: {K: num(3)}},
+            {opcode: 'clusterMembers', blockType: BlockType.REPORTER, text: s('clusterMembers'), arguments: {N: num(1)}},
+            {opcode: 'clusterSize', blockType: BlockType.REPORTER, text: s('clusterSize'), arguments: {N: num(1)}},
+            {
+                opcode: 'clusterOf', blockType: BlockType.REPORTER, text: s('clusterOf'),
+                arguments: {NAME: nameArg(s('defaultA'))}
+            },
+            {
+                opcode: 'distance', blockType: BlockType.REPORTER, text: s('distance'),
+                arguments: {A: nameArg(s('defaultA')), B: nameArg(s('defaultB'))}
+            },
+            {
+                opcode: 'nearest', blockType: BlockType.REPORTER, text: s('nearest'),
+                arguments: {NAME: nameArg(s('defaultA'))}
+            }
+        ];
+        return {
+            id: 'hierarchicalClustering',
+            name: s('title'),
+            color1: '#7B4FD6',
+            color2: '#6A3FC8',
+            color3: '#4E2C99',
+            menuIconURI,
+            blockIconURI,
+            blocks: load.concat(['---'], settings, ['---'], run, ['---'], tree, ['---'], use),
+            menus: {
+                columns: {acceptReporters: true, items: 'columnMenu'},
+                colorColumns: {acceptReporters: true, items: 'colorColumnMenu'},
+                labels: {acceptReporters: true, items: 'labelMenu'},
+                scaling: {
+                    acceptReporters: false,
+                    items: [{text: s('scale_minmax'), value: 'minmax'}, {text: s('scale_none'), value: 'none'}]
+                },
+                linkage: {
+                    acceptReporters: false,
+                    items: [
+                        {text: s('link_average'), value: 'average'},
+                        {text: s('link_single'), value: 'single'},
+                        {text: s('link_complete'), value: 'complete'}
+                    ]
+                }
+            }
+        };
+    }
+
+    /* ---------- 選單 ---------- */
+
+    /** 目前的資料；還沒載入時用範例資料（給下拉選單用） */
+    _menuData () {
+        return this._data || samples.get(theLocale);
+    }
+
+    columnMenu () {
+        const cols = this._menuData().columns;
+        return cols.length ? cols.slice() : [' '];
+    }
+
+    colorColumnMenu () {
+        return [{text: this._t('noColor'), value: NO_COLOR}].concat(this.columnMenu());
+    }
+
+    labelMenu () {
+        const data = this._menuData();
+        let label = this._cfg.label ? core.findColumn(data.columns, this._cfg.label) : null;
+        if (!label) label = data.columns[0];
+        const out = [];
+        data.rows.forEach((r, i) => {
+            const v = r[label] === '' ? String(i + 1) : r[label];
+            if (out.indexOf(v) < 0) out.push(v);
+        });
+        return out.length ? out : [' '];
+    }
+
+    /* ---------- 狀態 ---------- */
+
+    _sig () {
+        return JSON.stringify([this._ver, this._cfg.label, this._cfg.ignore.slice().sort(),
+            this._cfg.scaling, this._cfg.linkage]);
+    }
+
+    /** 查詢前檢查分群結果；沒問題回傳 null，否則回傳提示文字 */
+    _modelError () {
+        if (!this._data) return this._t('err_noData');
+        if (this._runError) return this._msg(this._runError);
+        if (!this._model) return this._t('err_noModel');
+        if (this._model.sig !== this._sig()) return this._t('err_changed');
+        return null;
+    }
+
+    _cutErrorText () {
+        const err = this._modelError();
+        if (err) return err;
+        if (this._cutError) return this._msg(this._cutError);
+        if (!this._model.cut) return this._t('err_noCut');
+        return null;
+    }
+
+    /** 找標籤：先完全相同，再不分大小寫、去掉空白比 */
+    _findLabel (name) {
+        const labels = this._model.res.labels;
+        const n = String(name === undefined || name === null ? '' : name).trim();
+        let i = labels.indexOf(n);
+        if (i < 0) {
+            const norm = s => String(s).toLowerCase().replace(/\s+/g, '');
+            i = labels.map(norm).indexOf(norm(n));
+        }
+        return i;
+    }
+
+    _error (key, params) {
+        this._lastError = {key, params: params || {}};
+    }
+
+    _ok () {
+        this._lastError = null;
+    }
+
+    /* ---------- 載入資料 ---------- */
+
+    _load (input) {
+        this._ver++;
+        this._model = null;
+        this._runError = null;
+        this._cutError = null;
+        const r = core.parseData(input);
+        if (r.error) {
+            this._data = null;
+            this._error({empty: 'err_noData', noRows: 'err_noRows'}[r.error] || 'err_format');
+        } else {
+            this._data = r;
+            this._ok();
+        }
+        this._refreshToolbox();
+        this._render();
+    }
+
+    useSample () {
+        this._load(samples.get(theLocale).rows);
+    }
+
+    setData (args) {
+        const input = args.DATA;
+        const url = typeof input === 'string' ? sheetCsvUrl(input) : null;
+        if (!url) {
+            this._load(input);
+            return;
+        }
+        const f = this._deps.fetch || (typeof fetch === 'undefined' ? null : fetch);
+        if (!f) {
+            this._error('err_url');
+            return;
+        }
+        this._error('st_loading');
+        return f(url)
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.text();
+            })
+            .then(text => {
+                // 沒有共用時 Google 會回傳登入網頁
+                if (/^\s*</.test(text)) throw new Error('html');
+                this._load(text);
+            })
+            .catch(() => {
+                this._ver++;
+                this._data = null;
+                this._model = null;
+                this._runError = null;
+                this._cutError = null;
+                this._error('err_url');
+                this._refreshToolbox();
+                this._render();
+            });
+    }
+
+    rowCount () {
+        return this._data ? this._data.rows.length : 0;
+    }
+
+    cellValue (args) {
+        if (!this._data) return this._t('err_noData');
+        const n = this._data.rows.length;
+        const i = toIndex(args.N);
+        if (i === null || i < 1 || i > n) return this._fmt('err_row', {n});
+        const c = core.findColumn(this._data.columns, args.COL);
+        if (!c) return this._fmt('err_noColumn', {name: String(args.COL)});
+        const v = this._data.rows[i - 1][c];
+        const num = core.toNumber(v);
+        return num === null ? v : num;
+    }
+
+    /* ---------- 分群設定 ---------- */
+
+    /** 設定改變後：檢查欄位是否存在、更新選單與圖 */
+    _afterSetting (colName) {
+        if (!this._data) this._error('err_noData');
+        else if (colName !== undefined && !core.findColumn(this._data.columns, colName)) {
+            this._error('err_noColumn', {name: colName});
+        } else this._ok();
+        this._render();
+    }
+
+    _colArg (v) {
+        return String(v === undefined || v === null ? '' : v).trim();
+    }
+
+    setLabel (args) {
+        const name = this._colArg(args.COL);
+        this._cfg.label = name;
+        this._afterSetting(name);
+        this._refreshToolbox(); // 標籤選單跟著換
+    }
+
+    ignoreColumn (args) {
+        const name = this._colArg(args.COL);
+        if (name && this._cfg.ignore.indexOf(name) < 0) this._cfg.ignore.push(name);
+        this._afterSetting(name);
+    }
+
+    useAllColumns () {
+        this._cfg.ignore = [];
+        this._afterSetting();
+    }
+
+    setScaling (args) {
+        const v = this._colArg(args.SCALE);
+        if (v === 'none' || v === this._t('scale_none')) this._cfg.scaling = 'none';
+        else this._cfg.scaling = 'minmax';
+        this._afterSetting();
+    }
+
+    setLinkage (args) {
+        const v = this._colArg(args.LINK);
+        let m = 'average';
+        ['single', 'complete', 'average'].forEach(k => {
+            if (v === k || v === this._t(`link_${k}`)) m = k;
+        });
+        this._cfg.linkage = m;
+        this._afterSetting();
+    }
+
+    /** 設定說明文字（不含錯誤）；資料欄位有問題時回傳 {error} */
+    _settingsText () {
+        const cols = core.resolveColumns(this._data, this._cfg);
+        if (cols.error) return {error: cols};
+        const sep = this._t('list_sep');
+        const ign = cols.ignored.concat(cols.autoIgnored);
+        const text = [
+            this._fmt('set_label', {v: cols.label}),
+            this._fmt('set_ignore', {v: ign.length ? ign.join(sep) : this._t('set_none')}),
+            this._fmt('set_scale', {v: this._t(`scale_${this._cfg.scaling}`)}),
+            this._fmt('set_link', {v: this._t(`link_${this._cfg.linkage}`)})
+        ].join(this._t('set_sep'));
+        return {text, cols};
+    }
+
+    settings () {
+        if (!this._data) return this._lastError ? this._msg(this._lastError) : this._t('err_noData');
+        const st = this._settingsText();
+        const body = st.error ? this._msg({key: st.error.error, params: st.error.params}) : st.text;
+        if (this._lastError && (!st.error || this._lastError.key !== st.error.error)) {
+            return `${this._fmt('warn', {v: this._msg(this._lastError)})}${this._t('set_sep')}${body}`;
+        }
+        return body;
+    }
+
+    /* ---------- 執行分群 ---------- */
+
+    cluster () {
+        const oldK = this._model && this._model.cut ? this._model.cut.k : null;
+        this._model = null;
+        this._runError = null;
+        this._cutError = null;
+        if (!this._data) {
+            this._error('err_noData');
+            this._render();
+            return;
+        }
+        const res = core.run(this._data, this._cfg);
+        if (res.error) {
+            this._runError = {key: res.error, params: res.params || {}};
+            this._lastError = this._runError;
+            this._render();
+            return;
+        }
+        this._model = {sig: this._sig(), res, cut: null};
+        // 之前切過群：用同樣的群數再切一次，方便前後比較
+        if (oldK && oldK <= res.labels.length) this._model.cut = core.cut(res.tree, oldK);
+        this._ok();
+        this._render();
+    }
+
+    /* ---------- 使用分群結果 ---------- */
+
+    cutTree (args) {
+        const err = this._modelError();
+        if (err) {
+            this._lastError = {text: err};
+            this._render();
+            return;
+        }
+        const n = this._model.res.labels.length;
+        const k = toIndex(args.K);
+        if (k === null || k < 1 || k > n) {
+            this._model.cut = null;
+            this._cutError = {key: 'err_k', params: {n}};
+            this._lastError = this._cutError;
+        } else {
+            this._model.cut = core.cut(this._model.res.tree, k);
+            this._cutError = null;
+            this._ok();
+        }
+        this._render();
+    }
+
+    _group (v) {
+        const err = this._cutErrorText();
+        if (err) return {error: err};
+        const k = this._model.cut.k;
+        const i = toIndex(v);
+        if (i === null || i < 1 || i > k) return {error: this._fmt('err_group', {k})};
+        return {members: this._model.cut.groups[i - 1]};
+    }
+
+    clusterMembers (args) {
+        const g = this._group(args.N);
+        if (g.error) return g.error;
+        return g.members.map(i => this._model.res.labels[i]).join(this._t('list_sep'));
+    }
+
+    clusterSize (args) {
+        const g = this._group(args.N);
+        return g.error || g.members.length;
+    }
+
+    clusterOf (args) {
+        const err = this._cutErrorText();
+        if (err) return err;
+        const i = this._findLabel(args.NAME);
+        if (i < 0) return this._fmt('err_noLabel', {name: String(args.NAME).trim()});
+        return this._model.cut.of[i];
+    }
+
+    distance (args) {
+        const err = this._modelError();
+        if (err) return err;
+        const a = this._findLabel(args.A);
+        if (a < 0) return this._fmt('err_noLabel', {name: String(args.A).trim()});
+        const b = this._findLabel(args.B);
+        if (b < 0) return this._fmt('err_noLabel', {name: String(args.B).trim()});
+        return core.round2(this._model.res.D[a][b]);
+    }
+
+    nearest (args) {
+        const err = this._modelError();
+        if (err) return err;
+        const a = this._findLabel(args.NAME);
+        if (a < 0) return this._fmt('err_noLabel', {name: String(args.NAME).trim()});
+        const D = this._model.res.D;
+        let best = Infinity;
+        let who = [];
+        D[a].forEach((d, j) => {
+            if (j === a) return;
+            if (d < best - 1e-9) {
+                best = d;
+                who = [j];
+            } else if (Math.abs(d - best) <= 1e-9) {
+                who.push(j);
+            }
+        });
+        return who.map(j => this._model.res.labels[j]).join(this._t('list_sep'));
+    }
+
+    /* ---------- 樹狀圖 ---------- */
+
+    colorBy (args) {
+        const v = this._colArg(args.COL);
+        if (!v || v === NO_COLOR || v === this._t('noColor')) {
+            this._colorBy = '';
+            this._ok();
+        } else {
+            this._colorBy = v;
+            if (this._data && !core.findColumn(this._data.columns, v)) this._error('err_noColumn', {name: v});
+            else this._ok();
+        }
+        this._render();
+    }
+
+    _html () {
+        const m = {
+            t: k => this._t(k),
+            f: (k, p) => this._fmt(k, p),
+            hasData: !!this._data,
+            n: this._data ? this._data.rows.length : 0,
+            problem: '',
+            settings: '',
+            features: null,
+            model: null
+        };
+        if (this._data) {
+            const st = this._settingsText();
+            if (st.text) {
+                m.settings = st.text;
+                m.features = st.cols.features;
+            }
+            const err = this._modelError();
+            if (this._model) {
+                const res = this._model.res;
+                let colors = null;
+                const cc = this._colorBy ? core.findColumn(this._data.columns, this._colorBy) : null;
+                if (cc) colors = {column: cc, values: this._data.rows.map(r => r[cc])};
+                m.model = {labels: res.labels, tree: res.tree, cut: this._model.cut, colors};
+            }
+            if (err) m.problem = err;
+            else if (this._cutError) m.problem = this._msg(this._cutError);
+            else if (this._lastError) m.problem = this._msg(this._lastError);
+        } else if (this._lastError) {
+            m.problem = this._msg(this._lastError);
+        }
+        return view.html(m);
+    }
+
+    _overlay () {
+        const doc = this._document();
+        return doc ? doc.getElementById(OVERLAY_ID) : null;
+    }
+
+    showTree () {
+        const win = this._window();
+        let w = this._win && !this._win.closed ? this._win : null;
+        if (!w && win && win.open) {
+            const sw = (win.screen && win.screen.availWidth) || 1280;
+            const sh = (win.screen && win.screen.availHeight) || 800;
+            const width = Math.round(Math.min(1000, sw * 0.7));
+            const height = Math.round(Math.min(860, sh * 0.85));
+            try {
+                w = win.open('', WINDOW_NAME, `width=${width},height=${height},resizable=yes,scrollbars=yes`);
+            } catch (e) {
+                w = null;
+            }
+        }
+        if (w && w.document) {
+            this._win = w;
+            this._removeOverlay();
+            this._writeWindow(w);
+            if (w.focus) w.focus();
+            return;
+        }
+        this._win = null;
+        this._showOverlay();
+    }
+
+    _writeWindow (w) {
+        w.document.open();
+        w.document.write(this._html());
+        w.document.close();
+    }
+
+    /** 樹狀圖開著時重畫 */
+    _render () {
+        if (this._win && !this._win.closed) {
+            this._writeWindow(this._win);
+        } else if (this._overlay()) {
+            this._showOverlay();
+        }
+    }
+
+    _showOverlay () {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        let ov = this._overlay();
+        if (!ov) {
+            ov = doc.createElement('div');
+            ov.id = OVERLAY_ID;
+            ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,20,70,.45);' +
+                'display:flex;align-items:center;justify-content:center;';
+            const panel = doc.createElement('div');
+            panel.style.cssText = 'width:82vw;height:88vh;background:#fff;border-radius:12px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const bar = doc.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#4E2C99;';
+            const btn = doc.createElement('button');
+            btn.textContent = `✕ ${this._t('close')}`;
+            btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+                'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
+            btn.onclick = () => this._removeOverlay();
+            bar.appendChild(btn);
+            const frame = doc.createElement('iframe');
+            frame.style.cssText = 'flex:1;border:0;width:100%;';
+            panel.appendChild(bar);
+            panel.appendChild(frame);
+            ov.appendChild(panel);
+            ov.onclick = e => {
+                if (e.target === ov) this._removeOverlay();
+            };
+            doc.body.appendChild(ov);
+        }
+        ov.querySelector('iframe').srcdoc = this._html();
+    }
+
+    _removeOverlay () {
+        const ov = this._overlay();
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    closeTree () {
+        if (this._win && !this._win.closed) this._win.close();
+        this._win = null;
+        this._removeOverlay();
+    }
+}
+
+Scratch3HierarchicalClustering.sheetCsvUrl = sheetCsvUrl;
+
+module.exports = Scratch3HierarchicalClustering;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/hc-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 階層式分群核心（不依賴 Scratch，可在 Node 測試）
+ *
+ * - 距離：曼哈頓距離（每個特徵差距的絕對值相加），固定不開放調整
+ * - 標準化：none（不標準化）或 minmax（0～1：(值 − 最小) ÷ (最大 − 最小)；全部一樣時一律 0）
+ * - 合併方式：single（最短距離）、complete（最長距離）、average（平均距離）
+ * - 由下往上合併（agglomerative）：每次合併距離最近的兩群，保存合併紀錄；畫圖、切群、查詢都讀這份紀錄
+ * - 距離一樣時：先找到的那一對先合併（依群建立的順序），結果固定
+ * - 資料格式：Google 試算表擴充功能的 JSON [{欄名: 值}]、[[欄名...], [值...]]，或 CSV 文字
+ * - 讀資料的部分（toNumber、parseCsv、parseData、numericColumns、findColumn）和 linearRegression 的 lr-core.js 相同
+ *
+ * 注意：不可使用 async/await（見專案的 regeneratorRuntime 調查）。
+ */
+'use strict';
+
+/* ---------- 讀資料 ---------- */
+
+function cleanCell (v) {
+    if (v === null || typeof v === 'undefined') return '';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v).trim();
+}
+
+/** 文字 → 數字；不是數字（含空白）回傳 null。接受全形數字、千分位逗號、−（減號） */
+function toNumber (v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    let s = cleanCell(v);
+    if (s.normalize) s = s.normalize('NFKC');
+    s = s.replace(/[−‒–]/g, '-').replace(/\s+/g, '');
+    if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+    if (!s || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+    const n = Number(s);
+    return isFinite(n) ? n : null;
+}
+
+/** 簡單 CSV 解析（支援雙引號）；回傳二維陣列 */
+function parseCsv (text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+            if (c === '"' && text[i + 1] === '"') {
+                cell += '"';
+                i++;
+            } else if (c === '"') {
+                quoted = false;
+            } else {
+                cell += c;
+            }
+        } else if (c === '"') {
+            quoted = true;
+        } else if (c === ',') {
+            row.push(cell);
+            cell = '';
+        } else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+        } else {
+            cell += c;
+        }
+    }
+    if (cell !== '' || row.length) {
+        row.push(cell);
+        rows.push(row);
+    }
+    return rows;
+}
+
+/** 二維陣列（第一列是欄名）→ 物件陣列 */
+function tableToObjects (table) {
+    if (!table.length) return [];
+    const headers = table[0].map(h => cleanCell(h).replace(/^﻿/, ''));
+    return table.slice(1).map(r => {
+        const o = {};
+        headers.forEach((h, j) => {
+            o[h] = typeof r[j] === 'undefined' ? '' : r[j];
+        });
+        return o;
+    });
+}
+
+/**
+ * 讀入資料
+ * @param {string|Array|object} input JSON 字串、陣列，或 CSV 文字
+ * @returns {{rows: object[], columns: string[]} | {error: 'empty'|'format'|'noRows'}}
+ */
+function parseData (input) {
+    let list = input;
+    if (typeof input === 'number') input = String(input);
+    if (typeof input === 'string') {
+        const text = input.replace(/^﻿/, '').trim();
+        if (!text) return {error: 'empty'};
+        try {
+            list = JSON.parse(text);
+        } catch (e) {
+            list = (text.indexOf(',') >= 0 && /[\r\n]/.test(text)) ? tableToObjects(parseCsv(text)) : null;
+        }
+    }
+    if (list && !Array.isArray(list) && typeof list === 'object') {
+        if (Array.isArray(list.data)) list = list.data;
+        else if (typeof list.data === 'string') return parseData(list.data);
+    }
+    if (!Array.isArray(list)) return {error: 'format'};
+    if (list.length && Array.isArray(list[0])) list = tableToObjects(list);
+
+    const columns = [];
+    const seen = {};
+    const rows = [];
+    list.forEach(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+        const row = {};
+        let hasValue = false;
+        Object.keys(item).forEach(k => {
+            const key = String(k).trim();
+            if (!key) return; // CSV 結尾多出的逗號
+            const v = cleanCell(item[k]);
+            row[key] = v;
+            if (v !== '') hasValue = true;
+            if (!seen[key]) {
+                seen[key] = true;
+                columns.push(key);
+            }
+        });
+        if (hasValue) rows.push(row); // 整列空白（CSV 最後一列）不算一筆
+    });
+    if (!rows.length) return {error: 'noRows'};
+    rows.forEach(r => columns.forEach(c => {
+        if (typeof r[c] === 'undefined') r[c] = '';
+    }));
+    return {rows, columns};
+}
+
+/** 數字欄位：非空白的格子至少一半是數字，且至少有 1 個數字 */
+function numericColumns (data) {
+    if (!data || !data.rows) return [];
+    return data.columns.filter(c => {
+        let filled = 0;
+        let nums = 0;
+        data.rows.forEach(r => {
+            if (r[c] === '') return;
+            filled++;
+            if (toNumber(r[c]) !== null) nums++;
+        });
+        return nums > 0 && nums * 2 >= filled;
+    });
+}
+
+/** 找欄位：先完全相同，再不分大小寫、去掉空白比 */
+function findColumn (columns, name) {
+    const n = cleanCell(name);
+    if (columns.indexOf(n) >= 0) return n;
+    const norm = s => s.toLowerCase().replace(/\s+/g, '');
+    return columns.filter(c => norm(c) === norm(n))[0] || null;
+}
+
+/* ---------- 特徵 ---------- */
+
+/**
+ * 依設定找出標籤欄、特徵欄
+ * @param {object} data {rows, columns}
+ * @param {object} cfg {label: 欄名或 ''（第一欄）, ignore: [欄名]}
+ * @returns {{label, features: string[], autoIgnored: string[], ignored: string[]} | {error, params}}
+ */
+function resolveColumns (data, cfg) {
+    const label = cfg.label ? findColumn(data.columns, cfg.label) : data.columns[0];
+    if (!label) return {error: 'err_noColumn', params: {name: cfg.label}};
+    const ignored = [];
+    (cfg.ignore || []).forEach(name => {
+        const c = findColumn(data.columns, name);
+        if (c && c !== label && ignored.indexOf(c) < 0) ignored.push(c);
+    });
+    const nums = numericColumns(data);
+    const features = [];
+    const autoIgnored = [];
+    data.columns.forEach(c => {
+        if (c === label || ignored.indexOf(c) >= 0) return;
+        if (nums.indexOf(c) >= 0) features.push(c);
+        else autoIgnored.push(c);
+    });
+    if (!features.length) return {error: 'err_noFeature', params: {}};
+    return {label, features, autoIgnored, ignored};
+}
+
+/** 每一筆的標籤；空白用「第 N 筆」的號碼代替。重複時回傳 {error} */
+function labelsOf (data, label) {
+    const labels = data.rows.map((r, i) => (r[label] === '' ? String(i + 1) : r[label]));
+    const seen = {};
+    for (let i = 0; i < labels.length; i++) {
+        if (seen[labels[i]]) return {error: 'err_dupLabel', params: {name: labels[i]}};
+        seen[labels[i]] = true;
+    }
+    return {labels};
+}
+
+/** 取出特徵值；有空格或文字回傳 {error}（第 N 筆從 1 開始） */
+function featureMatrix (data, features) {
+    const X = [];
+    for (let i = 0; i < data.rows.length; i++) {
+        const v = [];
+        for (let j = 0; j < features.length; j++) {
+            const n = toNumber(data.rows[i][features[j]]);
+            if (n === null) return {error: 'err_notNumber', params: {n: i + 1, col: features[j]}};
+            v.push(n);
+        }
+        X.push(v);
+    }
+    return {X};
+}
+
+/** 0～1 標準化（最小最大）；某特徵全部一樣時一律 0 */
+function minMaxScale (X) {
+    if (!X.length) return [];
+    const m = X[0].length;
+    const lo = [];
+    const hi = [];
+    for (let j = 0; j < m; j++) {
+        lo.push(Math.min.apply(null, X.map(r => r[j])));
+        hi.push(Math.max.apply(null, X.map(r => r[j])));
+    }
+    return X.map(r => r.map((v, j) => (hi[j] - lo[j] > 0 ? (v - lo[j]) / (hi[j] - lo[j]) : 0)));
+}
+
+/** 曼哈頓距離 */
+function manhattan (a, b) {
+    let s = 0;
+    for (let j = 0; j < a.length; j++) s += Math.abs(a[j] - b[j]);
+    return s;
+}
+
+function distanceMatrix (X) {
+    const n = X.length;
+    const D = [];
+    for (let i = 0; i < n; i++) {
+        D.push([]);
+        for (let j = 0; j < n; j++) D[i].push(i === j ? 0 : manhattan(X[i], X[j]));
+    }
+    return D;
+}
+
+/** 兩群之間的距離 */
+function linkageDistance (D, A, B, method) {
+    let best = method === 'complete' ? -Infinity : Infinity;
+    let sum = 0;
+    A.forEach(i => B.forEach(j => {
+        const d = D[i][j];
+        sum += d;
+        if (method === 'single' && d < best) best = d;
+        if (method === 'complete' && d > best) best = d;
+    }));
+    return method === 'average' ? sum / (A.length * B.length) : best;
+}
+
+/**
+ * 階層式分群
+ * 節點編號：0～n−1 是每一筆資料（葉子），第 k 次合併產生節點 n+k
+ * @returns {{n, merges: [{a, b, node, dist, members}], order: number[]}} order 是樹狀圖由左到右的葉子順序
+ */
+function agglomerate (D, method) {
+    const n = D.length;
+    let clusters = [];
+    for (let i = 0; i < n; i++) clusters.push({node: i, members: [i]});
+    const merges = [];
+    while (clusters.length > 1) {
+        let bi = 0;
+        let bj = 1;
+        let bd = Infinity;
+        for (let i = 0; i < clusters.length; i++) {
+            for (let j = i + 1; j < clusters.length; j++) {
+                const d = linkageDistance(D, clusters[i].members, clusters[j].members, method);
+                if (d < bd - 1e-12) {
+                    bd = d;
+                    bi = i;
+                    bj = j;
+                }
+            }
+        }
+        const A = clusters[bi];
+        const B = clusters[bj];
+        // 左邊放含較前面資料的那一群，樹狀圖比較接近原本順序
+        const left = Math.min.apply(null, A.members) <= Math.min.apply(null, B.members) ? A : B;
+        const right = left === A ? B : A;
+        const node = n + merges.length;
+        const members = left.members.concat(right.members);
+        merges.push({a: left.node, b: right.node, node, dist: bd, members});
+        clusters = clusters.filter((c, k) => k !== bi && k !== bj);
+        clusters.push({node, members});
+    }
+    return {n, merges, order: leafOrder(n, merges)};
+}
+
+/** 樹狀圖由左到右的葉子順序 */
+function leafOrder (n, merges) {
+    if (!merges.length) return n ? [0] : [];
+    const out = [];
+    const walk = node => {
+        if (node < n) {
+            out.push(node);
+            return;
+        }
+        const m = merges[node - n];
+        walk(m.a);
+        walk(m.b);
+    };
+    walk(merges[merges.length - 1].node);
+    return out;
+}
+
+/**
+ * 切成 k 群：拿掉最後 k−1 次合併
+ * @returns {{k, groups: number[][], of: number[], height: number}} groups 依樹狀圖由左到右編號；
+ *   of[i] = 第 i 筆屬於第幾群（從 1 開始）；height = 切線高度（畫圖用）
+ */
+function cut (tree, k) {
+    const n = tree.n;
+    const merges = tree.merges;
+    const kept = n - k; // 保留前 kept 次合併
+    const parent = [];
+    for (let i = 0; i < n + merges.length; i++) parent.push(i);
+    const find = x => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+    for (let t = 0; t < kept; t++) {
+        const m = merges[t];
+        parent[find(m.a)] = m.node;
+        parent[find(m.b)] = m.node;
+    }
+    const groupId = {};
+    const groups = [];
+    const of = new Array(n);
+    tree.order.forEach(i => {
+        const r = find(i);
+        if (!(r in groupId)) {
+            groupId[r] = groups.length;
+            groups.push([]);
+        }
+        groups[groupId[r]].push(i);
+        of[i] = groupId[r] + 1;
+    });
+    let height;
+    const below = kept > 0 ? merges[kept - 1].dist : 0;
+    if (k <= 1) height = merges.length ? merges[merges.length - 1].dist * 1.04 : 0;
+    else {
+        const above = merges[kept].dist;
+        height = (below + above) / 2;
+    }
+    return {k, groups, of, height};
+}
+
+/** 四捨五入到小數 2 位 */
+function round2 (x) {
+    const r = Math.round(x * 100) / 100;
+    return Object.is(r, -0) ? 0 : r;
+}
+
+/**
+ * 完整流程：資料＋設定 → 分群結果
+ * @param {object} cfg {label, ignore, scaling: 'none'|'minmax', linkage}
+ * @returns {{label, features, autoIgnored, ignored, labels, X, D, tree} | {error, params}}
+ */
+function run (data, cfg) {
+    const cols = resolveColumns(data, cfg);
+    if (cols.error) return cols;
+    const lb = labelsOf(data, cols.label);
+    if (lb.error) return lb;
+    const fm = featureMatrix(data, cols.features);
+    if (fm.error) return fm;
+    if (data.rows.length < 2) return {error: 'err_tooFew', params: {}};
+    const X = cfg.scaling === 'none' ? fm.X : minMaxScale(fm.X);
+    const D = distanceMatrix(X);
+    const tree = agglomerate(D, cfg.linkage || 'average');
+    return Object.assign({}, cols, {labels: lb.labels, X, D, tree});
+}
+
+module.exports = {
+    toNumber,
+    parseCsv,
+    parseData,
+    numericColumns,
+    findColumn,
+    resolveColumns,
+    labelsOf,
+    featureMatrix,
+    minMaxScale,
+    manhattan,
+    distanceMatrix,
+    linkageDistance,
+    agglomerate,
+    leafOrder,
+    cut,
+    round2,
+    run
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/hc-view.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 樹狀圖視窗：產生一頁 HTML（SVG），在新視窗或本頁浮動視窗顯示
+ * m = {t(key), f(key, params), hasData, n: 資料筆數, problem: 提示文字, settings: 設定文字,
+ *      features: 用來計算的欄位 或 null,
+ *      model: {labels, tree: {n, merges, order}, cut: {k, groups, of, height} 或 null,
+ *              colors: {column, values} 或 null} 或 null}
+ * - 線段高度 = 合併時的距離；葉子在下面，由左到右依 tree.order
+ * - 切群後：每一群的線用不同顏色，畫紅色切線，名稱下面標「第 N 群」
+ * - 名稱上色：依某個欄位（例：課本分類）的值替名稱上色，附圖例
+ */
+'use strict';
+
+const core = __webpack_require__(/*! ./hc-core */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/hc-core.js");
+
+const esc = s => String(s === undefined || s === null ? '' : s)
+    .replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+// 群的顏色
+const GROUP_COLORS = ['#E8590C', '#1C7ED6', '#2B8A3E', '#AE3EC9', '#F59F00', '#0C8599', '#D6336C',
+    '#5C7CFA', '#66A80F', '#9C36B5', '#C92A2A', '#1864AB'];
+// 名稱上色用的顏色（和群的顏色錯開）
+const NAME_COLORS = ['#C2255C', '#1971C2', '#2F9E44', '#E67700', '#7048E8', '#0B7285', '#A61E4D',
+    '#5F3DC4', '#087F5B', '#D9480F', '#364FC7', '#862E9C'];
+const GRAY = '#6B5FA0';
+
+const CSS = [
+    'body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Helvetica,Arial,sans-serif;',
+    'background:#F4F0FC;color:#241B45;}',
+    'header{background:linear-gradient(120deg,#2E1A78,#8A2BE2);color:#fff;padding:14px 20px;font-size:20px;',
+    'font-weight:700;}',
+    'main{padding:12px 20px 24px;}',
+    'h2{font-size:16px;margin:18px 0 6px;color:#4E2C99;}',
+    'p.note{margin:6px 0;font-size:14px;color:#4A4270;}',
+    'p.set{margin:6px 0;font-size:15px;font-weight:700;color:#3D2380;}',
+    'p.warn{margin:6px 0;padding:6px 10px;background:#FFE8E8;color:#B02A30;border-radius:6px;font-size:14px;}',
+    '.plot{background:#fff;border-radius:10px;padding:6px;box-shadow:0 1px 4px rgba(60,30,120,.12);overflow-x:auto;}',
+    'svg{display:block;}',
+    'svg .bar{cursor:help;}svg .bar:hover{stroke-width:5;}',
+    '.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 4px 0;font-size:14px;}',
+    '.legend span.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;',
+    'vertical-align:-1px;}',
+    'table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;}',
+    'th,td{border:1px solid #DCD2F2;padding:5px 8px;text-align:left;vertical-align:top;}',
+    'th{background:#ECE5FA;color:#3D2380;white-space:nowrap;}',
+    'td.n{text-align:right;white-space:nowrap;}'
+].join('');
+
+/** 好看的刻度間隔 */
+function niceStep (max, count) {
+    const raw = max / count;
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / p;
+    let s = 10;
+    if (f <= 1) s = 1;
+    else if (f <= 2) s = 2;
+    else if (f <= 2.5) s = 2.5;
+    else if (f <= 5) s = 5;
+    return s * p;
+}
+
+/** 一群資料的名稱，太多時只列前幾個 */
+function namesOf (labels, members, sep) {
+    const shown = members.slice(0, 6).map(i => labels[i]);
+    return shown.join(sep) + (members.length > 6 ? `${sep}…（${members.length}）` : '');
+}
+
+function dendrogram (m) {
+    const {t, f} = m;
+    const model = m.model;
+    const labels = model.labels;
+    const tree = model.tree;
+    const n = tree.n;
+    const cut = model.cut;
+    const sep = t('list_sep');
+
+    // 名稱上色
+    let nameColor = () => '#241B45';
+    let legend = '';
+    if (model.colors) {
+        const cats = [];
+        model.colors.values.forEach(v => {
+            if (cats.indexOf(v) < 0) cats.push(v);
+        });
+        nameColor = i => NAME_COLORS[cats.indexOf(model.colors.values[i]) % NAME_COLORS.length];
+        legend = `<div class="legend"><b>${esc(f('view_colorBy', {v: model.colors.column}))}</b>${
+            cats.map((c, k) => `<span><span class="sw" style="background:${NAME_COLORS[k % NAME_COLORS.length]}">` +
+                `</span>${esc(c === '' ? '（ ）' : c)}</span>`).join('')}</div>`;
+    }
+
+    // 版面
+    const maxLen = Math.max.apply(null, labels.map(s => String(s).length));
+    const spacing = Math.max(34, Math.min(84, Math.floor(880 / Math.max(n, 1))));
+    const rotate = maxLen * 14 + 8 > spacing;
+    const left = 64;
+    const top = 30;
+    const plotH = 340;
+    const nameH = rotate ? Math.min(150, maxLen * 11 + 20) : 30;
+    const bandH = cut ? 30 : 0;
+    const W = left + n * spacing + 90;
+    const H = top + plotH + 12 + nameH + bandH + 8;
+    const root = tree.merges.length ? tree.merges[tree.merges.length - 1].dist : 0;
+    let maxH = Math.max(root, cut ? cut.height : 0);
+    if (maxH <= 0) maxH = 1;
+    const step = niceStep(maxH, 5);
+    const top0 = Math.ceil(maxH / step - 1e-9) * step;
+    const y = h => top + plotH * (1 - h / top0);
+    const base = y(0);
+
+    // 節點位置與顏色
+    const pos = {};
+    tree.order.forEach((leaf, k) => {
+        pos[leaf] = {x: left + (k + 0.5) * spacing, h: 0};
+    });
+    const kept = cut ? n - cut.k : tree.merges.length;
+    const color = {};
+    for (let i = 0; i < n; i++) color[i] = cut ? GROUP_COLORS[(cut.of[i] - 1) % GROUP_COLORS.length] : GRAY;
+    const parts = [];
+    // 刻度
+    for (let v = 0; v <= top0 + 1e-9; v += step) {
+        const yy = y(v);
+        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${yy}" y2="${yy}" stroke="#ECE5FA"/>`);
+        parts.push(`<text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="12" fill="#4A4270">` +
+            `${core.round2(v)}</text>`);
+    }
+    parts.push(`<line x1="${left}" x2="${left}" y1="${top - 6}" y2="${base}" stroke="#4E2C99" stroke-width="1.5"/>`);
+    parts.push(`<text x="${18}" y="${top + plotH / 2}" font-size="13" fill="#4E2C99" text-anchor="middle" ` +
+        `transform="rotate(-90 18 ${top + plotH / 2})">${esc(t('view_axis'))}</text>`);
+
+    tree.merges.forEach((mg, idx) => {
+        const a = pos[mg.a];
+        const b = pos[mg.b];
+        const x = (a.x + b.x) / 2;
+        pos[mg.node] = {x, h: mg.dist};
+        const c = cut && idx < kept ? color[mg.members[0]] : GRAY;
+        color[mg.node] = c;
+        const yy = y(mg.dist);
+        parts.push(`<line x1="${a.x}" x2="${a.x}" y1="${y(a.h)}" y2="${yy}" stroke="${color[mg.a]}" stroke-width="3"/>`);
+        parts.push(`<line x1="${b.x}" x2="${b.x}" y1="${y(b.h)}" y2="${yy}" stroke="${color[mg.b]}" stroke-width="3"/>`);
+        const ma = mg.a < n ? [mg.a] : tree.merges[mg.a - n].members;
+        const mb = mg.b < n ? [mg.b] : tree.merges[mg.b - n].members;
+        const tip = `${idx + 1}. ${namesOf(labels, ma, sep)} ＋ ${namesOf(labels, mb, sep)}\n` +
+            `${t('view_dist')} ${core.round2(mg.dist)}`;
+        parts.push(`<line class="bar" x1="${a.x}" x2="${b.x}" y1="${yy}" y2="${yy}" stroke="${c}" ` +
+            `stroke-width="3" stroke-linecap="square"><title>${esc(tip)}</title></line>`);
+    });
+
+    // 葉子
+    tree.order.forEach(leaf => {
+        const x = pos[leaf].x;
+        parts.push(`<circle cx="${x}" cy="${base}" r="3.5" fill="${color[leaf]}"/>`);
+        const ty = base + 18;
+        const attr = rotate ?
+            `text-anchor="end" transform="rotate(-50 ${x + 4} ${ty - 6})" x="${x + 4}" y="${ty - 2}"` :
+            `text-anchor="middle" x="${x}" y="${ty}"`;
+        parts.push(`<text ${attr} font-size="14" font-weight="700" fill="${nameColor(leaf)}">` +
+            `${esc(labels[leaf])}</text>`);
+    });
+
+    // 切線與群的標示
+    if (cut) {
+        const cy = y(cut.height);
+        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${cy}" y2="${cy}" stroke="#E03131" stroke-width="2" ` +
+            `stroke-dasharray="8 5"/>`);
+        parts.push(`<text x="${W - 66}" y="${cy + 5}" font-size="13" font-weight="700" fill="#E03131">` +
+            `${esc(f('view_cut', {k: cut.k}))}</text>`);
+        const by = base + 12 + nameH;
+        let k = 0;
+        cut.groups.forEach((g, gi) => {
+            const x0 = left + k * spacing + 2;
+            const w = g.length * spacing - 4;
+            const c = GROUP_COLORS[gi % GROUP_COLORS.length];
+            parts.push(`<rect x="${x0}" y="${by}" width="${w}" height="22" rx="6" fill="${c}" opacity=".9"/>`);
+            const label = w >= 46 ? f('view_group', {i: gi + 1}) : String(gi + 1);
+            parts.push(`<text x="${x0 + w / 2}" y="${by + 15.5}" text-anchor="middle" font-size="12.5" ` +
+                `font-weight="700" fill="#fff">${esc(label)}</text>`);
+            k += g.length;
+        });
+    }
+    return `<div class="plot"><svg style="width:100%;height:auto;min-width:${Math.min(W, 20 * n + 160)}px" ` +
+        `viewBox="0 0 ${W} ${H}">${parts.join('')}</svg>` +
+        `${legend}</div>`;
+}
+
+function tables (m) {
+    const {t, f} = m;
+    const model = m.model;
+    const labels = model.labels;
+    const sep = t('list_sep');
+    let out = '';
+    if (model.cut) {
+        out += `<h2>${esc(t('view_groups'))}</h2><table>`;
+        model.cut.groups.forEach((g, gi) => {
+            const c = GROUP_COLORS[gi % GROUP_COLORS.length];
+            out += `<tr><th style="color:${c}">${esc(f('view_group', {i: gi + 1}))}</th>` +
+                `<td class="n">${esc(f('view_count', {n: g.length}))}</td>` +
+                `<td>${esc(g.map(i => labels[i]).join(sep))}</td></tr>`;
+        });
+        out += '</table>';
+    }
+    const tree = model.tree;
+    const n = tree.n;
+    out += `<h2>${esc(t('view_steps'))}</h2><table><tr><th>${esc(t('view_step'))}</th>` +
+        `<th>${esc(t('view_merge'))}</th><th>${esc(t('view_dist'))}</th></tr>`;
+    tree.merges.forEach((mg, idx) => {
+        const ma = mg.a < n ? [mg.a] : tree.merges[mg.a - n].members;
+        const mb = mg.b < n ? [mg.b] : tree.merges[mg.b - n].members;
+        out += `<tr><td class="n">${idx + 1}</td><td>【${esc(namesOf(labels, ma, sep))}】 ＋ ` +
+            `【${esc(namesOf(labels, mb, sep))}】</td><td class="n">${core.round2(mg.dist)}</td></tr>`;
+    });
+    return `${out}</table>`;
+}
+
+function html (m) {
+    const {t, f} = m;
+    let body = '';
+    if (!m.hasData) {
+        body += `<p class="note">${esc(t('view_noData'))}</p>`;
+        if (m.problem) body += `<p class="warn">${esc(m.problem)}</p>`;
+    } else {
+        if (m.settings) body += `<p class="set">${esc(m.settings)}</p>`;
+        if (m.features) {
+            body += `<p class="note">${esc(f('view_features', {k: m.features.length,
+                v: m.features.join(t('list_sep'))}))}</p>`;
+        }
+        if (m.problem) body += `<p class="warn">${esc(m.problem)}</p>`;
+        if (m.n > 30) body += `<p class="note">${esc(f('view_crowded', {n: m.n}))}</p>`;
+        if (m.model) {
+            body += dendrogram(m);
+            body += `<p class="note">${esc(t('view_note'))}</p>`;
+            body += tables(m);
+        }
+    }
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t('view_title'))}</title>` +
+        `<style>${CSS}</style></head><body><header>${esc(t('view_title'))}</header><main>${body}</main>` +
+        '</body></html>';
+}
+
+module.exports = {html, niceStep};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/samples.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 範例資料：16 種動物（自編，數值是給國小學生分群用的簡化特徵，不是精確的生物資料）
+ * 特徵：腳的數量、體型（1 很小～5 很大）、有毛、有羽毛、有鱗片、會飛、住在水裡（有 = 1、沒有 = 0）
+ * 「課本分類」是文字欄位，分群時自動忽略，用來和 AI 的分群對照（例：鯨魚、海豚、蝙蝠是哺乳類，但特徵比較像魚、鳥）
+ */
+'use strict';
+
+// 腳、體型、毛、羽毛、鱗片、會飛、水裡、課本分類（0 哺乳 1 鳥 2 魚 3 爬蟲 4 兩生）
+const ANIMALS = [
+    ['dog', [4, 3, 1, 0, 0, 0, 0], 0],
+    ['cat', [4, 2, 1, 0, 0, 0, 0], 0],
+    ['lion', [4, 4, 1, 0, 0, 0, 0], 0],
+    ['elephant', [4, 5, 1, 0, 0, 0, 0], 0],
+    ['whale', [0, 5, 0, 0, 0, 0, 1], 0],
+    ['dolphin', [0, 4, 0, 0, 0, 0, 1], 0],
+    ['bat', [2, 1, 1, 0, 0, 1, 0], 0],
+    ['sparrow', [2, 1, 0, 1, 0, 1, 0], 1],
+    ['eagle', [2, 2, 0, 1, 0, 1, 0], 1],
+    ['penguin', [2, 2, 0, 1, 0, 0, 1], 1],
+    ['ostrich', [2, 4, 0, 1, 0, 0, 0], 1],
+    ['goldfish', [0, 1, 0, 0, 1, 0, 1], 2],
+    ['shark', [0, 4, 0, 0, 1, 0, 1], 2],
+    ['turtle', [4, 2, 0, 0, 1, 0, 1], 3],
+    ['snake', [0, 2, 0, 0, 1, 0, 0], 3],
+    ['frog', [4, 1, 0, 0, 0, 0, 1], 4]
+];
+
+const NAMES = {
+    'en': {
+        dog: 'dog', cat: 'cat', lion: 'lion', elephant: 'elephant', whale: 'whale', dolphin: 'dolphin',
+        bat: 'bat', sparrow: 'sparrow', eagle: 'eagle', penguin: 'penguin', ostrich: 'ostrich',
+        goldfish: 'goldfish', shark: 'shark', turtle: 'turtle', snake: 'snake', frog: 'frog'
+    },
+    'zh-tw': {
+        dog: '狗', cat: '貓', lion: '獅子', elephant: '大象', whale: '鯨魚', dolphin: '海豚',
+        bat: '蝙蝠', sparrow: '麻雀', eagle: '老鷹', penguin: '企鵝', ostrich: '鴕鳥',
+        goldfish: '金魚', shark: '鯊魚', turtle: '烏龜', snake: '蛇', frog: '青蛙'
+    },
+    'zh-cn': {
+        dog: '狗', cat: '猫', lion: '狮子', elephant: '大象', whale: '鲸鱼', dolphin: '海豚',
+        bat: '蝙蝠', sparrow: '麻雀', eagle: '老鹰', penguin: '企鹅', ostrich: '鸵鸟',
+        goldfish: '金鱼', shark: '鲨鱼', turtle: '乌龟', snake: '蛇', frog: '青蛙'
+    }
+};
+
+const COLS = {
+    'en': ['Animal', 'Legs', 'Size (1-5)', 'Fur', 'Feathers', 'Scales', 'Flies', 'Lives in water',
+        'Textbook class'],
+    'zh-tw': ['動物名稱', '腳的數量', '體型(1～5)', '有毛', '有羽毛', '有鱗片', '會飛', '住在水裡', '課本分類'],
+    'zh-cn': ['动物名称', '脚的数量', '体型(1～5)', '有毛', '有羽毛', '有鳞片', '会飞', '住在水里', '课本分类']
+};
+
+const CLASSES = {
+    'en': ['mammal', 'bird', 'fish', 'reptile', 'amphibian'],
+    'zh-tw': ['哺乳類', '鳥類', '魚類', '爬蟲類', '兩生類'],
+    'zh-cn': ['哺乳类', '鸟类', '鱼类', '爬行类', '两栖类']
+};
+
+/** 範例資料（依語言）：{rows, label: 標籤欄, classCol: 課本分類欄} */
+function get (locale) {
+    const lang = COLS[locale] ? locale : 'en';
+    const cols = COLS[lang];
+    const rows = ANIMALS.map(a => {
+        const r = {};
+        r[cols[0]] = NAMES[lang][a[0]];
+        a[1].forEach((v, j) => {
+            r[cols[j + 1]] = String(v);
+        });
+        r[cols[8]] = CLASSES[lang][a[2]];
+        return r;
+    });
+    return {rows, columns: cols.slice(), label: cols[0], classCol: cols[8]};
+}
+
+module.exports = {get};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/* 中英文字（CommonJS，可直接在 Node 測試） */
+const t = (en, zh, cn) => ({'en': en, 'zh-tw': zh, 'zh-cn': cn});
+
+module.exports = {
+    title: t('Hierarchical Clustering', '階層式分群', '层次聚类'),
+
+    // 積木：載入資料
+    useSample: t('use sample data (animals)', '使用範例資料（動物）', '使用示例数据（动物）'),
+    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    rowCount: t('number of rows', '資料筆數', '数据条数'),
+    cellValue: t('[COL] of row [N]', '第 [N] 筆的 [COL]', '第 [N] 条的 [COL]'),
+
+    // 積木：分群設定
+    setLabel: t('set label column to [COL]', '設定標籤欄位為 [COL]', '设置标签字段为 [COL]'),
+    ignoreColumn: t('ignore column [COL]', '忽略欄位 [COL]', '忽略字段 [COL]'),
+    useAllColumns: t('use all columns', '使用全部欄位', '使用全部字段'),
+    setScaling: t('set scaling to [SCALE]', '標準化方式設為 [SCALE]', '标准化方式设为 [SCALE]'),
+    setLinkage: t('set linkage to [LINK]', '合併方式設為 [LINK]', '合并方式设为 [LINK]'),
+    settings: t('current clustering settings', '目前的分群設定', '当前的聚类设置'),
+
+    // 積木：執行分群
+    cluster: t('start hierarchical clustering', '開始階層式分群', '开始层次聚类'),
+
+    // 積木：樹狀圖
+    showTree: t('show dendrogram in new window', '在新視窗顯示樹狀圖', '在新窗口显示树状图'),
+    colorBy: t('color dendrogram names by [COL]', '樹狀圖的名稱依 [COL] 上色', '树状图的名称按 [COL] 上色'),
+    closeTree: t('close dendrogram', '關閉樹狀圖', '关闭树状图'),
+
+    // 積木：使用分群結果
+    cutTree: t('cut dendrogram into [K] clusters', '把樹狀圖切成 [K] 群', '把树状图切成 [K] 类'),
+    clusterMembers: t('items in cluster [N]', '第 [N] 群裡的資料', '第 [N] 类里的数据'),
+    clusterSize: t('number of items in cluster [N]', '第 [N] 群有幾筆', '第 [N] 类有几条'),
+    clusterOf: t('cluster of [NAME]', '[NAME] 屬於第幾群', '[NAME] 属于第几类'),
+    distance: t('distance between [A] and [B]', '[A] 和 [B] 的距離', '[A] 和 [B] 的距离'),
+    nearest: t('most similar to [NAME]', '和 [NAME] 最像的是', '和 [NAME] 最像的是'),
+
+    // 選單
+    scale_minmax: t('0–1', '0～1', '0～1'),
+    scale_none: t('none', '不標準化', '不标准化'),
+    link_average: t('average distance', '平均距離', '平均距离'),
+    link_single: t('shortest distance', '最短距離', '最短距离'),
+    link_complete: t('longest distance', '最長距離', '最长距离'),
+    noColor: t('no color', '不上色', '不上色'),
+    defaultA: t('dog', '狗', '狗'),
+    defaultB: t('cat', '貓', '猫'),
+
+    // 目前的分群設定
+    set_label: t('label: {v}', '標籤：{v}', '标签：{v}'),
+    set_ignore: t('ignored: {v}', '忽略：{v}', '忽略：{v}'),
+    set_scale: t('scaling: {v}', '標準化：{v}', '标准化：{v}'),
+    set_link: t('linkage: {v}', '合併：{v}', '合并：{v}'),
+    set_none: t('none', '無', '无'),
+    set_sep: t(' / ', '／', '／'),
+    list_sep: t(', ', '、', '、'),
+    warn: t('⚠ {v}', '⚠ {v}', '⚠ {v}'),
+
+    // 錯誤提示（規格書第七節）
+    err_noData: t('Please load the spreadsheet data first', '請先載入試算表資料', '请先加载表格数据'),
+    err_noModel: t('Please start hierarchical clustering first', '請先開始階層式分群', '请先开始层次聚类'),
+    err_noCut: t('Please cut the dendrogram into clusters first', '請先把樹狀圖切成幾群', '请先把树状图切成几类'),
+    err_notNumber: t('"{col}" in row {n} is not a number, please check the spreadsheet',
+        '第 {n} 筆的「{col}」不是數字，請檢查試算表', '第 {n} 条的「{col}」不是数字，请检查表格'),
+    err_k: t('The number of clusters must be between 1 and {n}', '群數要在 1 到 {n} 之間',
+        '类数要在 1 到 {n} 之间'),
+    err_noLabel: t('"{name}" not found, please check the name', '找不到「{name}」，請檢查名稱是否正確',
+        '找不到「{name}」，请检查名称是否正确'),
+    err_dupLabel: t('"{name}" appears more than once, please give each one a different name',
+        '「{name}」出現不只一次，請改成不同名稱', '「{name}」出现不止一次，请改成不同名称'),
+    err_noFeature: t('There is no number column to cluster with', '沒有可以用來分群的數字欄位',
+        '没有可以用来聚类的数字字段'),
+    // 規格書以外
+    err_changed: t('The settings have changed, please start hierarchical clustering again',
+        '設定已變更，請重新開始階層式分群', '设置已变更，请重新开始层次聚类'),
+    err_group: t('The cluster number must be between 1 and {k}', '第幾群要在 1 到 {k} 之間',
+        '第几类要在 1 到 {k} 之间'),
+    err_row: t('The row number must be between 1 and {n}', '第幾筆要在 1 到 {n} 之間',
+        '第几条要在 1 到 {n} 之间'),
+    err_noColumn: t('Column "{name}" not found', '找不到欄位「{name}」', '找不到字段「{name}」'),
+    err_tooFew: t('At least 2 rows are needed for clustering', '至少要有 2 筆資料才能分群',
+        '至少要有 2 条数据才能聚类'),
+    err_format: t('Cannot read the data. Put in the Google data or a spreadsheet link',
+        '看不懂這份資料，請放入「讀取的 Google 資料」或試算表的共用連結',
+        '看不懂这份数据，请放入「读取的 Google 数据」或表格的共享链接'),
+    err_noRows: t('The data has no rows', '資料裡沒有任何一筆', '数据里没有任何一条'),
+    err_url: t('Cannot read the spreadsheet. Share it as "Anyone with the link can view"',
+        '讀不到試算表，請把共用設定改成「知道連結的任何人」都能檢視',
+        '读不到表格，请把共享设置改成「知道链接的任何人」都能查看'),
+    st_loading: t('Loading the spreadsheet...', '正在讀取試算表…', '正在读取表格…'),
+    st_popup: t('The browser blocked the new window, so the dendrogram is shown on this page',
+        '瀏覽器擋住了新視窗，樹狀圖改在本頁顯示', '浏览器拦截了新窗口，树状图改在本页显示'),
+
+    // 樹狀圖視窗
+    view_title: t('Hierarchical Clustering · Dendrogram', '階層式分群・樹狀圖', '层次聚类・树状图'),
+    view_noData: t('No data yet. Use "set data to" or "use sample data" first.',
+        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用「设置数据为」或「使用示例数据」。'),
+    view_settings: t('Settings', '分群設定', '聚类设置'),
+    view_features: t('Columns used ({k}): {v}', '用來計算的欄位（{k} 個）：{v}', '用来计算的字段（{k} 个）：{v}'),
+    view_axis: t('distance when merged', '合併時的距離', '合并时的距离'),
+    view_note: t('The height of each joining line is the distance when the two groups were merged ' +
+        '(Manhattan distance: add up the differences of every column).',
+    '線段高度＝兩群合併時的距離（曼哈頓距離：每個欄位的差距加起來）。',
+    '线段高度＝两类合并时的距离（曼哈顿距离：每个字段的差距加起来）。'),
+    view_cut: t('cut into {k} clusters', '切成 {k} 群', '切成 {k} 类'),
+    view_groups: t('Clusters', '分群結果', '聚类结果'),
+    view_group: t('Cluster {i}', '第 {i} 群', '第 {i} 类'),
+    view_count: t('{n} items', '{n} 筆', '{n} 条'),
+    view_steps: t('Merge order', '合併順序', '合并顺序'),
+    view_step: t('Step', '步驟', '步骤'),
+    view_merge: t('Merged', '合併的兩群', '合并的两类'),
+    view_dist: t('Distance', '距離', '距离'),
+    view_crowded: t('There are {n} rows, so the dendrogram may be crowded (12–20 rows is easiest to read).',
+        '資料有 {n} 筆，樹狀圖可能比較擁擠（12～20 筆最容易看）。', '数据有 {n} 条，树状图可能比较拥挤（12～20 条最容易看）。'),
+    view_colorBy: t('Name colors: {v}', '名稱顏色：{v}', '名称颜色：{v}'),
     close: t('Close', '關閉', '关闭')
 };
 
@@ -171496,6 +173060,23 @@ const translationMap = {
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Learn from labelled sentences and sort new text into categories with naive Bayes.",
     id: "gui.extension.textBayes.description"
+  }),
+  featured: true,
+  disabled: false,
+  internetConnectionRequired: false,
+  useAutoScan: false
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Hierarchical Clustering",
+    id: "gui.extension.hierarchicalClustering.title"
+  }),
+  extensionId: "hierarchicalClustering",
+  collaborator: "Andrew Yang",
+  iconURL: "static/osep/hierarchicalClustering.png",
+  insetIconURL: "static/osep/hierarchicalClustering-small.svg",
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Merge similar data step by step, draw a dendrogram and cut it into clusters.",
+    id: "gui.extension.hierarchicalClustering.description"
   }),
   featured: true,
   disabled: false,
@@ -465621,6 +467202,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用积木编程，转成 Arduino 代码并烧录到 Uno 独立运行",
     "gui.extension.textBayes.title":"文本分类（朴素贝叶斯）",
     "gui.extension.textBayes.description":"用已标好类别的句子训练，把新的文字分到最可能的类别",
+    "gui.extension.hierarchicalClustering.title":"层次聚类",
+    "gui.extension.hierarchicalClustering.description":"把相似的数据一层层合并，画出树状图再切成几类",
     "gui.alerts.lostPeripheralConnection": "Scratch与{extensionName}的连接已断开。",
     "gui.alerts.tryAgain": "重试",
     "gui.alerts.download": "下载",
@@ -467335,6 +468918,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用積木寫程式，轉成 Arduino 程式碼並燒進 Uno 獨立運行",
     "gui.extension.textBayes.title":"文字分類（單純貝氏）",
     "gui.extension.textBayes.description":"用已標好類別的句子訓練，把新的文字分到最可能的類別",
+    "gui.extension.hierarchicalClustering.title":"階層式分群",
+    "gui.extension.hierarchicalClustering.description":"把相似的資料一層層合併，畫出樹狀圖再切成幾群",
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",
     "gui.extension.llmstudio.title":"LLM Studio AI",
     "gui.extension.urltxt.description": "訪問網站和取得文字檔內容",

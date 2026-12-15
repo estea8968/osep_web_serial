@@ -166,6 +166,8 @@ import arduinoUnoImage from "./arduinoUno/arduinoUno.png";
 import arduinoUnoIconURL from "./arduinoUno/arduinoUno-small.svg";
 import textBayesImage from "./textBayes/textBayes.png";
 import textBayesIconURL from "./textBayes/textBayes-small.svg";
+import hierarchicalClusteringImage from "./hierarchicalClustering/hierarchicalClustering.png";
+import hierarchicalClusteringIconURL from "./hierarchicalClustering/hierarchicalClustering-small.svg";
 
 const version = "v2-0.2.4";
 
@@ -1492,6 +1494,30 @@ const extensions = [
         defaultMessage="Learn from labelled sentences and sort new text into categories with naive Bayes."
         description="Supervised text classification with naive Bayes."
         id="gui.extension.textBayes.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Hierarchical Clustering"
+        description="Hierarchical clustering with a dendrogram"
+        id="gui.extension.hierarchicalClustering.title"
+      />
+    ),
+    extensionId: "hierarchicalClustering",
+    collaborator: "Andrew Yang",
+    iconURL: hierarchicalClusteringImage,
+    insetIconURL: hierarchicalClusteringIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Merge similar data step by step, draw a dendrogram and cut it into clusters."
+        description="Hierarchical clustering with a dendrogram."
+        id="gui.extension.hierarchicalClustering.description"
       />
     ),
     featured: true,

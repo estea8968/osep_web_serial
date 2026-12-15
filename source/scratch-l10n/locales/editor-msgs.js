@@ -59770,6 +59770,8 @@ export default {
     "gui.extension.keywordRisk.description":"用关键词特征和已标注的消息算出风险分数，判断消息是否疑似诈骗",
     "gui.extension.textBayes.title":"文本分类（朴素贝叶斯）",
     "gui.extension.textBayes.description":"用已标好类别的句子训练，把新的文字分到最可能的类别",
+    "gui.extension.hierarchicalClustering.title":"层次聚类",
+    "gui.extension.hierarchicalClustering.description":"把相似的数据一层层合并，画出树状图再切成几类",
     "gui.extension.gasolass.description":"LASS 环境监测",
     "gui.extension.gasothingspeak.description":"ThingSpeak 物联网平台",
     "gui.extension.voicetotext.description":"语音转文字（仅限 Chrome 浏览器）",
@@ -60629,6 +60631,8 @@ export default {
     "gui.extension.arduinoUno.description":"用積木寫程式，轉成 Arduino 程式碼並燒進 Uno 獨立運行",
     "gui.extension.textBayes.title":"文字分類（單純貝氏）",
     "gui.extension.textBayes.description":"用已標好類別的句子訓練，把新的文字分到最可能的類別",
+    "gui.extension.hierarchicalClustering.title":"階層式分群",
+    "gui.extension.hierarchicalClustering.description":"把相似的資料一層層合併，畫出樹狀圖再切成幾群",
     "gui.extension.claude.description":"使用 Claude 的人工智慧模型進行自然語言處理任務",
   }
 };
