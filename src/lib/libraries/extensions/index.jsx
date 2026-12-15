@@ -166,6 +166,8 @@ import arduinoUnoImage from "./arduinoUno/arduinoUno.png";
 import arduinoUnoIconURL from "./arduinoUno/arduinoUno-small.svg";
 import textBayesImage from "./textBayes/textBayes.png";
 import textBayesIconURL from "./textBayes/textBayes-small.svg";
+import linearRegressionImage from "./linearRegression/linearRegression.png";
+import linearRegressionIconURL from "./linearRegression/linearRegression-small.svg";
 import textKNNImage from "./textKNN/textKNN.png";
 import textKNNIconURL from "./textKNN/textKNN-small.svg";
 import hierarchicalClusteringImage from "./hierarchicalClustering/hierarchicalClustering.png";
@@ -1496,6 +1498,30 @@ const extensions = [
         defaultMessage="Learn from labelled sentences and sort new text into categories with naive Bayes."
         description="Supervised text classification with naive Bayes."
         id="gui.extension.textBayes.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Linear Regression"
+        description="Simple linear regression"
+        id="gui.extension.linearRegression.title"
+      />
+    ),
+    extensionId: "linearRegression",
+    collaborator: "Andrew Yang",
+    iconURL: linearRegressionImage,
+    insetIconURL: linearRegressionIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Predict one number from another and draw a scatter plot with the regression line."
+        description="Simple linear regression with a scatter plot."
+        id="gui.extension.linearRegression.description"
       />
     ),
     featured: true,

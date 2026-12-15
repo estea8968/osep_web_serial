@@ -71705,6 +71705,7 @@ const builtinExtensions = {
   textToSpeech: () => __webpack_require__(/*! ../extensions/scratch3_textToSpeech */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js"),
   arduinoUno: () => __webpack_require__(/*! ../extensions/scratch3_arduinoUno */ "./node_modules/scratch-vm/src/extensions/scratch3_arduinoUno/index.js"),
   textBayes: () => __webpack_require__(/*! ../extensions/scratch3_textBayes */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/index.js"),
+  linearRegression: () => __webpack_require__(/*! ../extensions/scratch3_linearRegression */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/index.js"),
   textKNN: () => __webpack_require__(/*! ../extensions/scratch3_textKNN */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/index.js"),
   hierarchicalClustering: () => __webpack_require__(/*! ../extensions/scratch3_hierarchicalClustering */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/index.js")
 };
@@ -92680,6 +92681,1400 @@ module.exports = {
     tbl_text: t('Sentence', '句子', '句子'),
     tbl_guess: t('Cross-validation guess', '交叉驗證猜的類別', '交叉验证猜的类别'),
     tbl_none: t('(none)', '（沒有）', '（没有）'),
+    close: t('Close', '關閉', '关闭')
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 線性迴歸擴充功能（linearRegression，國中版）
+ *
+ * 用一個自變數（數值）預測一個依變數（數值），畫出散布圖與迴歸線，
+ * 並用相關係數與誤差判斷預測準不準。流程：載入資料 → 設定 → 訓練 → 預測 → 檢查。
+ * - 計算：lr-core.js（最小平方法、相關係數、平均誤差；純計算，可在 Node 測）
+ * - 散布圖：lr-view.js 產生 HTML（SVG），用 window.open 在新視窗顯示；被擋住時改在本頁浮動視窗顯示
+ * - 資料：Google 試算表擴充功能的「讀取的 Google 資料」、CSV 文字，或試算表的共用連結（要連網）
+ * - 錯誤：回報積木回傳學生看得懂的提示；堆疊積木把提示寫進「模型狀態」
+ *
+ * 重要：不可使用 async/await（專案 babel 會產生需要 regeneratorRuntime 的程式，GUI 沒有載入它）。
+ */
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/translation.js");
+const core = __webpack_require__(/*! ./lr-core */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/lr-core.js");
+const view = __webpack_require__(/*! ./lr-view */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/lr-view.js");
+const samples = __webpack_require__(/*! ./samples */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/samples.js");
+
+// 原創圖示：紫底、散布的點和一條斜線
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="19" fill="#6A3FC8"/>' +
+    '<path d="M9 9 V31 H31" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="14" cy="26" r="2.2" fill="#FFD43B"/><circle cx="17" cy="21" r="2.2" fill="#FFD43B"/>' +
+    '<circle cx="22" cy="22" r="2.2" fill="#FFD43B"/><circle cx="24" cy="16" r="2.2" fill="#FFD43B"/>' +
+    '<circle cx="28" cy="13" r="2.2" fill="#FFD43B"/>' +
+    '<path d="M11 28.5 L31 11.5" stroke="#FF7AB8" stroke-width="2.2" stroke-linecap="round"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
+const blockIconURI = menuIconURI;
+
+const WINDOW_NAME = 'osepLinearRegression';
+const OVERLAY_ID = 'osep-linear-regression-overlay';
+
+let theLocale = 'en';
+
+/** 試算表連結 → 可以讀 CSV 的網址；不是網址回傳 null */
+function sheetCsvUrl (text) {
+    const s = String(text).trim();
+    if (!/^https?:\/\/\S+$/i.test(s)) return null;
+    const gidMatch = s.match(/[#&?]gid=(\d+)/);
+    const gid = gidMatch ? gidMatch[1] : '';
+    const pub = s.match(/docs\.google\.com\/spreadsheets\/d\/e\/([\w-]+)/);
+    if (pub) {
+        return `https://docs.google.com/spreadsheets/d/e/${pub[1]}/pub?output=csv${gid ? `&gid=${gid}` : ''}`;
+    }
+    const m = s.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
+    if (m) {
+        return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&headers=1` +
+            `${gid ? `&gid=${gid}` : ''}`;
+    }
+    return s;
+}
+
+class Scratch3LinearRegression {
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._deps = deps;
+        theLocale = this._setLocale();
+        this._data = null; // {rows, columns}
+        this._x = ''; // 使用者設定的自變數欄名（'' = 預設）
+        this._y = '';
+        this._model = null; // {x, y, fit, points, skipped, total}
+        this._trainError = null; // {key, params}：訓練失敗的原因，查詢時回傳
+        this._errorLines = false;
+        this._myLine = null; // {slope, intercept}
+        this._fromSample = {x: false, y: false}; // 欄位是範例資料設定的（換成自己的資料時不沿用）
+        this._win = null;
+        this._status = {key: 'st_none', params: {}};
+    }
+
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
+    }
+
+    _t (key) {
+        const m = msg[key];
+        return m ? (m[theLocale] || m.en) : key;
+    }
+
+    _fmt (key, params) {
+        let s = this._t(key);
+        Object.keys(params || {}).forEach(k => {
+            s = s.split(`{${k}}`).join(params[k]);
+        });
+        return s;
+    }
+
+    _setStatus (key, params) {
+        this._status = {key, params: params || {}};
+    }
+
+    _window () {
+        return this._deps.win || (typeof window === 'undefined' ? null : window);
+    }
+
+    _document () {
+        return this._deps.doc || (typeof document === 'undefined' ? null : document);
+    }
+
+    _refreshToolbox () {
+        if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+            this.runtime.requestToolboxExtensionsUpdate();
+        }
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+        const s = k => this._t(k);
+        const cols = this._resolve(true);
+        const rowN = {type: ArgumentType.NUMBER, defaultValue: 1};
+        const load = [
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
+            },
+            {
+                opcode: 'setX', blockType: BlockType.COMMAND, text: s('setX'),
+                arguments: {COL: {type: ArgumentType.STRING, menu: 'columns', defaultValue: cols.x || ''}}
+            },
+            {
+                opcode: 'setY', blockType: BlockType.COMMAND, text: s('setY'),
+                arguments: {COL: {type: ArgumentType.STRING, menu: 'columns', defaultValue: cols.y || ''}}
+            },
+            {opcode: 'rowCount', blockType: BlockType.REPORTER, text: s('rowCount')}
+        ];
+        const look = [
+            {opcode: 'showPlot', blockType: BlockType.COMMAND, text: s('showPlot')},
+            {opcode: 'closePlot', blockType: BlockType.COMMAND, text: s('closePlot')}
+        ];
+        const train = [
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
+            {
+                opcode: 'predict', blockType: BlockType.REPORTER, text: s('predict'),
+                arguments: {X: {type: ArgumentType.NUMBER, defaultValue: 170}}
+            },
+            {opcode: 'formula', blockType: BlockType.REPORTER, text: s('formula')},
+            {opcode: 'slope', blockType: BlockType.REPORTER, text: s('slope')},
+            {opcode: 'intercept', blockType: BlockType.REPORTER, text: s('intercept')}
+        ];
+        const corr = [
+            {opcode: 'correlation', blockType: BlockType.REPORTER, text: s('correlation')},
+            {opcode: 'correlationText', blockType: BlockType.REPORTER, text: s('correlationText')}
+        ];
+        const errs = [
+            {opcode: 'rowPredict', blockType: BlockType.REPORTER, text: s('rowPredict'), arguments: {N: rowN}},
+            {opcode: 'rowError', blockType: BlockType.REPORTER, text: s('rowError'), arguments: {N: rowN}},
+            {opcode: 'rowAbove', blockType: BlockType.BOOLEAN, text: s('rowAbove'), arguments: {N: rowN}},
+            {
+                opcode: 'showErrorLines', blockType: BlockType.COMMAND, text: s('showErrorLines'),
+                arguments: {ONOFF: {type: ArgumentType.STRING, menu: 'onoff', defaultValue: 'on'}}
+            },
+            {opcode: 'meanError', blockType: BlockType.REPORTER, text: s('meanError')}
+        ];
+        const check = [
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('getStatus')},
+            {
+                opcode: 'setMyLine', blockType: BlockType.COMMAND, text: s('setMyLine'),
+                arguments: {
+                    A: {type: ArgumentType.NUMBER, defaultValue: -0.1},
+                    B: {type: ArgumentType.NUMBER, defaultValue: 25}
+                }
+            },
+            {opcode: 'myLineError', blockType: BlockType.REPORTER, text: s('myLineError')}
+        ];
+        return {
+            id: 'linearRegression',
+            name: s('title'),
+            color1: '#7B4FD6',
+            color2: '#6A3FC8',
+            color3: '#4E2C99',
+            menuIconURI,
+            blockIconURI,
+            blocks: load.concat(['---'], look, ['---'], train, ['---'], corr, ['---'], errs, ['---'], check),
+            menus: {
+                columns: {acceptReporters: true, items: 'columnMenu'},
+                onoff: {
+                    acceptReporters: false,
+                    items: [{text: s('on'), value: 'on'}, {text: s('off'), value: 'off'}]
+                }
+            }
+        };
+    }
+
+    /* ---------- 欄位 ---------- */
+
+    /** 目前的資料；還沒載入時用範例資料（給下拉選單用） */
+    _menuData () {
+        return this._data || samples.get(theLocale);
+    }
+
+    columnMenu () {
+        const cols = core.numericColumns(this._menuData());
+        return cols.length ? cols : [' '];
+    }
+
+    /**
+     * 算出目前的自變數、依變數欄位
+     * @param {boolean} forMenu true：還沒載入資料時用範例資料的欄位（預設值同規格書：身高、跑步時間）
+     * @returns {{x, y, error, params}}
+     */
+    _resolve (forMenu) {
+        if (!this._data && !forMenu) return {error: 'err_noData'};
+        const data = this._menuData();
+        const nums = core.numericColumns(data);
+        let x;
+        let y;
+        if (this._x) {
+            x = core.findColumn(nums, this._x);
+            if (!x) return {error: 'err_noColumn', params: {name: this._x, cols: nums.join('、')}};
+        } else {
+            x = (!this._data && data.x) ? data.x : nums[0];
+        }
+        if (this._y) {
+            y = core.findColumn(nums, this._y);
+            if (!y) return {x, error: 'err_noColumn', params: {name: this._y, cols: nums.join('、')}};
+        } else {
+            y = (!this._data && data.y && data.y !== x) ? data.y : nums.filter(c => c !== x)[0];
+        }
+        if (!x || !y) return {x, y, error: 'err_numCols'};
+        if (x === y) return {x, y, error: 'err_sameCol'};
+        return {x, y};
+    }
+
+    /** 散布圖要畫的點（不需要訓練）；欄位有問題時 null */
+    _currentPoints () {
+        if (!this._data) return null;
+        const c = this._resolve();
+        if (c.error) return null;
+        const p = core.collectPoints(this._data, c.x, c.y);
+        return {x: c.x, y: c.y, points: p.points, skipped: p.skipped, total: p.total};
+    }
+
+    /** 查詢前檢查模型；沒問題回傳 null，否則回傳提示文字 */
+    _modelError () {
+        if (!this._data) return this._t('err_noData');
+        if (this._trainError) return this._fmt(this._trainError.key, this._trainError.params);
+        if (!this._model) return this._t('err_noModel');
+        const c = this._resolve();
+        if (c.error || c.x !== this._model.x || c.y !== this._model.y) return this._t('err_changed');
+        return null;
+    }
+
+    /** 第 N 筆：回傳 {point} 或 {error: 提示文字} */
+    _row (n) {
+        const err = this._modelError();
+        if (err) return {error: err};
+        const total = this._model.total;
+        const i = Number(n);
+        if (!isFinite(i) || Math.floor(i) !== i || i < 1 || i > total) {
+            return {error: this._fmt('err_range', {n: total})};
+        }
+        const point = this._model.points.filter(p => p.row === i)[0];
+        if (!point) return {error: this._fmt('err_skipRow', {n: i})};
+        return {point};
+    }
+
+    /** 資料或設定改變：模型作廢 */
+    _changed () {
+        this._model = null;
+        this._trainError = null;
+        this._render();
+    }
+
+    _shortX () {
+        return core.shortName(this._model.x);
+    }
+
+    _shortY () {
+        return core.shortName(this._model.y);
+    }
+
+    /* ---------- 載入與設定 ---------- */
+
+    _load (input) {
+        const r = core.parseData(input);
+        if (r.error) {
+            this._data = null;
+            this._changed();
+            this._setStatus({empty: 'err_noData', noRows: 'err_noRows'}[r.error] || 'err_format');
+            this._refreshToolbox();
+            return;
+        }
+        this._data = r;
+        this._changed();
+        const c = this._resolve();
+        if (c.error) this._setStatus(c.error, c.params);
+        else this._setStatus('st_loaded', {n: r.rows.length});
+        this._refreshToolbox();
+    }
+
+    useSample () {
+        const s = samples.get(theLocale);
+        this._x = s.x;
+        this._y = s.y;
+        this._fromSample = {x: true, y: true};
+        this._load(s.rows);
+    }
+
+    setData (args) {
+        if (this._fromSample.x) this._x = '';
+        if (this._fromSample.y) this._y = '';
+        this._fromSample = {x: false, y: false};
+        const input = args.DATA;
+        const url = typeof input === 'string' ? sheetCsvUrl(input) : null;
+        if (!url) {
+            this._load(input);
+            return;
+        }
+        const f = this._deps.fetch || (typeof fetch === 'undefined' ? null : fetch);
+        if (!f) {
+            this._setStatus('err_url');
+            return;
+        }
+        this._setStatus('st_loading');
+        return f(url)
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.text();
+            })
+            .then(text => {
+                // 沒有共用時 Google 會回傳登入網頁
+                if (/^\s*</.test(text)) throw new Error('html');
+                this._load(text);
+            })
+            .catch(() => {
+                this._setStatus('err_url');
+            });
+    }
+
+    _setColumn (which, value) {
+        const name = String(value === undefined || value === null ? '' : value).trim();
+        if (which === 'x') this._x = name;
+        else this._y = name;
+        this._fromSample[which] = false;
+        if (!this._data) {
+            this._setStatus('err_noData');
+            return;
+        }
+        const before = this._model;
+        const c = this._resolve();
+        // 設定和訓練時一樣：模型照用；不一樣：查詢時提示「請重新訓練」
+        if (!before || c.error || c.x !== before.x || c.y !== before.y) {
+            this._trainError = null;
+            this._render();
+        }
+        if (c.error) this._setStatus(c.error, c.params);
+        else if (before && (c.x !== before.x || c.y !== before.y)) this._setStatus('err_changed');
+        else if (!before) this._setStatus('st_loaded', {n: this._data.rows.length});
+    }
+
+    setX (args) {
+        this._setColumn('x', args.COL);
+    }
+
+    setY (args) {
+        this._setColumn('y', args.COL);
+    }
+
+    rowCount () {
+        return this._data ? this._data.rows.length : 0;
+    }
+
+    /* ---------- 訓練與預測 ---------- */
+
+    train () {
+        this._model = null;
+        this._trainError = null;
+        if (!this._data) {
+            this._setStatus('err_noData');
+            this._render();
+            return;
+        }
+        const c = this._resolve();
+        if (c.error) {
+            this._trainError = {key: c.error, params: c.params || {}};
+            this._setStatus(c.error, c.params);
+            this._render();
+            return;
+        }
+        const p = core.collectPoints(this._data, c.x, c.y);
+        const fit = core.fit(p.points);
+        if (fit.error) {
+            this._trainError = {key: `err_${fit.error}`, params: {}};
+            this._setStatus(`err_${fit.error}`);
+            this._render();
+            return;
+        }
+        this._model = {x: c.x, y: c.y, fit, points: p.points, skipped: p.skipped, total: p.total};
+        this._setStatus('st_trained', {n: fit.n, x: core.shortName(c.x), y: core.shortName(c.y)});
+        this._render();
+    }
+
+    predict (args) {
+        const err = this._modelError();
+        if (err) return err;
+        const x = core.toNumber(args.X);
+        if (x === null) return this._t('err_notNumber');
+        return core.round2(core.predict(this._model.fit, x));
+    }
+
+    formula () {
+        const err = this._modelError();
+        if (err) return err;
+        return core.formula(this._shortY(), this._shortX(), this._model.fit.slope, this._model.fit.intercept);
+    }
+
+    slope () {
+        const err = this._modelError();
+        return err || core.round2(this._model.fit.slope);
+    }
+
+    intercept () {
+        const err = this._modelError();
+        return err || core.round2(this._model.fit.intercept);
+    }
+
+    /* ---------- 相關程度 ---------- */
+
+    correlation () {
+        const err = this._modelError();
+        if (err) return err;
+        const r = this._model.fit.r;
+        return r === null ? this._t('err_sameY') : core.round2(r);
+    }
+
+    correlationText () {
+        const err = this._modelError();
+        if (err) return err;
+        const r = this._model.fit.r;
+        if (r === null) return this._t('err_sameY');
+        return this._t(this._corrKey(r));
+    }
+
+    _corrKey (r) {
+        const c = core.correlationLevel(r);
+        return c.level === 'none' ? 'corr_none' : `corr_${c.level}_${c.sign}`;
+    }
+
+    /* ---------- 誰上線？誰離線？ ---------- */
+
+    rowPredict (args) {
+        const r = this._row(args.N);
+        if (r.error) return r.error;
+        return core.round2(core.predict(this._model.fit, r.point.x));
+    }
+
+    rowError (args) {
+        const r = this._row(args.N);
+        if (r.error) return r.error;
+        return core.round2(r.point.y - core.predict(this._model.fit, r.point.x));
+    }
+
+    rowAbove (args) {
+        const r = this._row(args.N);
+        if (r.error) return false;
+        return r.point.y - core.predict(this._model.fit, r.point.x) > 1e-9;
+    }
+
+    showErrorLines (args) {
+        this._errorLines = String(args.ONOFF) !== 'off' && String(args.ONOFF) !== this._t('off');
+        this._render();
+    }
+
+    meanError () {
+        const err = this._modelError();
+        return err || core.round2(this._model.fit.mae);
+    }
+
+    /* ---------- 檢查模型與進階挑戰 ---------- */
+
+    getStatus () {
+        let s = this._fmt(this._status.key, this._status.params);
+        if (this._status.key === 'st_trained' && this._model && this._model.skipped.length) {
+            s += this._fmt('st_skipped', {k: this._model.skipped.length, rows: this._model.skipped.join('、')});
+        }
+        return s;
+    }
+
+    setMyLine (args) {
+        const a = core.toNumber(args.A);
+        const b = core.toNumber(args.B);
+        if (a === null || b === null) {
+            this._setStatus('err_notNumber');
+            return;
+        }
+        this._myLine = {slope: a, intercept: b};
+        this._render();
+    }
+
+    myLineError () {
+        if (!this._myLine) return this._t('err_noMyLine');
+        if (!this._data) return this._t('err_noData');
+        const p = this._currentPoints();
+        if (!p) {
+            const c = this._resolve();
+            return this._fmt(c.error, c.params);
+        }
+        if (!p.points.length) return this._t('err_tooFew');
+        return core.round2(core.meanAbsError(p.points, this._myLine.slope, this._myLine.intercept));
+    }
+
+    /* ---------- 散布圖 ---------- */
+
+    _html () {
+        const cur = this._currentPoints();
+        const model = this._model && cur && cur.x === this._model.x && cur.y === this._model.y ? this._model : null;
+        const nameCol = this._data ? this._data.columns.filter(c => core.numericColumns(this._data).indexOf(c) < 0)[0] : null;
+        let summary = null;
+        if (model) {
+            const fit = model.fit;
+            summary = {
+                formula: core.formula(core.shortName(model.y), core.shortName(model.x), fit.slope, fit.intercept),
+                r: fit.r === null ? this._t('err_sameY') : core.round2(fit.r),
+                corr: fit.r === null ? '' : this._t(this._corrKey(fit.r)),
+                mae: core.round2(fit.mae)
+            };
+        }
+        let myLine = null;
+        if (this._myLine && cur && cur.points.length) {
+            myLine = {
+                slope: this._myLine.slope,
+                intercept: this._myLine.intercept,
+                mae: core.round2(core.meanAbsError(cur.points, this._myLine.slope, this._myLine.intercept))
+            };
+        }
+        let problem = '';
+        if (this._data && !cur) {
+            const c = this._resolve();
+            problem = this._fmt(c.error, c.params);
+        } else if (this._trainError) {
+            problem = this._fmt(this._trainError.key, this._trainError.params);
+        }
+        return view.html({
+            t: k => this._t(k),
+            f: (k, p) => this._fmt(k, p),
+            hasData: !!this._data,
+            cur,
+            rows: this._data ? this._data.rows : [],
+            nameCol,
+            model,
+            summary,
+            errorLines: this._errorLines,
+            myLine,
+            problem
+        });
+    }
+
+    _overlay () {
+        const doc = this._document();
+        return doc ? doc.getElementById(OVERLAY_ID) : null;
+    }
+
+    showPlot () {
+        const win = this._window();
+        let w = this._win && !this._win.closed ? this._win : null;
+        if (!w && win && win.open) {
+            const sw = (win.screen && win.screen.availWidth) || 1280;
+            const sh = (win.screen && win.screen.availHeight) || 800;
+            const width = Math.round(Math.min(900, sw * 0.65));
+            const height = Math.round(Math.min(860, sh * 0.85));
+            try {
+                w = win.open('', WINDOW_NAME, `width=${width},height=${height},resizable=yes,scrollbars=yes`);
+            } catch (e) {
+                w = null;
+            }
+        }
+        if (w && w.document) {
+            this._win = w;
+            this._removeOverlay();
+            this._writeWindow(w);
+            if (w.focus) w.focus();
+            return;
+        }
+        this._win = null;
+        this._showOverlay();
+        this._setStatus('st_popup');
+    }
+
+    _writeWindow (w) {
+        w.document.open();
+        w.document.write(this._html());
+        w.document.close();
+    }
+
+    /** 散布圖開著時重畫 */
+    _render () {
+        if (this._win && !this._win.closed) {
+            this._writeWindow(this._win);
+        } else if (this._overlay()) {
+            this._showOverlay();
+        }
+    }
+
+    _showOverlay () {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        let ov = this._overlay();
+        if (!ov) {
+            ov = doc.createElement('div');
+            ov.id = OVERLAY_ID;
+            ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(30,20,70,.45);' +
+                'display:flex;align-items:center;justify-content:center;';
+            const panel = doc.createElement('div');
+            panel.style.cssText = 'width:80vw;height:86vh;background:#fff;border-radius:12px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const bar = doc.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#4E2C99;';
+            const btn = doc.createElement('button');
+            btn.textContent = `✕ ${this._t('close')}`;
+            btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+                'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
+            btn.onclick = () => this._removeOverlay();
+            bar.appendChild(btn);
+            const frame = doc.createElement('iframe');
+            frame.style.cssText = 'flex:1;border:0;width:100%;';
+            panel.appendChild(bar);
+            panel.appendChild(frame);
+            ov.appendChild(panel);
+            ov.onclick = e => {
+                if (e.target === ov) this._removeOverlay();
+            };
+            doc.body.appendChild(ov);
+        }
+        ov.querySelector('iframe').srcdoc = this._html();
+    }
+
+    _removeOverlay () {
+        const ov = this._overlay();
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    closePlot () {
+        if (this._win && !this._win.closed) this._win.close();
+        this._win = null;
+        this._removeOverlay();
+    }
+}
+
+Scratch3LinearRegression.sheetCsvUrl = sheetCsvUrl;
+
+module.exports = Scratch3LinearRegression;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/lr-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 線性迴歸核心（不依賴 Scratch，可在 Node 測試）
+ *
+ * - 簡單線性迴歸（一個自變數 x、一個依變數 y），最小平方法
+ *   斜率 = Σ(x − x̄)(y − ȳ) ÷ Σ(x − x̄)²；截距 = ȳ − 斜率 × x̄
+ * - 相關係數 r = Σ(x − x̄)(y − ȳ) ÷ √[Σ(x − x̄)² × Σ(y − ȳ)²]
+ * - 平均誤差 = 每筆 |實際值 − 預測值| 的平均
+ * - 資料格式：Google 試算表擴充功能的 JSON [{欄名: 值}]、[[欄名...], [值...]]，或 CSV 文字
+ * - 「第幾筆」以資料原本的順序計算（第 1 筆 = 欄名下面的第一列）；不是數字或空白的列略過
+ *
+ * 注意：不可使用 async/await（見專案的 regeneratorRuntime 調查）。
+ */
+'use strict';
+
+const EPS = 1e-12;
+
+/* ---------- 讀資料 ---------- */
+
+function cleanCell (v) {
+    if (v === null || typeof v === 'undefined') return '';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v).trim();
+}
+
+/** 文字 → 數字；不是數字（含空白）回傳 null。接受全形數字、千分位逗號、−（減號） */
+function toNumber (v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    let s = cleanCell(v);
+    if (s.normalize) s = s.normalize('NFKC');
+    s = s.replace(/[−‒–]/g, '-').replace(/\s+/g, '');
+    if (/^[-+]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+    if (!s || !/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return null;
+    const n = Number(s);
+    return isFinite(n) ? n : null;
+}
+
+/** 簡單 CSV 解析（支援雙引號）；回傳二維陣列 */
+function parseCsv (text) {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+            if (c === '"' && text[i + 1] === '"') {
+                cell += '"';
+                i++;
+            } else if (c === '"') {
+                quoted = false;
+            } else {
+                cell += c;
+            }
+        } else if (c === '"') {
+            quoted = true;
+        } else if (c === ',') {
+            row.push(cell);
+            cell = '';
+        } else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+        } else {
+            cell += c;
+        }
+    }
+    if (cell !== '' || row.length) {
+        row.push(cell);
+        rows.push(row);
+    }
+    return rows;
+}
+
+/** 二維陣列（第一列是欄名）→ 物件陣列 */
+function tableToObjects (table) {
+    if (!table.length) return [];
+    const headers = table[0].map(h => cleanCell(h).replace(/^﻿/, ''));
+    return table.slice(1).map(r => {
+        const o = {};
+        headers.forEach((h, j) => {
+            o[h] = typeof r[j] === 'undefined' ? '' : r[j];
+        });
+        return o;
+    });
+}
+
+/**
+ * 讀入資料
+ * @param {string|Array|object} input JSON 字串、陣列，或 CSV 文字
+ * @returns {{rows: object[], columns: string[]} | {error: 'empty'|'format'|'noRows'}}
+ */
+function parseData (input) {
+    let list = input;
+    if (typeof input === 'number') input = String(input);
+    if (typeof input === 'string') {
+        const text = input.replace(/^﻿/, '').trim();
+        if (!text) return {error: 'empty'};
+        try {
+            list = JSON.parse(text);
+        } catch (e) {
+            list = (text.indexOf(',') >= 0 && /[\r\n]/.test(text)) ? tableToObjects(parseCsv(text)) : null;
+        }
+    }
+    if (list && !Array.isArray(list) && typeof list === 'object') {
+        if (Array.isArray(list.data)) list = list.data;
+        else if (typeof list.data === 'string') return parseData(list.data);
+    }
+    if (!Array.isArray(list)) return {error: 'format'};
+    if (list.length && Array.isArray(list[0])) list = tableToObjects(list);
+
+    const columns = [];
+    const seen = {};
+    const rows = [];
+    list.forEach(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) return;
+        const row = {};
+        let hasValue = false;
+        Object.keys(item).forEach(k => {
+            const key = String(k).trim();
+            if (!key) return; // CSV 結尾多出的逗號
+            const v = cleanCell(item[k]);
+            row[key] = v;
+            if (v !== '') hasValue = true;
+            if (!seen[key]) {
+                seen[key] = true;
+                columns.push(key);
+            }
+        });
+        if (hasValue) rows.push(row); // 整列空白（CSV 最後一列）不算一筆
+    });
+    if (!rows.length) return {error: 'noRows'};
+    rows.forEach(r => columns.forEach(c => {
+        if (typeof r[c] === 'undefined') r[c] = '';
+    }));
+    return {rows, columns};
+}
+
+/** 數字欄位：非空白的格子至少一半是數字，且至少有 1 個數字 */
+function numericColumns (data) {
+    if (!data || !data.rows) return [];
+    return data.columns.filter(c => {
+        let filled = 0;
+        let nums = 0;
+        data.rows.forEach(r => {
+            if (r[c] === '') return;
+            filled++;
+            if (toNumber(r[c]) !== null) nums++;
+        });
+        return nums > 0 && nums * 2 >= filled;
+    });
+}
+
+/** 找欄位：先完全相同，再不分大小寫、去掉空白比 */
+function findColumn (columns, name) {
+    const n = cleanCell(name);
+    if (columns.indexOf(n) >= 0) return n;
+    const norm = s => s.toLowerCase().replace(/\s+/g, '');
+    return columns.filter(c => norm(c) === norm(n))[0] || null;
+}
+
+/** 顯示用的短欄名：去掉結尾的單位括號，例：「身高(公分)」→「身高」 */
+function shortName (col) {
+    const s = cleanCell(col).replace(/\s*[(（][^()（）]*[)）]\s*$/, '');
+    return s || cleanCell(col);
+}
+
+/**
+ * 依欄位取出每一筆的 (x, y)
+ * @returns {{points: [{row, x, y}], skipped: number[], total: number}} row 從 1 開始
+ */
+function collectPoints (data, xCol, yCol) {
+    const points = [];
+    const skipped = [];
+    data.rows.forEach((r, i) => {
+        const x = toNumber(r[xCol]);
+        const y = toNumber(r[yCol]);
+        if (x === null || y === null) skipped.push(i + 1);
+        else points.push({row: i + 1, x, y});
+    });
+    return {points, skipped, total: data.rows.length};
+}
+
+/* ---------- 計算 ---------- */
+
+/**
+ * 最小平方法
+ * @returns {object} {slope, intercept, r (y 都一樣時 null), mae, n, xMean, yMean, sxx, syy, sxy}
+ *   或 {error: 'tooFew' | 'sameX'}
+ */
+function fit (points) {
+    const n = points.length;
+    if (n < 2) return {error: 'tooFew'};
+    let sx = 0;
+    let sy = 0;
+    points.forEach(p => {
+        sx += p.x;
+        sy += p.y;
+    });
+    const xMean = sx / n;
+    const yMean = sy / n;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    points.forEach(p => {
+        const dx = p.x - xMean;
+        const dy = p.y - yMean;
+        sxx += dx * dx;
+        syy += dy * dy;
+        sxy += dx * dy;
+    });
+    const scale = Math.max(1, Math.abs(xMean));
+    if (sxx <= EPS * scale * scale * n) return {error: 'sameX'};
+    const slope = sxy / sxx;
+    const intercept = yMean - (slope * xMean);
+    const yScale = Math.max(1, Math.abs(yMean));
+    const r = syy <= EPS * yScale * yScale * n ? null : sxy / Math.sqrt(sxx * syy);
+    const mae = meanAbsError(points, slope, intercept);
+    return {slope, intercept, r, mae, n, xMean, yMean, sxx, syy, sxy};
+}
+
+const predict = (line, x) => (line.slope * x) + line.intercept;
+
+function meanAbsError (points, slope, intercept) {
+    if (!points.length) return 0;
+    let s = 0;
+    points.forEach(p => {
+        s += Math.abs(p.y - ((slope * p.x) + intercept));
+    });
+    return s / points.length;
+}
+
+/**
+ * 相關程度
+ * @returns {{level: 'high'|'mid'|'low'|'none', sign: 'pos'|'neg'|''}}
+ */
+function correlationLevel (r) {
+    const a = Math.abs(r);
+    let level = 'none';
+    if (a >= 0.7) level = 'high';
+    else if (a >= 0.3) level = 'mid';
+    else if (a >= 0.1) level = 'low';
+    return {level, sign: level === 'none' ? '' : (r > 0 ? 'pos' : 'neg')};
+}
+
+/** 四捨五入到小數第 2 位（去掉 -0 和浮點誤差） */
+function round2 (x) {
+    const v = Math.round((x * 100) + (x >= 0 ? 1e-9 : -1e-9)) / 100;
+    return v === 0 ? 0 : v;
+}
+
+/** 顯示用的數字：負號用「−」 */
+function fmtNum (x) {
+    const v = round2(x);
+    return v < 0 ? `−${-v}` : String(v);
+}
+
+/** 公式文字，例：「跑步時間 = −0.12 × 身高 + 28.08」 */
+function formula (yName, xName, slope, intercept) {
+    const b = round2(intercept);
+    const tail = b === 0 ? '' : (b < 0 ? ` − ${-b}` : ` + ${b}`);
+    return `${yName} = ${fmtNum(slope)} × ${xName}${tail}`;
+}
+
+module.exports = {
+    toNumber, parseCsv, parseData, numericColumns, findColumn, shortName, collectPoints,
+    fit, predict, meanAbsError, correlationLevel, round2, fmtNum, formula
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/lr-view.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 散布圖視窗：產生一頁 HTML（SVG），在新視窗或本頁浮動視窗顯示
+ * m = {t(key), f(key, params), hasData, cur: {x, y, points: [{row, x, y}], skipped, total} 或 null,
+ *      rows: 原始資料, nameCol: 名字欄（第一個非數字欄，可為 null）,
+ *      model: {x, y, fit} 或 null（和目前設定一致時才有）, summary: {formula, r, corr, mae} 或 null,
+ *      errorLines: boolean, myLine: {slope, intercept, mae} 或 null, problem: 提示文字}
+ */
+'use strict';
+
+const core = __webpack_require__(/*! ./lr-core */ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/lr-core.js");
+
+const esc = s => String(s === undefined || s === null ? '' : s)
+    .replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+const COLOR = {
+    point: '#7B4FD6',
+    line: '#D6336C',
+    myLine: '#2B8A3E',
+    above: '#F08C00',
+    below: '#1C7ED6',
+    grid: '#E4DDF5',
+    axis: '#4E2C99'
+};
+
+const CSS = [
+    'body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Helvetica,Arial,sans-serif;',
+    'background:#F4F0FC;color:#241B45;}',
+    'header{background:linear-gradient(120deg,#2E1A78,#8A2BE2);color:#fff;padding:14px 20px;font-size:20px;',
+    'font-weight:700;}',
+    'main{padding:12px 20px 24px;}',
+    'h2{font-size:16px;margin:18px 0 6px;color:#4E2C99;}',
+    'p.note{margin:6px 0;font-size:14px;color:#4A4270;}',
+    'p.warn{margin:6px 0;padding:6px 10px;background:#FFE8E8;color:#B02A30;border-radius:6px;font-size:14px;}',
+    '.plot{background:#fff;border-radius:10px;padding:6px;box-shadow:0 1px 4px rgba(60,30,120,.12);}',
+    'svg{display:block;width:100%;height:auto;}',
+    'svg .pt{cursor:pointer;}svg .pt:hover{stroke:#241B45;stroke-width:2.5;}',
+    'table{border-collapse:collapse;width:100%;background:#fff;font-size:14px;}',
+    'th,td{border:1px solid #DCD2F2;padding:5px 8px;text-align:left;}',
+    'th{background:#ECE5FA;color:#3D2380;white-space:nowrap;}',
+    'td.n{text-align:right;white-space:nowrap;}',
+    'tr.skip td{color:#9A93B5;}',
+    'td.up{color:#C26D00;font-weight:700;}td.down{color:#1864AB;font-weight:700;}',
+    '#tip{position:fixed;display:none;pointer-events:none;background:#241B45;color:#fff;font-size:13px;',
+    'padding:6px 9px;border-radius:6px;white-space:pre;z-index:9;box-shadow:0 2px 8px rgba(0,0,0,.3);}'
+].join('');
+
+// 滑鼠移到點上顯示數值
+const SCRIPT = [
+    '(function(){var tip=document.getElementById("tip");',
+    'document.querySelectorAll(".pt").forEach(function(c){',
+    'c.addEventListener("mousemove",function(e){tip.textContent=c.getAttribute("data-tip");',
+    'tip.style.display="block";var x=e.clientX+14,y=e.clientY+14;',
+    'if(x+tip.offsetWidth>window.innerWidth-4)x=e.clientX-tip.offsetWidth-10;',
+    'if(y+tip.offsetHeight>window.innerHeight-4)y=e.clientY-tip.offsetHeight-10;',
+    'tip.style.left=x+"px";tip.style.top=y+"px";});',
+    'c.addEventListener("mouseleave",function(){tip.style.display="none";});});})();'
+].join('');
+
+/** 好看的刻度：約 n 個 */
+function niceTicks (lo, hi, n) {
+    const span = hi - lo;
+    const raw = span / Math.max(1, n);
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const steps = [1, 2, 2.5, 5, 10];
+    let step = mag * 10;
+    for (let i = 0; i < steps.length; i++) {
+        if (mag * steps[i] >= raw) {
+            step = mag * steps[i];
+            break;
+        }
+    }
+    const ticks = [];
+    const start = Math.ceil((lo / step) - 1e-9) * step;
+    for (let v = start; v <= hi + (step * 1e-9); v += step) ticks.push(Math.round(v / step) * step);
+    return {ticks, step};
+}
+
+const fmtTick = (v, step) => {
+    const d = step >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(step) - 1e-9));
+    const s = v.toFixed(d);
+    return s.indexOf('-') === 0 ? `−${s.slice(1)}` : s;
+};
+
+/** 範圍：最小值到最大值，兩邊各留約 10%（值都一樣時 ±1） */
+function range (vals) {
+    let lo = Math.min.apply(null, vals);
+    let hi = Math.max.apply(null, vals);
+    if (hi - lo < 1e-12) {
+        const d = Math.max(1, Math.abs(lo) * 0.1);
+        return [lo - d, hi + d];
+    }
+    const pad = (hi - lo) * 0.1;
+    lo -= pad;
+    hi += pad;
+    return [lo, hi];
+}
+
+function svgPlot (m) {
+    const t = m.t;
+    const f = m.f;
+    const cur = m.cur;
+    const pts = cur.points;
+    const W = 680;
+    const H = 460;
+    const L = 78;
+    const R = 20;
+    const T = 36;
+    const B = 62;
+    const [x0, x1] = range(pts.map(p => p.x));
+    const [y0, y1] = range(pts.map(p => p.y));
+    const px = x => L + ((x - x0) / (x1 - x0) * (W - L - R));
+    const py = y => H - B - ((y - y0) / (y1 - y0) * (H - T - B));
+    const r2 = v => Math.round(v * 10) / 10;
+    const out = [];
+    out.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-size="13">`,
+        `<defs><clipPath id="area"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>`,
+        `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="#FCFAFF"/>`);
+    // 格線與刻度
+    const xt = niceTicks(x0, x1, 7);
+    xt.ticks.forEach(v => {
+        const X = r2(px(v));
+        out.push(`<line x1="${X}" y1="${T}" x2="${X}" y2="${H - B}" stroke="${COLOR.grid}"/>`,
+            `<text x="${X}" y="${H - B + 18}" text-anchor="middle" fill="#4A4270">${esc(fmtTick(v, xt.step))}</text>`);
+    });
+    const yt = niceTicks(y0, y1, 6);
+    yt.ticks.forEach(v => {
+        const Y = r2(py(v));
+        out.push(`<line x1="${L}" y1="${Y}" x2="${W - R}" y2="${Y}" stroke="${COLOR.grid}"/>`,
+            `<text x="${L - 8}" y="${Y + 4}" text-anchor="end" fill="#4A4270">${esc(fmtTick(v, yt.step))}</text>`);
+    });
+    out.push(`<path d="M${L} ${T} V${H - B} H${W - R}" stroke="${COLOR.axis}" stroke-width="1.6" fill="none"/>`,
+        `<text x="${(L + W - R) / 2}" y="${H - 18}" text-anchor="middle" font-size="15" font-weight="700" ` +
+        `fill="${COLOR.axis}">${esc(cur.x)}</text>`,
+        `<text transform="translate(20 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="15" ` +
+        `font-weight="700" fill="${COLOR.axis}">${esc(cur.y)}</text>`);
+    out.push('<g clip-path="url(#area)">');
+    const model = m.model;
+    const fit = model ? model.fit : null;
+    const xmin = Math.min.apply(null, pts.map(p => p.x));
+    const xmax = Math.max.apply(null, pts.map(p => p.x));
+    // 誤差線
+    if (fit && m.errorLines) {
+        pts.forEach(p => {
+            const e = p.y - core.predict(fit, p.x);
+            const c = e > 1e-9 ? COLOR.above : (e < -1e-9 ? COLOR.below : '#999');
+            out.push(`<line x1="${r2(px(p.x))}" y1="${r2(py(p.y))}" x2="${r2(px(p.x))}" ` +
+                `y2="${r2(py(core.predict(fit, p.x)))}" stroke="${c}" stroke-width="2" stroke-dasharray="4 3"/>`);
+        });
+    }
+    // 我的直線（畫滿整個圖）
+    if (m.myLine) {
+        const ml = m.myLine;
+        out.push(`<line x1="${r2(px(x0))}" y1="${r2(py(core.predict(ml, x0)))}" x2="${r2(px(x1))}" ` +
+            `y2="${r2(py(core.predict(ml, x1)))}" stroke="${COLOR.myLine}" stroke-width="2.5" stroke-dasharray="8 5"/>`);
+    }
+    // 迴歸線（自變數最小值到最大值）
+    if (fit) {
+        out.push(`<line x1="${r2(px(xmin))}" y1="${r2(py(core.predict(fit, xmin)))}" x2="${r2(px(xmax))}" ` +
+            `y2="${r2(py(core.predict(fit, xmax)))}" stroke="${COLOR.line}" stroke-width="3" stroke-linecap="round"/>`);
+    }
+    out.push('</g>');
+    // 點
+    pts.forEach(p => {
+        let c = COLOR.point;
+        const lines = [];
+        const name = m.nameCol && m.rows[p.row - 1] ? m.rows[p.row - 1][m.nameCol] : '';
+        lines.push(f('plot_row', {n: p.row}) + (name ? `  ${name}` : ''));
+        lines.push(`${cur.x}: ${p.x}`);
+        lines.push(`${cur.y}: ${p.y}`);
+        if (fit) {
+            const pred = core.predict(fit, p.x);
+            const e = p.y - pred;
+            lines.push(`${t('plot_pred')}: ${core.fmtNum(pred)}`);
+            lines.push(`${t('plot_err')}: ${core.fmtNum(e)}`);
+            if (m.errorLines) c = e > 1e-9 ? COLOR.above : (e < -1e-9 ? COLOR.below : '#999');
+        }
+        out.push(`<circle class="pt" cx="${r2(px(p.x))}" cy="${r2(py(p.y))}" r="6" fill="${c}" ` +
+            `stroke="#fff" stroke-width="1.5" data-tip="${esc(lines.join('\n'))}"/>`);
+    });
+    // 圖例
+    const legend = [[COLOR.point, t('plot_points'), 'dot']];
+    if (fit && m.errorLines) {
+        legend[0] = [COLOR.above, t('plot_above'), 'dot'];
+        legend.push([COLOR.below, t('plot_below'), 'dot']);
+    }
+    if (fit) legend.push([COLOR.line, t('plot_line'), 'line']);
+    if (m.myLine) legend.push([COLOR.myLine, t('plot_myLine'), 'dash']);
+    // 圖例放在圖的上方一列（不蓋住資料點）
+    const textW = str => str.split('').reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 13 : 7.5), 0);
+    let lx = L;
+    legend.forEach(g => {
+        const y = 16;
+        if (g[2] === 'dot') out.push(`<circle cx="${lx + 8}" cy="${y}" r="5.5" fill="${g[0]}"/>`);
+        else {
+            out.push(`<line x1="${lx}" y1="${y}" x2="${lx + 20}" y2="${y}" stroke="${g[0]}" stroke-width="3"` +
+                `${g[2] === 'dash' ? ' stroke-dasharray="6 3"' : ''}/>`);
+        }
+        out.push(`<text x="${lx + 26}" y="${y + 4}" fill="#241B45">${esc(g[1])}</text>`);
+        lx += 26 + textW(g[1]) + 22;
+    });
+    out.push('</svg>');
+    return out.join('');
+}
+
+const html = m => {
+    const t = m.t;
+    const f = m.f;
+    const out = [];
+    out.push(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t('plot_title'))}</title>`,
+        `<style>${CSS}</style></head><body><header>${esc(t('plot_title'))}</header><main>`);
+    if (!m.hasData) {
+        out.push(`<p class="note">${esc(t('plot_noData'))}</p></main></body></html>`);
+        return out.join('');
+    }
+    if (m.problem) out.push(`<p class="warn">${esc(m.problem)}</p>`);
+    const cur = m.cur;
+    if (cur && cur.points.length) {
+        out.push(`<div class="plot">${svgPlot(m)}</div>`);
+        if (!m.model && !m.problem) out.push(`<p class="note">${esc(t('plot_notTrained'))}</p>`);
+    }
+    // 結果
+    if (m.summary || m.myLine) {
+        out.push(`<h2>${esc(t('plot_summary'))}</h2><table>`);
+        if (m.summary) {
+            const s = m.summary;
+            out.push(`<tr><th>${esc(t('formula'))}</th><td>${esc(s.formula)}</td></tr>`,
+                `<tr><th>${esc(t('correlation'))}</th><td>${esc(typeof s.r === 'number' ? core.fmtNum(s.r) : s.r)}` +
+                `${s.corr ? `（${esc(s.corr)}）` : ''}</td></tr>`,
+                `<tr><th>${esc(t('meanError'))}</th><td>${esc(core.fmtNum(s.mae))}</td></tr>`);
+        }
+        if (m.myLine) {
+            out.push(`<tr><th>${esc(t('plot_myLine'))}</th><td>${esc(f('plot_myLineSet',
+                {a: core.fmtNum(m.myLine.slope), b: core.fmtNum(m.myLine.intercept)}))}</td></tr>`,
+            `<tr><th>${esc(t('myLineError'))}</th><td>${esc(core.fmtNum(m.myLine.mae))}</td></tr>`);
+        }
+        out.push('</table>');
+    }
+    // 資料表
+    if (cur) {
+        const fit = m.model ? m.model.fit : null;
+        const byRow = {};
+        cur.points.forEach(p => {
+            byRow[p.row] = p;
+        });
+        out.push(`<h2>${esc(t('plot_data'))}</h2><table><tr><th>${esc(t('plot_no'))}</th>`);
+        if (m.nameCol) out.push(`<th>${esc(m.nameCol)}</th>`);
+        out.push(`<th>${esc(cur.x)}</th><th>${esc(cur.y)}</th>`);
+        if (fit) out.push(`<th>${esc(t('plot_pred'))}</th><th>${esc(t('plot_err'))}</th>`);
+        out.push('</tr>');
+        m.rows.forEach((r, i) => {
+            const p = byRow[i + 1];
+            out.push(`<tr${p ? '' : ' class="skip"'}><td class="n">${i + 1}</td>`);
+            if (m.nameCol) out.push(`<td>${esc(r[m.nameCol])}</td>`);
+            out.push(`<td class="n">${esc(r[cur.x])}</td><td class="n">${esc(r[cur.y])}</td>`);
+            if (fit) {
+                if (p) {
+                    const pred = core.predict(fit, p.x);
+                    const e = p.y - pred;
+                    const cls = e > 1e-9 ? 'up' : (e < -1e-9 ? 'down' : 'n');
+                    out.push(`<td class="n">${esc(core.fmtNum(pred))}</td>` +
+                        `<td class="n ${cls}">${esc(core.fmtNum(e))}</td>`);
+                } else {
+                    out.push(`<td colspan="2">${esc(t('plot_skippedRow'))}</td>`);
+                }
+            }
+            out.push('</tr>');
+        });
+        out.push('</table>');
+    }
+    out.push(`</main><div id="tip"></div><script>${SCRIPT}</script></body></html>`);
+    return out.join('');
+};
+
+module.exports = {html, niceTicks};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/samples.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 範例資料：10 位學生的身高、體重、1600 公尺跑步時間（自編，不是真實資料）
+ * 身高 → 跑步時間：斜率 −0.07、r −0.64（中度負相關）
+ * 身高 → 體重：斜率 0.53、r 0.62（中度正相關）
+ */
+'use strict';
+
+const HEIGHT = [150, 155, 158, 160, 163, 165, 168, 170, 174, 178];
+const WEIGHT = [42, 53, 45, 58, 47, 62, 50, 49, 63, 60];
+const RUN = [9.6, 7.9, 8.4, 9.3, 7.2, 8.9, 7.0, 8.6, 7.5, 6.9];
+
+const NAMES = {
+    'en': ['Amy', 'Ben', 'Cindy', 'David', 'Emma', 'Frank', 'Grace', 'Henry', 'Ivy', 'Jack'],
+    'zh-tw': ['小安', '小博', '小晴', '小德', '小恩', '小方', '小瑜', '小翰', '小宜', '小傑'],
+    'zh-cn': ['小安', '小博', '小晴', '小德', '小恩', '小方', '小瑜', '小翰', '小宜', '小杰']
+};
+
+const COLS = {
+    'en': ['Name', 'Height (cm)', 'Weight (kg)', '1600 m run time (min)'],
+    'zh-tw': ['姓名', '身高(公分)', '體重(公斤)', '1600公尺跑步時間(分)'],
+    'zh-cn': ['姓名', '身高(厘米)', '体重(千克)', '1600米跑步时间(分)']
+};
+
+/** @returns {{rows: object[], columns: string[], x: string, y: string}} */
+function get (locale) {
+    const cols = COLS[locale] || COLS.en;
+    const names = NAMES[locale] || NAMES.en;
+    const rows = HEIGHT.map((h, i) => ({
+        [cols[0]]: names[i],
+        [cols[1]]: String(h),
+        [cols[2]]: String(WEIGHT[i]),
+        [cols[3]]: String(RUN[i])
+    }));
+    return {rows, columns: cols.slice(), x: cols[1], y: cols[3]};
+}
+
+module.exports = {get, COLS};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_linearRegression/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/* 中英文字（CommonJS，可直接在 Node 測試） */
+const t = (en, zh, cn) => ({'en': en, 'zh-tw': zh, 'zh-cn': cn});
+
+module.exports = {
+    title: t('Linear Regression', '線性迴歸', '线性回归'),
+
+    // 積木：載入與設定
+    useSample: t('use sample data (height, weight, run time)', '使用範例資料（身高、體重、跑步時間）',
+        '使用示例数据（身高、体重、跑步时间）'),
+    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    setX: t('set independent variable to [COL]', '設定自變數為 [COL]', '设置自变量为 [COL]'),
+    setY: t('set dependent variable to [COL]', '設定依變數為 [COL]', '设置因变量为 [COL]'),
+    rowCount: t('number of rows', '資料筆數', '数据条数'),
+
+    // 積木：看資料
+    showPlot: t('show scatter plot', '顯示散布圖', '显示散点图'),
+    closePlot: t('close scatter plot', '關閉散布圖', '关闭散点图'),
+
+    // 積木：訓練與預測
+    train: t('train model', '訓練模型', '训练模型'),
+    predict: t('predicted value for [X]', '[X] 的預測值', '[X] 的预测值'),
+    formula: t('regression line formula', '迴歸線公式', '回归线公式'),
+    slope: t('slope', '斜率', '斜率'),
+    intercept: t('intercept', '截距', '截距'),
+
+    // 積木：相關程度
+    correlation: t('correlation coefficient', '相關係數', '相关系数'),
+    correlationText: t('strength of correlation', '相關程度', '相关程度'),
+
+    // 積木：誰上線？誰離線？
+    rowPredict: t('predicted value of row [N]', '第 [N] 筆的預測值', '第 [N] 条的预测值'),
+    rowError: t('error of row [N]', '第 [N] 筆的誤差', '第 [N] 条的误差'),
+    rowAbove: t('row [N] above the regression line?', '第 [N] 筆在迴歸線上方?', '第 [N] 条在回归线上方?'),
+    showErrorLines: t('show error lines [ONOFF]', '顯示誤差線 [ONOFF]', '显示误差线 [ONOFF]'),
+    meanError: t('mean error', '平均誤差', '平均误差'),
+
+    // 積木：檢查模型與進階挑戰
+    getStatus: t('model status', '模型狀態', '模型状态'),
+    setMyLine: t('set my line slope [A] intercept [B]', '設定我的直線 斜率 [A] 截距 [B]',
+        '设置我的直线 斜率 [A] 截距 [B]'),
+    myLineError: t('mean error of my line', '我的直線平均誤差', '我的直线平均误差'),
+
+    on: t('on', '開啟', '开启'),
+    off: t('off', '關閉', '关闭'),
+
+    // 相關程度
+    corr_high_pos: t('strong positive correlation', '高度正相關', '高度正相关'),
+    corr_high_neg: t('strong negative correlation', '高度負相關', '高度负相关'),
+    corr_mid_pos: t('moderate positive correlation', '中度正相關', '中度正相关'),
+    corr_mid_neg: t('moderate negative correlation', '中度負相關', '中度负相关'),
+    corr_low_pos: t('weak positive correlation', '低度正相關', '低度正相关'),
+    corr_low_neg: t('weak negative correlation', '低度負相關', '低度负相关'),
+    corr_none: t('almost no correlation', '幾乎沒有相關', '几乎没有相关'),
+
+    // 錯誤提示
+    err_noData: t('Please load the spreadsheet data first', '請先載入試算表資料', '请先加载表格数据'),
+    err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
+    err_sameCol: t('The independent and dependent variables must be different columns',
+        '自變數和依變數要選不同的欄位', '自变量和因变量要选不同的列'),
+    err_skipRow: t('Row {n} is not a number and was skipped', '第 {n} 筆不是數字，已略過這一筆',
+        '第 {n} 条不是数字，已略过这一条'),
+    err_tooFew: t('At least 2 rows are needed to draw a line', '至少需要 2 筆資料才能畫出直線',
+        '至少需要 2 条数据才能画出直线'),
+    err_sameX: t('All values of the independent variable are the same, so no regression line can be drawn',
+        '自變數的值都一樣，無法畫出迴歸線', '自变量的值都一样，无法画出回归线'),
+    err_sameY: t('All values of the dependent variable are the same, so the correlation cannot be calculated',
+        '依變數的值都一樣，無法計算相關係數', '因变量的值都一样，无法计算相关系数'),
+    err_range: t('The row number must be between 1 and {n}', '第幾筆要在 1 到 {n} 之間',
+        '第几条要在 1 到 {n} 之间'),
+    err_changed: t('The settings have changed, please train the model again', '設定已改變，請重新訓練模型',
+        '设置已改变，请重新训练模型'),
+    err_noMyLine: t('Please set my line first', '請先設定我的直線', '请先设置我的直线'),
+    err_notNumber: t('Please enter a number', '請輸入數字', '请输入数字'),
+    err_noColumn: t('Number column "{name}" not found. Columns you can use: {cols}',
+        '找不到數字欄位「{name}」，可以用的欄位：{cols}', '找不到数字列“{name}”，可以用的列：{cols}'),
+    err_numCols: t('The data needs at least 2 number columns', '資料至少要有 2 個數字欄位',
+        '数据至少要有 2 个数字列'),
+    err_format: t('Cannot read the data. Put in the Google data or a spreadsheet link',
+        '看不懂這份資料，請放入「讀取的 Google 資料」或試算表連結', '看不懂这份数据，请放入“读取的 Google 数据”或表格链接'),
+    err_noRows: t('The data has no rows', '資料裡沒有任何一筆', '数据里没有任何一条'),
+    err_url: t('Cannot read the spreadsheet. Share it as "Anyone with the link can view"',
+        '讀不到試算表，請把共用設定改成「知道連結的任何人都能檢視」', '读不到表格，请把共享设置改成“知道链接的任何人都能查看”'),
+
+    // 模型狀態
+    st_none: t('No data loaded yet', '尚未載入資料', '尚未加载数据'),
+    st_loading: t('Loading the spreadsheet...', '正在讀取試算表…', '正在读取表格…'),
+    st_loaded: t('Loaded {n} rows, not trained yet', '已載入 {n} 筆，尚未訓練', '已加载 {n} 条，尚未训练'),
+    st_trained: t('Trained: {n} rows, independent variable = {x}, dependent variable = {y}',
+        '已訓練：{n} 筆，自變數 = {x}，依變數 = {y}', '已训练：{n} 条，自变量 = {x}，因变量 = {y}'),
+    st_skipped: t(' (skipped {k} rows that are not numbers: row {rows})', '（略過 {k} 筆不是數字的資料：第 {rows} 筆）',
+        '（略过 {k} 条不是数字的数据：第 {rows} 条）'),
+    st_popup: t('The browser blocked the new window, so the scatter plot is shown on this page',
+        '瀏覽器擋住了新視窗，散布圖改在本頁顯示', '浏览器挡住了新窗口，散点图改在本页显示'),
+
+    // 散布圖視窗
+    plot_title: t('Scatter Plot', '散布圖', '散点图'),
+    plot_noData: t('No data yet. Use "set data to" or "use sample data" first.',
+        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用“设置数据为”或“使用示例数据”。'),
+    plot_points: t('Data', '資料點', '数据点'),
+    plot_line: t('Regression line', '迴歸線', '回归线'),
+    plot_myLine: t('My line', '我的直線', '我的直线'),
+    plot_above: t('Above the line', '在迴歸線上方', '在回归线上方'),
+    plot_below: t('Below the line', '在迴歸線下方', '在回归线下方'),
+    plot_notTrained: t('Not trained yet: press "train model" to draw the regression line.',
+        '尚未訓練：執行「訓練模型」後會畫出迴歸線。', '尚未训练：执行“训练模型”后会画出回归线。'),
+    plot_row: t('Row {n}', '第 {n} 筆', '第 {n} 条'),
+    plot_summary: t('Results', '結果', '结果'),
+    plot_data: t('Data', '資料', '数据'),
+    plot_no: t('Row', '第幾筆', '第几条'),
+    plot_pred: t('Predicted', '預測值', '预测值'),
+    plot_err: t('Error (actual − predicted)', '誤差（實際 − 預測）', '误差（实际 − 预测）'),
+    plot_skippedRow: t('skipped (not a number)', '略過（不是數字）', '略过（不是数字）'),
+    plot_myLineSet: t('slope {a}, intercept {b}', '斜率 {a}，截距 {b}', '斜率 {a}，截距 {b}'),
     close: t('Close', '關閉', '关闭')
 };
 
@@ -174141,6 +175536,23 @@ const translationMap = {
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Learn from labelled sentences and sort new text into categories with naive Bayes.",
     id: "gui.extension.textBayes.description"
+  }),
+  featured: true,
+  disabled: false,
+  internetConnectionRequired: false,
+  useAutoScan: false
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Linear Regression",
+    id: "gui.extension.linearRegression.title"
+  }),
+  extensionId: "linearRegression",
+  collaborator: "Andrew Yang",
+  iconURL: "static/osep/linearRegression.png",
+  insetIconURL: "static/osep/linearRegression-small.svg",
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Predict one number from another and draw a scatter plot with the regression line.",
+    id: "gui.extension.linearRegression.description"
   }),
   featured: true,
   disabled: false,
@@ -468300,6 +469712,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用积木编程，转成 Arduino 代码并烧录到 Uno 独立运行",
     "gui.extension.textBayes.title":"文本分类（朴素贝叶斯）",
     "gui.extension.textBayes.description":"用已标好类别的句子训练，把新的文字分到最可能的类别",
+    "gui.extension.linearRegression.title":"线性回归",
+    "gui.extension.linearRegression.description":"用一个数值预测另一个数值，画出散点图和回归线",
     "gui.extension.textKNN.title":"文本分类（KNN）",
     "gui.extension.textKNN.description":"找出最像的几句话来投票，猜新句子是哪一类",
     "gui.extension.hierarchicalClustering.title":"层次聚类",
@@ -470018,6 +471432,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用積木寫程式，轉成 Arduino 程式碼並燒進 Uno 獨立運行",
     "gui.extension.textBayes.title":"文字分類（單純貝氏）",
     "gui.extension.textBayes.description":"用已標好類別的句子訓練，把新的文字分到最可能的類別",
+    "gui.extension.linearRegression.title":"線性迴歸",
+    "gui.extension.linearRegression.description":"用一個數值預測另一個數值，畫出散布圖和迴歸線",
     "gui.extension.textKNN.title":"文字分類（KNN）",
     "gui.extension.textKNN.description":"找出最像的幾句話來投票，猜新句子是哪一類",
     "gui.extension.hierarchicalClustering.title":"階層式分群",
