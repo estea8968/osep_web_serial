@@ -166,6 +166,8 @@ import arduinoUnoImage from "./arduinoUno/arduinoUno.png";
 import arduinoUnoIconURL from "./arduinoUno/arduinoUno-small.svg";
 import textBayesImage from "./textBayes/textBayes.png";
 import textBayesIconURL from "./textBayes/textBayes-small.svg";
+import textKNNImage from "./textKNN/textKNN.png";
+import textKNNIconURL from "./textKNN/textKNN-small.svg";
 import hierarchicalClusteringImage from "./hierarchicalClustering/hierarchicalClustering.png";
 import hierarchicalClusteringIconURL from "./hierarchicalClustering/hierarchicalClustering-small.svg";
 
@@ -1494,6 +1496,30 @@ const extensions = [
         defaultMessage="Learn from labelled sentences and sort new text into categories with naive Bayes."
         description="Supervised text classification with naive Bayes."
         id="gui.extension.textBayes.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Text Classifier (KNN)"
+        description="Text classification with k-nearest neighbors"
+        id="gui.extension.textKNN.title"
+      />
+    ),
+    extensionId: "textKNN",
+    collaborator: "Andrew Yang",
+    iconURL: textKNNImage,
+    insetIconURL: textKNNIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Find the most similar sentences and let them vote on the class of a new sentence."
+        description="Text classification with k-nearest neighbors."
+        id="gui.extension.textKNN.description"
       />
     ),
     featured: true,

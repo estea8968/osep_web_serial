@@ -71705,6 +71705,7 @@ const builtinExtensions = {
   textToSpeech: () => __webpack_require__(/*! ../extensions/scratch3_textToSpeech */ "./node_modules/scratch-vm/src/extensions/scratch3_textToSpeech/index.js"),
   arduinoUno: () => __webpack_require__(/*! ../extensions/scratch3_arduinoUno */ "./node_modules/scratch-vm/src/extensions/scratch3_arduinoUno/index.js"),
   textBayes: () => __webpack_require__(/*! ../extensions/scratch3_textBayes */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/index.js"),
+  textKNN: () => __webpack_require__(/*! ../extensions/scratch3_textKNN */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/index.js"),
   hierarchicalClustering: () => __webpack_require__(/*! ../extensions/scratch3_hierarchicalClustering */ "./node_modules/scratch-vm/src/extensions/scratch3_hierarchicalClustering/index.js")
 };
 builtinExtensions['qrcode'] = () => __webpack_require__(/*! ../extensions/scratch3_qrcode */ "./node_modules/scratch-vm/src/extensions/scratch3_qrcode/index.js");
@@ -92680,6 +92681,1086 @@ module.exports = {
     tbl_guess: t('Cross-validation guess', '交叉驗證猜的類別', '交叉验证猜的类别'),
     tbl_none: t('(none)', '（沒有）', '（没有）'),
     close: t('Close', '關閉', '关闭')
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/index.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 文字分類（KNN）擴充功能（textKNN）
+ *
+ * 依「KNN文字分類擴充功能積木一覽表（國小版）」（2026-12-11）製作。
+ * 找出和新句子最像的 K 句話，看它們大多是哪一類，就猜是那一類。
+ * 流程與決策樹、單純貝氏一致：載入資料 → 設定 → 訓練 → 預測。
+ * - 資料：「讀取的 Google 資料」、CSV 文字或試算表共用連結（連結要連網讀 CSV）；句子第一欄、類別第二欄
+ * - 計算：knn-core.js（純計算，可在 Node 測）；鄰居表：knn-view.js（新視窗，被擋住時本頁浮動視窗）
+ * - 錯誤時回報積木回傳提示文字；堆疊積木把提示寫進「分類器狀態」
+ *
+ * 重要：不可使用 async/await（專案 babel 會產生需要 regeneratorRuntime 的程式，GUI 沒有載入它）。一律用 Promise。
+ */
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
+const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/translation.js");
+const core = __webpack_require__(/*! ./knn-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-core.js");
+const view = __webpack_require__(/*! ./knn-view */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-view.js");
+
+// 原創圖示：綠底、中間一個新點，連到附近的三個點
+const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
+    '<circle cx="20" cy="20" r="19" fill="#178A74"/>' +
+    '<circle cx="20" cy="20" r="12.5" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="2.5 2"/>' +
+    '<path d="M20 20 L11 13 M20 20 L29 15 M20 20 L17 30" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<circle cx="11" cy="13" r="3.6" fill="#FFBD00"/>' +
+    '<circle cx="29" cy="15" r="3.6" fill="#FFBD00"/>' +
+    '<circle cx="17" cy="30" r="3.6" fill="#7FD1F5"/>' +
+    '<circle cx="34" cy="31" r="2.6" fill="#7FD1F5"/>' +
+    '<circle cx="6" cy="27" r="2.6" fill="#7FD1F5"/>' +
+    '<circle cx="20" cy="20" r="4.2" fill="#FFFFFF"/>' +
+    '</svg>';
+const menuIconURI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(iconSvg)}`;
+const blockIconURI = menuIconURI;
+
+const WINDOW_NAME = 'osepTextKNN';
+const OVERLAY_ID = 'osep-text-knn-overlay';
+const BIG = 500;
+
+let theLocale = 'en';
+
+const str = v => String(v === undefined || v === null ? '' : v);
+
+class Scratch3TextKNN {
+    /**
+     * @param {Runtime} runtime
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch}
+     */
+    constructor (runtime, deps = {}) {
+        this.runtime = runtime;
+        this._deps = deps;
+        theLocale = this._setLocale();
+        this._data = null; // [{text, label}]
+        this._skipped = 0;
+        this._split = core.DEFAULT_SPLIT;
+        this._k = core.DEFAULT_K;
+        this._model = null; // 訓練時的快照
+        this._ver = 0; // 模型版本（快取用）
+        this._cache = null; // 最近一句的預測 {key, out}
+        this._cv = null; // 交叉驗證快取 {key, out}
+        this._last = null; // 上一次預測 {text, k, result}
+        this._msg = null; // 暫時的狀態（錯誤、讀取中）
+        this._win = null;
+    }
+
+    _setLocale () {
+        const locale = formatMessage.setup().locale;
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
+    }
+
+    _t (key) {
+        const m = msg[key];
+        return m ? (m[theLocale] || m.en) : key;
+    }
+
+    _fmt (key, params) {
+        let s = this._t(key);
+        Object.keys(params || {}).forEach(k => {
+            s = s.split(`{${k}}`).join(params[k]);
+        });
+        return s;
+    }
+
+    _window () {
+        return this._deps.win || (typeof window === 'undefined' ? null : window);
+    }
+
+    _document () {
+        return this._deps.doc || (typeof document === 'undefined' ? null : document);
+    }
+
+    _refreshToolbox () {
+        if (this.runtime && typeof this.runtime.requestToolboxExtensionsUpdate === 'function') {
+            this.runtime.requestToolboxExtensionsUpdate();
+        }
+    }
+
+    getInfo () {
+        theLocale = this._setLocale();
+        const s = k => this._t(k);
+        const text = {type: ArgumentType.STRING, defaultValue: s('defText')};
+        const label = {type: ArgumentType.STRING, menu: 'labels', defaultValue: this.labelMenu()[0]};
+        const load = [
+            {
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
+            },
+            {opcode: 'dataCount', blockType: BlockType.REPORTER, text: s('dataCount')},
+            {opcode: 'labelCount', blockType: BlockType.REPORTER, text: s('labelCount'), arguments: {LABEL: label}}
+        ];
+        const words = [
+            {
+                opcode: 'setSplit', blockType: BlockType.COMMAND, text: s('setSplit'),
+                arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
+            },
+            {
+                opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'),
+                arguments: {TEXT: {type: ArgumentType.STRING, defaultValue: s('defWords')}}
+            }
+        ];
+        const train = [
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')}
+        ];
+        const predict = [
+            {
+                opcode: 'setK', blockType: BlockType.COMMAND, text: s('setK'),
+                arguments: {K: {type: ArgumentType.STRING, menu: 'ks', defaultValue: String(core.DEFAULT_K)}}
+            },
+            {opcode: 'classify', blockType: BlockType.REPORTER, text: s('classify'), arguments: {TEXT: text}},
+            {
+                opcode: 'isLabel', blockType: BlockType.BOOLEAN, text: s('isLabel'),
+                arguments: {TEXT: text, LABEL: label}
+            },
+            {opcode: 'confidence', blockType: BlockType.REPORTER, text: s('confidence'), arguments: {TEXT: text}},
+            {opcode: 'reasons', blockType: BlockType.REPORTER, text: s('reasons'), arguments: {TEXT: text}},
+            {opcode: 'showTable', blockType: BlockType.COMMAND, text: s('showTable')},
+            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')}
+        ];
+        const check = [
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')},
+            {opcode: 'accuracy', blockType: BlockType.REPORTER, text: s('accuracy')}
+        ];
+        return {
+            id: 'textKNN',
+            name: s('title'),
+            color1: '#1FA38A',
+            color2: '#178A74',
+            color3: '#0F6B5A',
+            menuIconURI,
+            blockIconURI,
+            blocks: load.concat(['---'], words, ['---'], train, ['---'], predict, ['---'], check),
+            menus: {
+                labels: {acceptReporters: true, items: 'labelMenu'},
+                splits: {
+                    acceptReporters: false,
+                    items: core.SPLITS.map(v => ({text: s(`split_${v}`), value: v}))
+                },
+                ks: {acceptReporters: true, items: core.K_CHOICES.map(String)}
+            }
+        };
+    }
+
+    /* ---------- 選單 ---------- */
+
+    _labels () {
+        return this._data ? core.labelsOf(this._data) : [];
+    }
+
+    labelMenu () {
+        const l = this._labels();
+        return l.length ? l : this._t('defLabels').split(/[、,]\s*/);
+    }
+
+    /* ---------- 狀態 ---------- */
+
+    _setMsg (key, params) {
+        this._msg = key ? {key, params: params || {}} : null;
+    }
+
+    /** K 不對時回傳錯誤文字 */
+    _kError () {
+        const n = this._model ? this._model.n : (this._data ? this._data.length : 0);
+        const k = this._k;
+        if (!(k >= 1 && k <= n && Math.floor(k) === k)) return this._fmt('err_k', {n});
+        return '';
+    }
+
+    /** 某類別少於 K 筆的提示 */
+    _fewWarning () {
+        if (!this._model) return '';
+        const counts = {};
+        this._model.docs.forEach(d => {
+            counts[d.label] = (counts[d.label] || 0) + 1;
+        });
+        const l = this._model.labels.filter(x => counts[x] < this._k)[0];
+        return l === undefined ? '' : this._fmt('err_fewK', {label: l, n: counts[l]});
+    }
+
+    getStatus () {
+        if (this._msg) return this._fmt(this._msg.key, this._msg.params);
+        if (!this._data) return this._t('st_noData');
+        const skipped = this._skipped ? this._fmt('st_skipped', {s: this._skipped}) : '';
+        if (!this._model) return this._fmt('st_loaded', {n: this._data.length}) + skipped;
+        if (this._model.split !== this._split) return this._t('err_changed');
+        const kErr = this._kError();
+        if (kErr) return kErr;
+        let s = this._fmt('st_trained', {n: this._model.n, c: this._model.labels.length, k: this._k});
+        const few = this._fewWarning();
+        if (few) s += theLocale === 'en' ? ` (${few})` : `（${few}）`;
+        if (this._model.n > BIG) s += this._t('st_big');
+        return s;
+    }
+
+    /* ---------- 載入資料 ---------- */
+
+    _load (input) {
+        const r = core.parseData(input);
+        if (r.error) {
+            this._setMsg(r.error === 'oneColumn' || r.error === 'noRows' ? `err_${r.error}` : 'err_format');
+            return;
+        }
+        this._data = r.rows;
+        this._skipped = r.skipped;
+        this._model = null;
+        this._ver++;
+        this._cache = null;
+        this._cv = null;
+        this._last = null;
+        this._setMsg(null);
+        this._render();
+        this._refreshToolbox();
+    }
+
+    setData (args) {
+        const input = args.DATA;
+        const url = typeof input === 'string' ? core.sheetCsvUrl(input) : null;
+        if (!url) {
+            this._load(input);
+            return;
+        }
+        const f = this._deps.fetch || (typeof fetch === 'undefined' ? null : fetch);
+        if (!f) {
+            this._setMsg('err_url');
+            return;
+        }
+        this._setMsg('st_loading');
+        return f(url)
+            .then(res => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.text();
+            })
+            .then(text => {
+                // 沒有共用時 Google 會回傳登入網頁
+                if (/^\s*</.test(text)) throw new Error('html');
+                this._load(text);
+            })
+            .catch(() => {
+                this._setMsg('err_url');
+            });
+    }
+
+    dataCount () {
+        return this._data ? this._data.length : 0;
+    }
+
+    labelCount (args) {
+        if (!this._data) return 0;
+        const l = core.findLabel(this._labels(), str(args.LABEL).trim());
+        if (l === undefined) return 0;
+        return this._data.filter(d => core.sameLabel(d.label, l)).length;
+    }
+
+    /* ---------- 文字處理 ---------- */
+
+    setSplit (args) {
+        const v = str(args.SPLIT).trim();
+        // 也接受選單上的文字
+        const m = core.SPLITS.filter(x => x === v || this._t(`split_${x}`) === v)[0];
+        if (!m) return;
+        this._split = m;
+        if (this._msg && this._msg.key !== 'st_loading') this._setMsg(null);
+    }
+
+    wordsOf (args) {
+        return core.tokenize(args.TEXT, this._split).join(' / ');
+    }
+
+    /* ---------- 訓練 ---------- */
+
+    train () {
+        if (!this._data) {
+            this._setMsg('err_noData');
+            return;
+        }
+        this._model = core.train(this._data, this._split);
+        this._ver++;
+        this._cache = null;
+        this._cv = null;
+        this._last = null;
+        this._setMsg(null);
+        this._render();
+    }
+
+    /* ---------- 預測 ---------- */
+
+    setK (args) {
+        const k = Number(str(args.K).trim());
+        this._k = isFinite(k) ? k : 0;
+        this._setMsg(null);
+    }
+
+    /** 模型能不能用；不能用回傳錯誤文字 */
+    _modelError () {
+        if (!this._data) return this._t('err_noData');
+        if (!this._model) return this._t('err_noModel');
+        if (this._model.split !== this._split) return this._t('err_changed');
+        return this._kError();
+    }
+
+    /**
+     * 預測一句話（同一句、同一個模型與 K 用快取，類別、是…?、信心、判斷依據結果一致）
+     * @returns {{error: 錯誤文字} | {result}}
+     */
+    _predict (text) {
+        const err = this._modelError();
+        if (err) return {error: err};
+        const t = str(text);
+        const key = `${this._ver}|${this._k}|${t}`;
+        if (!this._cache || this._cache.key !== key) {
+            const result = core.predict(this._model, t, this._k);
+            this._cache = {key, result};
+            this._last = {text: t, k: this._k, result};
+            this._render();
+        } else if (!this._last || this._last.result !== this._cache.result) {
+            this._last = {text: t, k: this._k, result: this._cache.result};
+            this._render();
+        }
+        const r = this._cache.result;
+        if (r.error) return {error: this._t(`err_${r.error}`)};
+        return {result: r};
+    }
+
+    classify (args) {
+        const p = this._predict(args.TEXT);
+        return p.error || p.result.label;
+    }
+
+    isLabel (args) {
+        const p = this._predict(args.TEXT);
+        return !p.error && core.sameLabel(p.result.label, str(args.LABEL).trim());
+    }
+
+    confidence (args) {
+        const p = this._predict(args.TEXT);
+        return p.error || core.round4(p.result.confidence);
+    }
+
+    reasons (args) {
+        const p = this._predict(args.TEXT);
+        if (p.error) return p.error;
+        return p.result.neighbors.map(d => this._fmt('reasonItem', {text: d.text, label: d.label}))
+            .join(this._t('listSep'));
+    }
+
+    /* ---------- 檢查模型 ---------- */
+
+    accuracy () {
+        const err = this._modelError();
+        if (err) return err;
+        const key = `${this._ver}|${this._k}`;
+        if (!this._cv || this._cv.key !== key) this._cv = {key, out: core.crossValidate(this._model, this._k)};
+        const cv = this._cv.out;
+        if (cv.error) return this._fmt('err_fewCv', {label: cv.label});
+        return core.round4(cv.accuracy);
+    }
+
+    /* ---------- 鄰居表 ---------- */
+
+    _html () {
+        return view.html({
+            t: k => this._t(k),
+            f: (k, p) => this._fmt(k, p),
+            splitName: this._t(`split_${this._model ? this._model.split : this._split}`),
+            n: this._model ? this._model.n : 0,
+            last: this._last
+        });
+    }
+
+    _overlay () {
+        const doc = this._document();
+        return doc ? doc.getElementById(OVERLAY_ID) : null;
+    }
+
+    showTable () {
+        if (!this._last) {
+            this._setMsg('err_noPredict');
+            return;
+        }
+        const win = this._window();
+        let w = this._win && !this._win.closed ? this._win : null;
+        if (!w && win && win.open) {
+            const sw = (win.screen && win.screen.availWidth) || 1280;
+            const sh = (win.screen && win.screen.availHeight) || 800;
+            const width = Math.round(Math.min(1000, sw * 0.7));
+            const height = Math.round(Math.min(760, sh * 0.8));
+            try {
+                w = win.open('', WINDOW_NAME, `width=${width},height=${height},resizable=yes,scrollbars=yes`);
+            } catch (e) {
+                w = null;
+            }
+        }
+        if (w && w.document) {
+            this._win = w;
+            this._removeOverlay();
+            this._writeWindow(w);
+            if (w.focus) w.focus();
+            if (this._msg && this._msg.key === 'err_noPredict') this._setMsg(null);
+            return;
+        }
+        this._win = null;
+        this._showOverlay();
+        this._setMsg('err_popup');
+    }
+
+    _writeWindow (w) {
+        w.document.open();
+        w.document.write(this._html());
+        w.document.close();
+    }
+
+    /** 視窗開著時重畫（預測新句子後）；沒有預測時關掉 */
+    _render () {
+        const open = (this._win && !this._win.closed) || this._overlay();
+        if (!open) return;
+        if (!this._last) {
+            this.closeTable();
+            return;
+        }
+        if (this._win && !this._win.closed) this._writeWindow(this._win);
+        else this._showOverlay();
+    }
+
+    _showOverlay () {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        let ov = this._overlay();
+        if (!ov) {
+            ov = doc.createElement('div');
+            ov.id = OVERLAY_ID;
+            ov.style.cssText = 'position:fixed;inset:0;z-index:5000;background:rgba(15,60,50,.45);' +
+                'display:flex;align-items:center;justify-content:center;';
+            const panel = doc.createElement('div');
+            panel.style.cssText = 'width:84vw;height:82vh;background:#fff;border-radius:12px;overflow:hidden;' +
+                'display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);';
+            const bar = doc.createElement('div');
+            bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#0F6B5A;';
+            const btn = doc.createElement('button');
+            btn.textContent = `✕ ${this._t('close')}`;
+            btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+                'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
+            btn.onclick = () => this._removeOverlay();
+            bar.appendChild(btn);
+            const frame = doc.createElement('iframe');
+            frame.style.cssText = 'flex:1;border:0;width:100%;';
+            panel.appendChild(bar);
+            panel.appendChild(frame);
+            ov.appendChild(panel);
+            ov.onclick = e => {
+                if (e.target === ov) this._removeOverlay();
+            };
+            doc.body.appendChild(ov);
+        }
+        ov.querySelector('iframe').srcdoc = this._html();
+    }
+
+    _removeOverlay () {
+        const ov = this._overlay();
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+
+    closeTable () {
+        if (this._win && !this._win.closed) this._win.close();
+        this._win = null;
+        this._removeOverlay();
+    }
+}
+
+module.exports = Scratch3TextKNN;
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-core.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 文字分類（KNN）：純計算（不依賴 Scratch，可在 Node 測）
+ *
+ * 一句話說明：找出和新句子最像的 K 句話，看它們大多是哪一類，就猜是那一類。
+ * - 切詞：比對前 NFKC（全形轉半形）並轉小寫；標點、空白、表情符號是分隔；
+ *   中日韓文字連成的一段切成「單字」「兩字一組」或兩者；英文、數字整串保留（例：OK、666）
+ * - 相似度（Jaccard）：相同的詞數 ÷ 兩句合起來不重複的詞數
+ * - 投票：取相似度最高的 K 句（相似度 0 的不算）；平手時看最像的鄰居；
+ *   相似度一樣時取資料中比較前面的句子
+ * - 交叉驗證：分層 5 份（固定亂數種子），每一輪只用該輪的訓練資料當鄰居
+ * 切詞方式與 textBayes（文字分類：單純貝氏）相同，方便比較兩種演算法。
+ * 讀資料（JSON／二維陣列／CSV）的程式取自 linearRegression 的 lr-core.js。
+ */
+'use strict';
+
+const SPLITS = ['char', 'bigram', 'both'];
+const DEFAULT_SPLIT = 'both';
+const K_CHOICES = [1, 3, 5, 7];
+const DEFAULT_K = 3;
+const FOLDS = 5;
+const SEED = 20261215;
+
+const str = v => String(v === undefined || v === null ? '' : v);
+
+/** 比對用：全形轉半形（NFKC）、英文轉小寫 */
+const norm = s => {
+    let t = str(s);
+    if (typeof t.normalize === 'function') t = t.normalize('NFKC');
+    return t.toLowerCase();
+};
+
+/** 中日韓文字（漢字、假名、韓文） */
+const isCjk = c => /^[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF\uAC00-\uD7AF]$/.test(c);
+/** 英文、數字（含拉丁字母的變音字母） */
+const isWordChar = c => /^[a-z0-9\u00C0-\u024F]$/.test(c);
+
+const toSplit = s => (SPLITS.indexOf(str(s).trim()) >= 0 ? str(s).trim() : DEFAULT_SPLIT);
+
+/** 一段中文切成詞 */
+const cjkTokens = (run, split) => {
+    if (run.length === 1) return [run];
+    const out = [];
+    if (split !== 'bigram') for (let i = 0; i < run.length; i++) out.push(run[i]);
+    if (split !== 'char') for (let i = 0; i + 1 < run.length; i++) out.push(run.slice(i, i + 2));
+    return out;
+};
+
+/**
+ * 切詞（不重複，依第一次出現的順序）
+ * @param {string} text 句子
+ * @param {string} split char 單字、bigram 兩字一組、both 兩者
+ * @returns {string[]}
+ */
+const tokenize = (text, split) => {
+    const t = norm(text);
+    const sp = toSplit(split);
+    const out = [];
+    const seen = {};
+    const add = w => {
+        if (!seen[w]) {
+            seen[w] = true;
+            out.push(w);
+        }
+    };
+    let run = '';
+    let kind = '';
+    const flush = () => {
+        if (run) {
+            if (kind === 'cjk') cjkTokens(run, sp).forEach(add);
+            else add(run);
+        }
+        run = '';
+        kind = '';
+    };
+    Array.from(t).forEach(c => {
+        const k = isCjk(c) ? 'cjk' : (isWordChar(c) ? 'word' : '');
+        if (k !== kind) flush();
+        if (k) {
+            kind = k;
+            run += c;
+        }
+    });
+    flush();
+    return out;
+};
+
+/**
+ * Jaccard 相似度
+ * @returns {{same: 相同的詞[], union: 合起來不重複的詞數, sim: 0～1}}
+ */
+const similarity = (a, b) => {
+    const setB = {};
+    b.forEach(w => {
+        setB[w] = true;
+    });
+    const same = a.filter(w => setB[w]);
+    const union = a.length + b.length - same.length;
+    return {same, union, sim: union ? same.length / union : 0};
+};
+
+const sameLabel = (a, b) => norm(a).trim() === norm(b).trim();
+
+/** 類別（依第一次出現的順序；寫法不同但比對相同的算同一類，用第一次的寫法） */
+const labelsOf = data => {
+    const out = [];
+    data.forEach(d => {
+        const l = str(d.label).trim();
+        if (l && !out.some(x => sameLabel(x, l))) out.push(l);
+    });
+    return out;
+};
+
+const findLabel = (labels, label) => labels.filter(x => sameLabel(x, label))[0];
+
+/**
+ * 訓練：把每句話切詞後記住
+ * @param {[{text, label}]} data
+ * @returns {{split, labels, docs: [{i, text, label, tokens}], n}}
+ */
+const train = (data, split) => {
+    const sp = toSplit(split);
+    const labels = labelsOf(data);
+    const docs = data.map((d, i) => ({
+        i, text: str(d.text), label: findLabel(labels, d.label), tokens: tokenize(d.text, sp)
+    })).filter(d => d.label !== undefined);
+    return {split: sp, labels, docs, n: docs.length};
+};
+
+/**
+ * 預測一句話
+ * @returns {{tokens, neighbors: [{i, text, label, tokens, same, union, sim}], votes: {類別: 票數},
+ *   label, confidence, error}}；error：'empty'（沒有字）、'noSimilar'（全部相似度 0）
+ */
+const predict = (model, text, k) => {
+    const tokens = tokenize(text, model.split);
+    const res = {tokens, neighbors: [], votes: {}, label: '', confidence: 0, error: ''};
+    if (!tokens.length) {
+        res.error = 'empty';
+        return res;
+    }
+    const scored = model.docs.map(d => {
+        const s = similarity(d.tokens, tokens);
+        return {i: d.i, text: d.text, label: d.label, tokens: d.tokens, same: s.same, union: s.union, sim: s.sim};
+    }).filter(d => d.sim > 0);
+    // 相似度高的在前；一樣時資料中比較前面的在前（結果固定）
+    scored.sort((a, b) => (b.sim - a.sim) || (a.i - b.i));
+    res.neighbors = scored.slice(0, k);
+    if (!res.neighbors.length) {
+        res.error = 'noSimilar';
+        return res;
+    }
+    model.labels.forEach(l => {
+        res.votes[l] = 0;
+    });
+    res.neighbors.forEach(d => {
+        res.votes[d.label]++;
+    });
+    let max = 0;
+    model.labels.forEach(l => {
+        if (res.votes[l] > max) max = res.votes[l];
+    });
+    // 平手：最像的鄰居（排在前面）是哪一類就選哪一類
+    res.label = res.neighbors.filter(d => res.votes[d.label] === max)[0].label;
+    res.confidence = max / k;
+    return res;
+};
+
+/** 固定種子的亂數（mulberry32） */
+const rng = seed => {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+};
+
+/** 分層分成 folds 份：先打亂，再各類別輪流放進每一份；回傳每句的份號 */
+const stratifiedFolds = (labels, docLabels, folds, seed) => {
+    const r = rng(seed);
+    const idx = docLabels.map((_, i) => i);
+    for (let i = idx.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        const t = idx[i];
+        idx[i] = idx[j];
+        idx[j] = t;
+    }
+    const fold = new Array(docLabels.length);
+    let c = 0;
+    labels.forEach(l => {
+        idx.forEach(i => {
+            if (docLabels[i] === l) {
+                fold[i] = c % folds;
+                c++;
+            }
+        });
+    });
+    return fold;
+};
+
+/**
+ * 交叉驗證（分層 5 份）
+ * @returns {{n, correct, accuracy, rows: [{text, label, guess, ok}]}} 或 {error: 'small', label, count}
+ */
+const crossValidate = (model, k) => {
+    const counts = {};
+    model.labels.forEach(l => {
+        counts[l] = 0;
+    });
+    model.docs.forEach(d => {
+        counts[d.label]++;
+    });
+    const small = model.labels.filter(l => counts[l] < FOLDS)[0];
+    if (small !== undefined) return {error: 'small', label: small, count: counts[small]};
+    const fold = stratifiedFolds(model.labels, model.docs.map(d => d.label), FOLDS, SEED);
+    let correct = 0;
+    const rows = model.docs.map((d, i) => {
+        const sub = {split: model.split, labels: model.labels, docs: model.docs.filter((_, j) => fold[j] !== fold[i])};
+        const p = predict(sub, d.text, k);
+        const ok = !p.error && p.label === d.label;
+        if (ok) correct++;
+        return {text: d.text, label: d.label, guess: p.error ? '' : p.label, ok, fold: fold[i] + 1};
+    });
+    return {n: rows.length, correct, accuracy: rows.length ? correct / rows.length : 0, rows};
+};
+
+/** 四捨五入到小數 4 位 */
+const round4 = x => Math.round(x * 10000) / 10000;
+
+/* ---------- 讀資料（取自 lr-core.js） ---------- */
+
+const cleanCell = v => {
+    if (v === null || typeof v === 'undefined') return '';
+    if (typeof v === 'object') return JSON.stringify(v);
+    return String(v).trim();
+};
+
+/** 簡單 CSV 解析（支援雙引號）；回傳二維陣列 */
+const parseCsv = text => {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (quoted) {
+            if (c === '"' && text[i + 1] === '"') {
+                cell += '"';
+                i++;
+            } else if (c === '"') {
+                quoted = false;
+            } else {
+                cell += c;
+            }
+        } else if (c === '"') {
+            quoted = true;
+        } else if (c === ',') {
+            row.push(cell);
+            cell = '';
+        } else if (c === '\n' || c === '\r') {
+            if (c === '\r' && text[i + 1] === '\n') i++;
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = '';
+        } else {
+            cell += c;
+        }
+    }
+    if (cell !== '' || row.length) {
+        row.push(cell);
+        rows.push(row);
+    }
+    return rows;
+};
+
+/**
+ * 讀入資料：「讀取的 Google 資料」（JSON：[{欄名: 值}]）、二維陣列（第一列是欄名）或 CSV 文字。
+ * 句子用第一欄、類別用第二欄；句子或類別空白的列略過。
+ * @returns {{rows: [{text, label}], columns, skipped}} 或 {error: 'empty'|'format'|'oneColumn'|'noRows'}
+ */
+const parseData = input => {
+    let list = input;
+    if (typeof input === 'number') list = String(input);
+    if (typeof list === 'string') {
+        const text = list.replace(/^﻿/, '').trim();
+        if (!text) return {error: 'empty'};
+        try {
+            list = JSON.parse(text);
+        } catch (e) {
+            list = /[\r\n]/.test(text) ? parseCsv(text) : null;
+        }
+    }
+    if (list && !Array.isArray(list) && typeof list === 'object') {
+        if (Array.isArray(list.data)) list = list.data;
+        else if (typeof list.data === 'string') return parseData(list.data);
+    }
+    if (!Array.isArray(list)) return {error: 'format'};
+    let columns = [];
+    let records = [];
+    if (list.length && Array.isArray(list[0])) {
+        columns = list[0].map(c => cleanCell(c).replace(/^﻿/, ''));
+        records = list.slice(1).map(r => {
+            const o = {};
+            columns.forEach((c, j) => {
+                o[c] = Array.isArray(r) ? r[j] : undefined;
+            });
+            return o;
+        });
+    } else {
+        records = list.filter(r => r && typeof r === 'object');
+        records.forEach(r => Object.keys(r).forEach(key => {
+            if (columns.indexOf(key) < 0) columns.push(key);
+        }));
+    }
+    columns = columns.filter(c => String(c).trim() !== '');
+    if (!records.length) return {error: 'noRows'};
+    if (columns.length < 2) return {error: 'oneColumn'};
+    const tc = columns[0];
+    const lc = columns[1];
+    const rows = [];
+    let skipped = 0;
+    records.forEach(r => {
+        const text = cleanCell(r[tc]);
+        const label = cleanCell(r[lc]);
+        if (text && label) rows.push({text, label});
+        else if (text || label) skipped++;
+    });
+    if (!rows.length) return {error: 'noRows'};
+    return {rows, columns, skipped};
+};
+
+/** 試算表連結 → 可以讀 CSV 的網址；不是網址回傳 null（同 linearRegression） */
+const sheetCsvUrl = text => {
+    const s = str(text).trim();
+    if (!/^https?:\/\/\S+$/i.test(s)) return null;
+    const gidMatch = s.match(/[#&?]gid=(\d+)/);
+    const gid = gidMatch ? gidMatch[1] : '';
+    const pub = s.match(/docs\.google\.com\/spreadsheets\/d\/e\/([\w-]+)/);
+    if (pub) return `https://docs.google.com/spreadsheets/d/e/${pub[1]}/pub?output=csv${gid ? `&gid=${gid}` : ''}`;
+    const m = s.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
+    if (m) {
+        return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&headers=1` +
+            `${gid ? `&gid=${gid}` : ''}`;
+    }
+    return s;
+};
+
+module.exports = {
+    SPLITS, DEFAULT_SPLIT, K_CHOICES, DEFAULT_K, FOLDS, SEED, norm, toSplit, tokenize, similarity, sameLabel,
+    labelsOf, findLabel, train, predict, rng, stratifiedFolds, crossValidate, round4, parseCsv, parseData,
+    sheetCsvUrl
+};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-view.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * KNN 鄰居表：產生一頁 HTML（在新視窗或本頁浮動視窗顯示）
+ * m = {t(key), f(key, params), splitName, n: 訓練句子數, last: {text, k, result: knn-core predict 的結果}}
+ */
+'use strict';
+
+const core = __webpack_require__(/*! ./knn-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-core.js");
+
+const esc = s => String(s === undefined || s === null ? '' : s)
+    .replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+const PALETTE = ['#FF8A3D', '#3A9BDC', '#5CB85C', '#C266D9', '#E5B300', '#E0507A', '#2BB3A3', '#8C7AE6'];
+
+const CSS = [
+    'body{margin:0;font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",Helvetica,Arial,sans-serif;',
+    'background:#EEF8F5;color:#1F2A44;}',
+    'header{background:linear-gradient(120deg,#2E1A78,#1FA38A);color:#fff;padding:14px 20px;font-size:20px;',
+    'font-weight:700;}',
+    'main{padding:12px 20px 24px;}',
+    'h2{font-size:16px;margin:18px 0 6px;color:#0F6B5A;}',
+    'p.note{margin:4px 0 8px;font-size:13px;color:#4A5878;}',
+    'table{border-collapse:collapse;width:100%;background:#fff;font-size:15px;}',
+    'th,td{border:1px solid #C9E5DD;padding:6px 8px;text-align:left;vertical-align:middle;}',
+    'th{background:#DDF2EC;color:#0F5547;white-space:nowrap;}',
+    'td.n{text-align:center;white-space:nowrap;}',
+    '.w{display:inline-block;margin:1px 2px;padding:1px 6px;border-radius:8px;background:#EEF1F5;font-size:13px;}',
+    '.w.same{background:#FFD84D;font-weight:700;}',
+    '.lab{display:inline-block;padding:2px 10px;border-radius:10px;color:#fff;font-weight:700;}',
+    '.bar{position:relative;height:18px;width:220px;background:#E8EEF2;border-radius:9px;overflow:hidden;}',
+    '.bar span{position:absolute;left:0;top:0;bottom:0;background:#1FA38A;}',
+    '.sim{font-size:13px;color:#4A5878;}',
+    '.big{font-size:20px;font-weight:700;}',
+    '.votes span{margin-right:12px;}'
+].join('');
+
+const html = m => {
+    const t = m.t;
+    const f = m.f;
+    const last = m.last;
+    const res = last.result;
+    const out = [];
+    out.push(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(t('tbl_title'))}</title>`,
+        `<style>${CSS}</style></head><body><header>${esc(t('tbl_title'))}</header><main>`,
+        `<p class="note">${esc(t('tbl_idea'))}</p>`,
+        `<p class="note">${esc(f('tbl_settings', {split: m.splitName, k: last.k, n: m.n}))}</p>`);
+
+    // 類別顏色（依投票表的順序）
+    const labels = Object.keys(res.votes);
+    const color = l => PALETTE[Math.max(0, labels.indexOf(l)) % PALETTE.length];
+    const lab = l => `<span class="lab" style="background:${color(l)}">${esc(l)}</span>`;
+    const sameSet = {};
+    res.tokens.forEach(w => {
+        sameSet[w] = true;
+    });
+    const words = (list, mark) => list.map(w => `<span class="w${mark && sameSet[w] ? ' same' : ''}">${esc(w)}</span>`)
+        .join('');
+
+    // 新句子
+    out.push(`<table><tr><th>${esc(t('tbl_sentence'))}</th><td class="big">${esc(last.text)}</td></tr>`,
+        `<tr><th>${esc(t('tbl_words'))}</th><td>${words(res.tokens, false)}</td></tr>`);
+    if (res.error) {
+        out.push(`<tr><th>${esc(t('tbl_result'))}</th><td>${esc(t(`err_${res.error}`))}</td></tr></table>`);
+    } else {
+        const max = res.votes[res.label];
+        const tie = labels.filter(l => res.votes[l] === max).length > 1;
+        out.push(`<tr><th>${esc(t('tbl_result'))}</th><td>${lab(res.label)} &nbsp; `,
+            `${esc(f('tbl_conf', {v: max, k: last.k, c: core.round4(res.confidence)}))}`,
+            `${tie ? ` &nbsp; <span class="sim">${esc(t('tbl_tie'))}</span>` : ''}</td></tr>`,
+            `<tr><th>${esc(t('tbl_votes'))}</th><td class="votes">`,
+            labels.filter(l => res.votes[l] > 0).map(l => `<span>${lab(l)} ${res.votes[l]}</span>`).join(''),
+            '</td></tr></table>');
+
+        // 鄰居
+        out.push(`<h2>${esc(f('tbl_neighbors', {k: last.k}))}</h2>`);
+        if (res.neighbors.length < last.k) {
+            out.push(`<p class="note">${esc(f('tbl_fewer', {m: res.neighbors.length}))}</p>`);
+        }
+        out.push(`<table><tr><th>${esc(t('tbl_rank'))}</th><th>${esc(t('tbl_sentence'))}</th>`,
+            `<th>${esc(t('tbl_label'))}</th><th>${esc(t('tbl_sim'))}</th><th>${esc(t('tbl_words'))}</th></tr>`);
+        res.neighbors.forEach((d, i) => {
+            const pct = Math.round(d.sim * 100);
+            out.push(`<tr><td class="n">${i + 1}</td><td>${esc(d.text)}</td><td class="n">${lab(d.label)}</td>`,
+                `<td><div class="bar"><span style="width:${pct}%"></span></div>`,
+                `<div class="sim">${esc(f('tbl_simText', {s: d.same.length, u: d.union}))} = ${pct}%</div></td>`,
+                `<td>${words(d.tokens, true)}</td></tr>`);
+        });
+        out.push('</table>');
+    }
+    out.push(`<p class="note">${esc(t('tbl_formula'))}</p>`, '</main></body></html>');
+    return out.join('');
+};
+
+module.exports = {html, esc};
+
+
+/***/ },
+
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/translation.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/* 中英文字（CommonJS，可直接在 Node 測試） */
+const t = (en, zh, cn) => ({'en': en, 'zh-tw': zh, 'zh-cn': cn});
+
+module.exports = {
+    title: t('Text Classifier (KNN)', '文字分類（KNN）', '文本分类（KNN）'),
+
+    // 積木：載入資料
+    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    dataCount: t('number of sentences', '資料筆數', '数据条数'),
+    labelCount: t('number of sentences in class [LABEL]', '類別 [LABEL] 有幾筆', '类别 [LABEL] 有几条'),
+
+    // 積木：文字處理
+    setSplit: t('split Chinese text into [SPLIT]', '中文切詞方式設為 [SPLIT]', '中文切词方式设为 [SPLIT]'),
+    wordsOf: t('words of [TEXT]', '切詞結果 [TEXT]', '切词结果 [TEXT]'),
+
+    // 積木：訓練與預測
+    train: t('train model', '訓練模型', '训练模型'),
+    setK: t('set K to [K]', '設定 K 為 [K]', '设置 K 为 [K]'),
+    classify: t('class of [TEXT]', '[TEXT] 的類別', '[TEXT] 的类别'),
+    isLabel: t('[TEXT] is [LABEL]?', '[TEXT] 是 [LABEL]？', '[TEXT] 是 [LABEL]？'),
+    confidence: t('confidence for [TEXT]', '[TEXT] 的信心', '[TEXT] 的置信度'),
+    reasons: t('nearest sentences to [TEXT]', '[TEXT] 的判斷依據', '[TEXT] 的判断依据'),
+    showTable: t('show neighbor table', '顯示鄰居表', '显示邻居表'),
+    closeTable: t('close neighbor table', '關閉鄰居表', '关闭邻居表'),
+
+    // 積木：檢查模型
+    status: t('classifier status', '分類器狀態', '分类器状态'),
+    accuracy: t('cross-validation accuracy', '交叉驗證正確率', '交叉验证准确率'),
+
+    // 預設值、選單
+    defText: t('I am so happy today', '今天好開心', '今天好开心'),
+    defWords: t('I am so angry', '氣死我了', '气死我了'),
+    defLabels: t('happy, sad', '開心、難過', '开心、难过'),
+    split_char: t('single characters', '單字', '单字'),
+    split_bigram: t('pairs of characters', '兩字一組', '两字一组'),
+    split_both: t('single characters and pairs', '單字與兩字一組', '单字与两字一组'),
+
+    // 格式
+    listSep: t(', ', '、', '、'),
+    reasonItem: t('{text} ({label})', '{text}（{label}）', '{text}（{label}）'),
+
+    // 狀態
+    st_noData: t('No data loaded yet', '尚未載入資料', '尚未加载数据'),
+    st_loaded: t('Loaded {n} sentences, not trained yet', '已載入 {n} 句，尚未訓練', '已加载 {n} 句，尚未训练'),
+    st_trained: t('Trained: {n} sentences, {c} classes, K = {k}', '已訓練：{n} 句、{c} 類、K = {k}',
+        '已训练：{n} 句、{c} 类、K = {k}'),
+    st_loading: t('Loading the spreadsheet…', '正在讀取試算表…', '正在读取电子表格…'),
+    st_skipped: t(' ({s} rows with a blank sentence or class were skipped)', '（略過 {s} 列句子或類別空白的資料）',
+        '（略过 {s} 行句子或类别空白的数据）'),
+    st_big: t(' (more than 500 sentences: predicting may be slow)', '（超過 500 句，預測可能會變慢）',
+        '（超过 500 句，预测可能会变慢）'),
+
+    // 錯誤提示（規格書第七節）
+    err_noData: t('Please load the spreadsheet data first', '請先載入試算表資料', '请先加载电子表格数据'),
+    err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
+    err_changed: t('The word split has changed, please train the model again', '切詞方式已改變，請重新訓練模型',
+        '切词方式已改变，请重新训练模型'),
+    err_k: t('K must be between 1 and {n}', 'K 要在 1 到 {n} 之間', 'K 要在 1 到 {n} 之间'),
+    err_empty: t('Please type a sentence to predict', '請輸入要預測的句子', '请输入要预测的句子'),
+    err_noSimilar: t('No similar sentences found, please add more training data', '找不到相似的句子，請多加一些訓練資料',
+        '找不到相似的句子，请多加一些训练数据'),
+    err_fewK: t('"{label}" has only {n} sentences; at least 10 per class is recommended',
+        '「{label}」只有 {n} 筆資料，建議每類至少 10 句', '“{label}”只有 {n} 条数据，建议每类至少 10 句'),
+    err_fewCv: t('"{label}" has too few sentences to compute cross-validation accuracy',
+        '「{label}」資料太少，無法計算交叉驗證正確率', '“{label}”数据太少，无法计算交叉验证准确率'),
+    err_noPredict: t('Please make a prediction first', '請先進行一次預測', '请先进行一次预测'),
+    err_format: t('Cannot read the data: use Google data, CSV text or a spreadsheet share link',
+        '讀不懂資料：請放 Google 資料、CSV 文字或試算表共用連結',
+        '读不懂数据：请放 Google 数据、CSV 文字或电子表格共享链接'),
+    err_oneColumn: t('The data needs two columns: sentence and class', '資料要有兩欄：句子、類別',
+        '数据要有两列：句子、类别'),
+    err_noRows: t('The data has no sentences with a class', '資料裡沒有句子和類別都有填的列',
+        '数据里没有句子和类别都有填的行'),
+    err_url: t('Cannot read the spreadsheet: set sharing to "Anyone with the link can view"',
+        '讀不到試算表，請把共用設定改成「知道連結的任何人都能檢視」',
+        '读不到电子表格，请把共享设置改成“知道链接的任何人都能查看”'),
+    err_popup: t('The browser blocked the new window, so the table is shown on this page',
+        '瀏覽器擋住了新視窗，鄰居表改在本頁顯示', '浏览器挡住了新窗口，邻居表改在本页显示'),
+
+    // 鄰居表
+    close: t('Close', '關閉', '关闭'),
+    tbl_title: t('Neighbor Table (KNN)', '鄰居表（KNN）', '邻居表（KNN）'),
+    tbl_idea: t('KNN finds the K training sentences most similar to the new sentence; the class most of them belong to is the guess.',
+        'KNN 找出和新句子最像的 K 句話，看它們大多是哪一類，就猜是那一類。',
+        'KNN 找出和新句子最像的 K 句话，看它们大多是哪一类，就猜是那一类。'),
+    tbl_settings: t('Word split: {split}; K = {k}; {n} training sentences',
+        '切詞方式：{split}；K = {k}；訓練資料 {n} 句', '切词方式：{split}；K = {k}；训练数据 {n} 句'),
+    tbl_sentence: t('Sentence', '句子', '句子'),
+    tbl_words: t('Words', '切詞結果', '切词结果'),
+    tbl_result: t('Result', '預測結果', '预测结果'),
+    tbl_votes: t('Votes', '投票', '投票'),
+    tbl_conf: t('Confidence = {v} ÷ {k} = {c}', '信心 = {v} ÷ {k} = {c}', '置信度 = {v} ÷ {k} = {c}'),
+    tbl_neighbors: t('The {k} most similar sentences', '最像的 {k} 句話', '最像的 {k} 句话'),
+    tbl_fewer: t('Only {m} sentences share any word with it, so only {m} neighbors vote.',
+        '只有 {m} 句和它有相同的字詞，所以只有 {m} 個鄰居投票。',
+        '只有 {m} 句和它有相同的字词，所以只有 {m} 个邻居投票。'),
+    tbl_rank: t('#', '名次', '名次'),
+    tbl_label: t('Class', '類別', '类别'),
+    tbl_sim: t('Similarity', '相似度', '相似度'),
+    tbl_simText: t('{s} same ÷ {u} in total', '相同 {s} ÷ 全部 {u}', '相同 {s} ÷ 全部 {u}'),
+    tbl_formula: t('Similarity = number of words in both sentences ÷ number of different words in the two sentences together. Highlighted words are the same as in the new sentence.',
+        '相似度 = 兩句相同的字詞數 ÷ 兩句合起來不重複的字詞數。標色的字詞是和新句子相同的。',
+        '相似度 = 两句相同的字词数 ÷ 两句合起来不重复的字词数。标色的字词是和新句子相同的。'),
+    tbl_tie: t('Tie: the class of the most similar neighbor wins.', '平手：由最像的鄰居決定。', '平手：由最像的邻居决定。')
 };
 
 
@@ -173060,6 +174141,23 @@ const translationMap = {
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Learn from labelled sentences and sort new text into categories with naive Bayes.",
     id: "gui.extension.textBayes.description"
+  }),
+  featured: true,
+  disabled: false,
+  internetConnectionRequired: false,
+  useAutoScan: false
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Text Classifier (KNN)",
+    id: "gui.extension.textKNN.title"
+  }),
+  extensionId: "textKNN",
+  collaborator: "Andrew Yang",
+  iconURL: "static/osep/textKNN.png",
+  insetIconURL: "static/osep/textKNN-small.svg",
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "Find the most similar sentences and let them vote on the class of a new sentence.",
+    id: "gui.extension.textKNN.description"
   }),
   featured: true,
   disabled: false,
@@ -467202,6 +468300,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用积木编程，转成 Arduino 代码并烧录到 Uno 独立运行",
     "gui.extension.textBayes.title":"文本分类（朴素贝叶斯）",
     "gui.extension.textBayes.description":"用已标好类别的句子训练，把新的文字分到最可能的类别",
+    "gui.extension.textKNN.title":"文本分类（KNN）",
+    "gui.extension.textKNN.description":"找出最像的几句话来投票，猜新句子是哪一类",
     "gui.extension.hierarchicalClustering.title":"层次聚类",
     "gui.extension.hierarchicalClustering.description":"把相似的数据一层层合并，画出树状图再切成几类",
     "gui.alerts.lostPeripheralConnection": "Scratch与{extensionName}的连接已断开。",
@@ -468918,6 +470018,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.extension.arduinoUno.description":"用積木寫程式，轉成 Arduino 程式碼並燒進 Uno 獨立運行",
     "gui.extension.textBayes.title":"文字分類（單純貝氏）",
     "gui.extension.textBayes.description":"用已標好類別的句子訓練，把新的文字分到最可能的類別",
+    "gui.extension.textKNN.title":"文字分類（KNN）",
+    "gui.extension.textKNN.description":"找出最像的幾句話來投票，猜新句子是哪一類",
     "gui.extension.hierarchicalClustering.title":"階層式分群",
     "gui.extension.hierarchicalClustering.description":"把相似的資料一層層合併，畫出樹狀圖再切成幾群",
     "gui.extension.llmstudio.description":"使用LLM Studio AI的人工智慧模型進行自然語言處理任務",

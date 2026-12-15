@@ -67,6 +67,7 @@ const builtinExtensions = {
     keywordRisk: () => require('../extensions/scratch3_keywordRisk'),
     arduinoUno: () => require('../extensions/scratch3_arduinoUno'),
     textBayes: () => require('../extensions/scratch3_textBayes'),
+    textKNN: () => require('../extensions/scratch3_textKNN'),
     hierarchicalClustering: () => require('../extensions/scratch3_hierarchicalClustering'),
     //tmpose2scratch: () => require('../extensions/scratch3_tmpose2scratch'),
     //qrcode: () => require('../extensions/scratch3_qrcode'),
