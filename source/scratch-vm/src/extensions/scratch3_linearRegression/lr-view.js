@@ -232,7 +232,7 @@ const html = m => {
         }
         if (m.myLine) {
             out.push(`<tr><th>${esc(t('plot_myLine'))}</th><td>${esc(f('plot_myLineSet',
-                {a: core.fmtNum(m.myLine.slope), b: core.fmtNum(m.myLine.intercept)}))}</td></tr>`,
+                {a: core.fmtNum(m.myLine.slope, 4), b: core.fmtNum(m.myLine.intercept)}))}</td></tr>`,
             `<tr><th>${esc(t('myLineError'))}</th><td>${esc(core.fmtNum(m.myLine.mae))}</td></tr>`);
         }
         out.push('</table>');

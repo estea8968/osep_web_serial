@@ -92701,6 +92701,8 @@ module.exports = {
  * - 計算：lr-core.js（最小平方法、相關係數、平均誤差；純計算，可在 Node 測）
  * - 散布圖：lr-view.js 產生 HTML（SVG），用 window.open 在新視窗顯示；被擋住時改在本頁浮動視窗顯示
  * - 資料：Google 試算表擴充功能的「讀取的 Google 資料」、CSV 文字，或試算表的共用連結（要連網）
+ * - 範例：samples.js；「開啟範例資料」在新分頁開啟內容相同的 Google 試算表
+ * - 小數：斜率（含公式）顯示到第 4 位，其他第 2 位；內部計算保留完整精度
  * - 錯誤：回報積木回傳學生看得懂的提示；堆疊積木把提示寫進「模型狀態」
  *
  * 重要：不可使用 async/await（專案 babel 會產生需要 regeneratorRuntime 的程式，GUI 沒有載入它）。
@@ -92727,6 +92729,7 @@ const blockIconURI = menuIconURI;
 
 const WINDOW_NAME = 'osepLinearRegression';
 const OVERLAY_ID = 'osep-linear-regression-overlay';
+const LINK_ID = 'osep-linear-regression-link';
 
 let theLocale = 'en';
 
@@ -92810,8 +92813,10 @@ class Scratch3LinearRegression {
         const s = k => this._t(k);
         const cols = this._resolve(true);
         const rowN = {type: ArgumentType.NUMBER, defaultValue: 1};
+        const sample = {type: ArgumentType.STRING, menu: 'samples', defaultValue: samples.SAMPLES[0]};
         const load = [
-            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample'), arguments: {SAMPLE: sample}},
             {
                 opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
                 arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
@@ -92855,7 +92860,9 @@ class Scratch3LinearRegression {
             {opcode: 'meanError', blockType: BlockType.REPORTER, text: s('meanError')}
         ];
         const check = [
-            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('getStatus')},
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('getStatus')}
+        ];
+        const challenge = [
             {
                 opcode: 'setMyLine', blockType: BlockType.COMMAND, text: s('setMyLine'),
                 arguments: {
@@ -92873,8 +92880,13 @@ class Scratch3LinearRegression {
             color3: '#4E2C99',
             menuIconURI,
             blockIconURI,
-            blocks: load.concat(['---'], look, ['---'], train, ['---'], corr, ['---'], errs, ['---'], check),
+            blocks: load.concat(['---'], look, ['---'], train, ['---'], corr, ['---'], errs, ['---'], check,
+                ['---'], challenge),
             menus: {
+                samples: {
+                    acceptReporters: false,
+                    items: samples.SAMPLES.map(v => ({text: s(`sample_${v}`), value: v}))
+                },
                 columns: {acceptReporters: true, items: 'columnMenu'},
                 onoff: {
                     acceptReporters: false,
@@ -92991,6 +93003,64 @@ class Scratch3LinearRegression {
         this._refreshToolbox();
     }
 
+    /** 在新分頁開啟範例的 Google 試算表（不載入資料、不改設定）；被擋住時在本頁顯示連結 */
+    openSample (args) {
+        const name = samples.SAMPLES.indexOf(String(args && args.SAMPLE)) >= 0 ? args.SAMPLE : samples.SAMPLES[0];
+        const url = samples.sheetUrl(name, theLocale);
+        if (!url) {
+            this._setStatus('err_noSheet');
+            return;
+        }
+        const win = this._window();
+        let w = null;
+        try {
+            w = win && win.open ? win.open(url, '_blank') : null;
+        } catch (e) {
+            w = null;
+        }
+        if (w) this._removeLink();
+        else this._showLink(url, this._fmt('link_open', {name: this._t(`sample_${name}`)}));
+    }
+
+    _removeLink () {
+        const doc = this._document();
+        const el = doc ? doc.getElementById(LINK_ID) : null;
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+
+    _showLink (url, text) {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        this._removeLink();
+        const box = doc.createElement('div');
+        box.id = LINK_ID;
+        box.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:5001;' +
+            'max-width:90vw;background:#fff;color:#333;border:2px solid #7B4FD6;border-radius:12px;' +
+            'padding:14px 18px;font-size:15px;line-height:1.7;box-shadow:0 6px 24px rgba(0,0,0,.3);';
+        const p = doc.createElement('div');
+        p.textContent = this._t('link_blocked');
+        const a = doc.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = text;
+        a.style.cssText = 'color:#6A3FC8;font-weight:bold;text-decoration:underline;margin-right:16px;';
+        a.onclick = () => {
+            // 等瀏覽器開完連結再移除
+            setTimeout(() => this._removeLink(), 0);
+        };
+        const btn = doc.createElement('button');
+        btn.textContent = `✕ ${this._t('close')}`;
+        btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+            'background:#EDE7FB;color:#4E2C99;font-size:13px;';
+        btn.onclick = () => this._removeLink();
+        box.appendChild(p);
+        box.appendChild(a);
+        box.appendChild(btn);
+        doc.body.appendChild(box);
+    }
+
+    /** 載入範例（目前只有一個；舊專案的積木沒有 SAMPLE，一樣載入它） */
     useSample () {
         const s = samples.get(theLocale);
         this._x = s.x;
@@ -93109,7 +93179,7 @@ class Scratch3LinearRegression {
 
     slope () {
         const err = this._modelError();
-        return err || core.round2(this._model.fit.slope);
+        return err || core.roundSlope(this._model.fit.slope);
     }
 
     intercept () {
@@ -93598,28 +93668,34 @@ function correlationLevel (r) {
     return {level, sign: level === 'none' ? '' : (r > 0 ? 'pos' : 'neg')};
 }
 
-/** 四捨五入到小數第 2 位（去掉 -0 和浮點誤差） */
-function round2 (x) {
-    const v = Math.round((x * 100) + (x >= 0 ? 1e-9 : -1e-9)) / 100;
+/** 四捨五入到小數第 digits 位（去掉 -0 和浮點誤差） */
+function roundTo (x, digits) {
+    const k = Math.pow(10, digits);
+    const v = Math.round((x * k) + (x >= 0 ? 1e-9 : -1e-9)) / k;
     return v === 0 ? 0 : v;
 }
 
-/** 顯示用的數字：負號用「−」 */
-function fmtNum (x) {
-    const v = round2(x);
+const round2 = x => roundTo(x, 2);
+
+/** 斜率用小數第 4 位：學生照公式手算時，才會和「預測值」積木一致 */
+const roundSlope = x => roundTo(x, 4);
+
+/** 顯示用的數字：負號用「−」（預設小數第 2 位） */
+function fmtNum (x, digits) {
+    const v = roundTo(x, digits === undefined ? 2 : digits);
     return v < 0 ? `−${-v}` : String(v);
 }
 
-/** 公式文字，例：「跑步時間 = −0.12 × 身高 + 28.08」 */
+/** 公式文字（斜率小數第 4 位、截距第 2 位），例：「跑步時間 = −0.1202 × 身高 + 28.08」 */
 function formula (yName, xName, slope, intercept) {
     const b = round2(intercept);
     const tail = b === 0 ? '' : (b < 0 ? ` − ${-b}` : ` + ${b}`);
-    return `${yName} = ${fmtNum(slope)} × ${xName}${tail}`;
+    return `${yName} = ${fmtNum(slope, 4)} × ${xName}${tail}`;
 }
 
 module.exports = {
     toNumber, parseCsv, parseData, numericColumns, findColumn, shortName, collectPoints,
-    fit, predict, meanAbsError, correlationLevel, round2, fmtNum, formula
+    fit, predict, meanAbsError, correlationLevel, round2, roundSlope, fmtNum, formula
 };
 
 
@@ -93863,7 +93939,7 @@ const html = m => {
         }
         if (m.myLine) {
             out.push(`<tr><th>${esc(t('plot_myLine'))}</th><td>${esc(f('plot_myLineSet',
-                {a: core.fmtNum(m.myLine.slope), b: core.fmtNum(m.myLine.intercept)}))}</td></tr>`,
+                {a: core.fmtNum(m.myLine.slope, 4), b: core.fmtNum(m.myLine.intercept)}))}</td></tr>`,
             `<tr><th>${esc(t('myLineError'))}</th><td>${esc(core.fmtNum(m.myLine.mae))}</td></tr>`);
         }
         out.push('</table>');
@@ -93951,7 +94027,24 @@ function get (locale) {
     return {rows, columns: cols.slice(), x: cols[1], y: cols[3]};
 }
 
-module.exports = {get, COLS};
+/** 範例清單（下拉選單的值；要加範例時在這裡加，並在 translation.js 加 sample_<值>） */
+const SAMPLES = ['run'];
+
+/**
+ * 範例對應的 Google 試算表（知道連結的任何人都能檢視）
+ * 內容和上面的範例完全相同；改範例時要一起改試算表
+ */
+const SHEETS = {
+    run: {'zh-tw': 'https://docs.google.com/spreadsheets/d/1TbgXWfonTP6TDh3sQW-RCwvXab9Vznnj6fkV_XNAOu0/edit?usp=sharing'}
+};
+
+/** 範例試算表的網址；沒有該語言的就用繁體中文版，都沒有回傳 '' */
+function sheetUrl (name, locale) {
+    const s = SHEETS[name] || {};
+    return s[locale] || s['zh-tw'] || '';
+}
+
+module.exports = {get, COLS, SAMPLES, SHEETS, sheetUrl};
 
 
 /***/ },
@@ -93969,9 +94062,10 @@ module.exports = {
     title: t('Linear Regression', '線性迴歸', '线性回归'),
 
     // 積木：載入與設定
-    useSample: t('use sample data (height, weight, run time)', '使用範例資料（身高、體重、跑步時間）',
-        '使用示例数据（身高、体重、跑步时间）'),
-    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    useSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    setData: t('load training data from Google data [DATA]', '從 Google 資料 [DATA] 讀入訓練資料',
+        '从 Google 数据 [DATA] 读入训练数据'),
     setX: t('set independent variable to [COL]', '設定自變數為 [COL]', '设置自变量为 [COL]'),
     setY: t('set dependent variable to [COL]', '設定依變數為 [COL]', '设置因变量为 [COL]'),
     rowCount: t('number of rows', '資料筆數', '数据条数'),
@@ -93994,7 +94088,7 @@ module.exports = {
     // 積木：誰上線？誰離線？
     rowPredict: t('predicted value of row [N]', '第 [N] 筆的預測值', '第 [N] 条的预测值'),
     rowError: t('error of row [N]', '第 [N] 筆的誤差', '第 [N] 条的误差'),
-    rowAbove: t('row [N] above the regression line?', '第 [N] 筆在迴歸線上方?', '第 [N] 条在回归线上方?'),
+    rowAbove: t('row [N] above the regression line?', '第 [N] 筆在迴歸線上方？', '第 [N] 条在回归线上方？'),
     showErrorLines: t('show error lines [ONOFF]', '顯示誤差線 [ONOFF]', '显示误差线 [ONOFF]'),
     meanError: t('mean error', '平均誤差', '平均误差'),
 
@@ -94003,6 +94097,8 @@ module.exports = {
     setMyLine: t('set my line slope [A] intercept [B]', '設定我的直線 斜率 [A] 截距 [B]',
         '设置我的直线 斜率 [A] 截距 [B]'),
     myLineError: t('mean error of my line', '我的直線平均誤差', '我的直线平均误差'),
+
+    sample_run: t('height, weight, run time', '身高、體重、跑步時間', '身高、体重、跑步时间'),
 
     on: t('on', '開啟', '开启'),
     off: t('off', '關閉', '关闭'),
@@ -94056,10 +94152,18 @@ module.exports = {
     st_popup: t('The browser blocked the new window, so the scatter plot is shown on this page',
         '瀏覽器擋住了新視窗，散布圖改在本頁顯示', '浏览器挡住了新窗口，散点图改在本页显示'),
 
+    err_noSheet: t('This sample has no spreadsheet yet', '這個範例還沒有試算表', '这个示例还没有表格'),
+
+    // 開啟範例資料：新分頁被擋住時
+    link_blocked: t('The browser blocked the new tab. Click the link to open the sample spreadsheet:',
+        '瀏覽器擋住了新分頁，請點下面的連結開啟範例試算表：', '浏览器挡住了新标签页，请点下面的链接打开示例表格：'),
+    link_open: t('Open sample data: {name}', '開啟範例資料：{name}', '打开示例数据：{name}'),
+
     // 散布圖視窗
     plot_title: t('Scatter Plot', '散布圖', '散点图'),
-    plot_noData: t('No data yet. Use "set data to" or "use sample data" first.',
-        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用“设置数据为”或“使用示例数据”。'),
+    plot_noData: t('No data yet. Use "load sample" or "load training data from Google data" first.',
+        '還沒有資料。請先用「載入範例」或「從 Google 資料讀入訓練資料」。',
+        '还没有数据。请先用“加载示例”或“从 Google 数据读入训练数据”。'),
     plot_points: t('Data', '資料點', '数据点'),
     plot_line: t('Regression line', '迴歸線', '回归线'),
     plot_myLine: t('My line', '我的直線', '我的直线'),

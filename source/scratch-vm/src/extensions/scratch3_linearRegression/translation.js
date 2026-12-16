@@ -7,9 +7,10 @@ module.exports = {
     title: t('Linear Regression', '線性迴歸', '线性回归'),
 
     // 積木：載入與設定
-    useSample: t('use sample data (height, weight, run time)', '使用範例資料（身高、體重、跑步時間）',
-        '使用示例数据（身高、体重、跑步时间）'),
-    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    useSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    setData: t('load training data from Google data [DATA]', '從 Google 資料 [DATA] 讀入訓練資料',
+        '从 Google 数据 [DATA] 读入训练数据'),
     setX: t('set independent variable to [COL]', '設定自變數為 [COL]', '设置自变量为 [COL]'),
     setY: t('set dependent variable to [COL]', '設定依變數為 [COL]', '设置因变量为 [COL]'),
     rowCount: t('number of rows', '資料筆數', '数据条数'),
@@ -32,7 +33,7 @@ module.exports = {
     // 積木：誰上線？誰離線？
     rowPredict: t('predicted value of row [N]', '第 [N] 筆的預測值', '第 [N] 条的预测值'),
     rowError: t('error of row [N]', '第 [N] 筆的誤差', '第 [N] 条的误差'),
-    rowAbove: t('row [N] above the regression line?', '第 [N] 筆在迴歸線上方?', '第 [N] 条在回归线上方?'),
+    rowAbove: t('row [N] above the regression line?', '第 [N] 筆在迴歸線上方？', '第 [N] 条在回归线上方？'),
     showErrorLines: t('show error lines [ONOFF]', '顯示誤差線 [ONOFF]', '显示误差线 [ONOFF]'),
     meanError: t('mean error', '平均誤差', '平均误差'),
 
@@ -41,6 +42,8 @@ module.exports = {
     setMyLine: t('set my line slope [A] intercept [B]', '設定我的直線 斜率 [A] 截距 [B]',
         '设置我的直线 斜率 [A] 截距 [B]'),
     myLineError: t('mean error of my line', '我的直線平均誤差', '我的直线平均误差'),
+
+    sample_run: t('height, weight, run time', '身高、體重、跑步時間', '身高、体重、跑步时间'),
 
     on: t('on', '開啟', '开启'),
     off: t('off', '關閉', '关闭'),
@@ -94,10 +97,18 @@ module.exports = {
     st_popup: t('The browser blocked the new window, so the scatter plot is shown on this page',
         '瀏覽器擋住了新視窗，散布圖改在本頁顯示', '浏览器挡住了新窗口，散点图改在本页显示'),
 
+    err_noSheet: t('This sample has no spreadsheet yet', '這個範例還沒有試算表', '这个示例还没有表格'),
+
+    // 開啟範例資料：新分頁被擋住時
+    link_blocked: t('The browser blocked the new tab. Click the link to open the sample spreadsheet:',
+        '瀏覽器擋住了新分頁，請點下面的連結開啟範例試算表：', '浏览器挡住了新标签页，请点下面的链接打开示例表格：'),
+    link_open: t('Open sample data: {name}', '開啟範例資料：{name}', '打开示例数据：{name}'),
+
     // 散布圖視窗
     plot_title: t('Scatter Plot', '散布圖', '散点图'),
-    plot_noData: t('No data yet. Use "set data to" or "use sample data" first.',
-        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用“设置数据为”或“使用示例数据”。'),
+    plot_noData: t('No data yet. Use "load sample" or "load training data from Google data" first.',
+        '還沒有資料。請先用「載入範例」或「從 Google 資料讀入訓練資料」。',
+        '还没有数据。请先用“加载示例”或“从 Google 数据读入训练数据”。'),
     plot_points: t('Data', '資料點', '数据点'),
     plot_line: t('Regression line', '迴歸線', '回归线'),
     plot_myLine: t('My line', '我的直線', '我的直线'),

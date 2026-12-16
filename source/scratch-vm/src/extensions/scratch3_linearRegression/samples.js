@@ -36,4 +36,21 @@ function get (locale) {
     return {rows, columns: cols.slice(), x: cols[1], y: cols[3]};
 }
 
-module.exports = {get, COLS};
+/** 範例清單（下拉選單的值；要加範例時在這裡加，並在 translation.js 加 sample_<值>） */
+const SAMPLES = ['run'];
+
+/**
+ * 範例對應的 Google 試算表（知道連結的任何人都能檢視）
+ * 內容和上面的範例完全相同；改範例時要一起改試算表
+ */
+const SHEETS = {
+    run: {'zh-tw': 'https://docs.google.com/spreadsheets/d/1TbgXWfonTP6TDh3sQW-RCwvXab9Vznnj6fkV_XNAOu0/edit?usp=sharing'}
+};
+
+/** 範例試算表的網址；沒有該語言的就用繁體中文版，都沒有回傳 '' */
+function sheetUrl (name, locale) {
+    const s = SHEETS[name] || {};
+    return s[locale] || s['zh-tw'] || '';
+}
+
+module.exports = {get, COLS, SAMPLES, SHEETS, sheetUrl};

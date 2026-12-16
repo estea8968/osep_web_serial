@@ -8,6 +8,8 @@
  * - 計算：lr-core.js（最小平方法、相關係數、平均誤差；純計算，可在 Node 測）
  * - 散布圖：lr-view.js 產生 HTML（SVG），用 window.open 在新視窗顯示；被擋住時改在本頁浮動視窗顯示
  * - 資料：Google 試算表擴充功能的「讀取的 Google 資料」、CSV 文字，或試算表的共用連結（要連網）
+ * - 範例：samples.js；「開啟範例資料」在新分頁開啟內容相同的 Google 試算表
+ * - 小數：斜率（含公式）顯示到第 4 位，其他第 2 位；內部計算保留完整精度
  * - 錯誤：回報積木回傳學生看得懂的提示；堆疊積木把提示寫進「模型狀態」
  *
  * 重要：不可使用 async/await（專案 babel 會產生需要 regeneratorRuntime 的程式，GUI 沒有載入它）。
@@ -34,6 +36,7 @@ const blockIconURI = menuIconURI;
 
 const WINDOW_NAME = 'osepLinearRegression';
 const OVERLAY_ID = 'osep-linear-regression-overlay';
+const LINK_ID = 'osep-linear-regression-link';
 
 let theLocale = 'en';
 
@@ -117,8 +120,10 @@ class Scratch3LinearRegression {
         const s = k => this._t(k);
         const cols = this._resolve(true);
         const rowN = {type: ArgumentType.NUMBER, defaultValue: 1};
+        const sample = {type: ArgumentType.STRING, menu: 'samples', defaultValue: samples.SAMPLES[0]};
         const load = [
-            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample'), arguments: {SAMPLE: sample}},
             {
                 opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
                 arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
@@ -162,7 +167,9 @@ class Scratch3LinearRegression {
             {opcode: 'meanError', blockType: BlockType.REPORTER, text: s('meanError')}
         ];
         const check = [
-            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('getStatus')},
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('getStatus')}
+        ];
+        const challenge = [
             {
                 opcode: 'setMyLine', blockType: BlockType.COMMAND, text: s('setMyLine'),
                 arguments: {
@@ -180,8 +187,13 @@ class Scratch3LinearRegression {
             color3: '#4E2C99',
             menuIconURI,
             blockIconURI,
-            blocks: load.concat(['---'], look, ['---'], train, ['---'], corr, ['---'], errs, ['---'], check),
+            blocks: load.concat(['---'], look, ['---'], train, ['---'], corr, ['---'], errs, ['---'], check,
+                ['---'], challenge),
             menus: {
+                samples: {
+                    acceptReporters: false,
+                    items: samples.SAMPLES.map(v => ({text: s(`sample_${v}`), value: v}))
+                },
                 columns: {acceptReporters: true, items: 'columnMenu'},
                 onoff: {
                     acceptReporters: false,
@@ -298,6 +310,64 @@ class Scratch3LinearRegression {
         this._refreshToolbox();
     }
 
+    /** 在新分頁開啟範例的 Google 試算表（不載入資料、不改設定）；被擋住時在本頁顯示連結 */
+    openSample (args) {
+        const name = samples.SAMPLES.indexOf(String(args && args.SAMPLE)) >= 0 ? args.SAMPLE : samples.SAMPLES[0];
+        const url = samples.sheetUrl(name, theLocale);
+        if (!url) {
+            this._setStatus('err_noSheet');
+            return;
+        }
+        const win = this._window();
+        let w = null;
+        try {
+            w = win && win.open ? win.open(url, '_blank') : null;
+        } catch (e) {
+            w = null;
+        }
+        if (w) this._removeLink();
+        else this._showLink(url, this._fmt('link_open', {name: this._t(`sample_${name}`)}));
+    }
+
+    _removeLink () {
+        const doc = this._document();
+        const el = doc ? doc.getElementById(LINK_ID) : null;
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+
+    _showLink (url, text) {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        this._removeLink();
+        const box = doc.createElement('div');
+        box.id = LINK_ID;
+        box.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:5001;' +
+            'max-width:90vw;background:#fff;color:#333;border:2px solid #7B4FD6;border-radius:12px;' +
+            'padding:14px 18px;font-size:15px;line-height:1.7;box-shadow:0 6px 24px rgba(0,0,0,.3);';
+        const p = doc.createElement('div');
+        p.textContent = this._t('link_blocked');
+        const a = doc.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = text;
+        a.style.cssText = 'color:#6A3FC8;font-weight:bold;text-decoration:underline;margin-right:16px;';
+        a.onclick = () => {
+            // 等瀏覽器開完連結再移除
+            setTimeout(() => this._removeLink(), 0);
+        };
+        const btn = doc.createElement('button');
+        btn.textContent = `✕ ${this._t('close')}`;
+        btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+            'background:#EDE7FB;color:#4E2C99;font-size:13px;';
+        btn.onclick = () => this._removeLink();
+        box.appendChild(p);
+        box.appendChild(a);
+        box.appendChild(btn);
+        doc.body.appendChild(box);
+    }
+
+    /** 載入範例（目前只有一個；舊專案的積木沒有 SAMPLE，一樣載入它） */
     useSample () {
         const s = samples.get(theLocale);
         this._x = s.x;
@@ -416,7 +486,7 @@ class Scratch3LinearRegression {
 
     slope () {
         const err = this._modelError();
-        return err || core.round2(this._model.fit.slope);
+        return err || core.roundSlope(this._model.fit.slope);
     }
 
     intercept () {

@@ -246,26 +246,32 @@ function correlationLevel (r) {
     return {level, sign: level === 'none' ? '' : (r > 0 ? 'pos' : 'neg')};
 }
 
-/** 四捨五入到小數第 2 位（去掉 -0 和浮點誤差） */
-function round2 (x) {
-    const v = Math.round((x * 100) + (x >= 0 ? 1e-9 : -1e-9)) / 100;
+/** 四捨五入到小數第 digits 位（去掉 -0 和浮點誤差） */
+function roundTo (x, digits) {
+    const k = Math.pow(10, digits);
+    const v = Math.round((x * k) + (x >= 0 ? 1e-9 : -1e-9)) / k;
     return v === 0 ? 0 : v;
 }
 
-/** 顯示用的數字：負號用「−」 */
-function fmtNum (x) {
-    const v = round2(x);
+const round2 = x => roundTo(x, 2);
+
+/** 斜率用小數第 4 位：學生照公式手算時，才會和「預測值」積木一致 */
+const roundSlope = x => roundTo(x, 4);
+
+/** 顯示用的數字：負號用「−」（預設小數第 2 位） */
+function fmtNum (x, digits) {
+    const v = roundTo(x, digits === undefined ? 2 : digits);
     return v < 0 ? `−${-v}` : String(v);
 }
 
-/** 公式文字，例：「跑步時間 = −0.12 × 身高 + 28.08」 */
+/** 公式文字（斜率小數第 4 位、截距第 2 位），例：「跑步時間 = −0.1202 × 身高 + 28.08」 */
 function formula (yName, xName, slope, intercept) {
     const b = round2(intercept);
     const tail = b === 0 ? '' : (b < 0 ? ` − ${-b}` : ` + ${b}`);
-    return `${yName} = ${fmtNum(slope)} × ${xName}${tail}`;
+    return `${yName} = ${fmtNum(slope, 4)} × ${xName}${tail}`;
 }
 
 module.exports = {
     toNumber, parseCsv, parseData, numericColumns, findColumn, shortName, collectPoints,
-    fit, predict, meanAbsError, correlationLevel, round2, fmtNum, formula
+    fit, predict, meanAbsError, correlationLevel, round2, roundSlope, fmtNum, formula
 };
