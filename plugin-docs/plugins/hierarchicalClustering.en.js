@@ -250,13 +250,12 @@ While the window is open it updates when you cluster, cut or colour again.`,
     {q: 'It cannot read the sheet.', a: 'In Google Sheets press "Share", change general access to "Anyone with the link", and copy the link again.'},
     {q: 'How many clusters are right?', a: 'There is no single right answer. Cut where the vertical lines of the dendrogram are long, or try several numbers and see which makes the most sense.'},
     {q: 'Can I type into the name menus?', a: 'Not into the menu itself, but you can drop in a variable or "answer". Upper and lower case do not matter.'},
-    {q: 'I opened another project and the result is different from this page.', a: 'The label, ignored columns, scaling and linkage stay until the page is reloaded, so settings of the previous project carry over. Reload the page, or set everything you need at the start of your script. [[settings]] shows what is in use.'},
     {q: 'I cannot find this plugin in the old version.', a: 'It is only in the new OSEP for now.'}
   ],
 
   changelog: [
     {date: '2026-12-15', text: 'Plugin created (animal sample, Google data, scaling, three linkages, dendrogram, cutting into clusters)'},
-    {date: '2026-12-17', text: 'Open sample data added; block text unified with the other plugins; distance and most similar work without clustering; documentation page added'}
+    {date: '2026-12-17', text: 'Open sample data added; block text unified with the other plugins; distance and most similar work without clustering; documentation page added; opening another project now resets the data and settings; the cut label in the English dendrogram is no longer cut off'}
   ]
 });
 })();

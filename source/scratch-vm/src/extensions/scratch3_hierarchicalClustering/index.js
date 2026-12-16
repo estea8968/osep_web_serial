@@ -75,8 +75,20 @@ class Scratch3HierarchicalClustering {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
-        this._data = null; // {rows, columns}
         this._ver = 0; // 每次載入資料加 1
+        this._project = 0; // 每次開專案加 1：上一個專案還在讀的試算表就不理它
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
+        this._data = null; // {rows, columns}
         this._cfg = {label: '', ignore: [], scaling: 'minmax', linkage: 'average'};
         this._model = null; // {sig, res: core.run 的結果, cut: core.cut 的結果或 null}
         this._runError = null; // {key, params}：分群失敗的原因
@@ -84,7 +96,14 @@ class Scratch3HierarchicalClustering {
         this._lastError = null; // {key, params}：最近一個堆疊積木的錯誤
         this._dist = null; // {sig, res: core.distances 的結果}：距離查詢用
         this._colorBy = '';
-        this._win = null;
+    }
+
+    _reset () {
+        this._project++;
+        this._ver++;
+        this._init();
+        this.closeTree();
+        this._removeLink();
     }
 
     _setLocale () {
@@ -409,17 +428,20 @@ class Scratch3HierarchicalClustering {
             return;
         }
         this._error('st_loading');
+        const project = this._project;
         return f(url)
             .then(res => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.text();
             })
             .then(text => {
+                if (project !== this._project) return;
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
                 this._load(text);
             })
             .catch(() => {
+                if (project !== this._project) return;
                 this._ver++;
                 this._data = null;
                 this._model = null;

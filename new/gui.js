@@ -95640,8 +95640,20 @@ class Scratch3HierarchicalClustering {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
-        this._data = null; // {rows, columns}
         this._ver = 0; // 每次載入資料加 1
+        this._project = 0; // 每次開專案加 1：上一個專案還在讀的試算表就不理它
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
+        this._data = null; // {rows, columns}
         this._cfg = {label: '', ignore: [], scaling: 'minmax', linkage: 'average'};
         this._model = null; // {sig, res: core.run 的結果, cut: core.cut 的結果或 null}
         this._runError = null; // {key, params}：分群失敗的原因
@@ -95649,7 +95661,14 @@ class Scratch3HierarchicalClustering {
         this._lastError = null; // {key, params}：最近一個堆疊積木的錯誤
         this._dist = null; // {sig, res: core.distances 的結果}：距離查詢用
         this._colorBy = '';
-        this._win = null;
+    }
+
+    _reset () {
+        this._project++;
+        this._ver++;
+        this._init();
+        this.closeTree();
+        this._removeLink();
     }
 
     _setLocale () {
@@ -95974,17 +95993,20 @@ class Scratch3HierarchicalClustering {
             return;
         }
         this._error('st_loading');
+        const project = this._project;
         return f(url)
             .then(res => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.text();
             })
             .then(text => {
+                if (project !== this._project) return;
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
                 this._load(text);
             })
             .catch(() => {
+                if (project !== this._project) return;
                 this._ver++;
                 this._data = null;
                 this._model = null;
@@ -96809,6 +96831,11 @@ const CSS = [
 ].join('');
 
 /** 好看的刻度間隔 */
+/** 粗略估計文字寬度（中文字算一個字寬，其他算 0.62） */
+function textWidth (s, size) {
+    return Array.from(String(s)).reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2E80 ? 1 : 0.62), 0) * size;
+}
+
 function niceStep (max, count) {
     const raw = max / count;
     const p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -96859,7 +96886,10 @@ function dendrogram (m) {
     const plotH = 340;
     const nameH = rotate ? Math.min(150, maxLen * 11 + 20) : 30;
     const bandH = cut ? 30 : 0;
-    const W = left + n * spacing + 90;
+    const cutText = cut ? f('view_cut', {k: cut.k}) : '';
+    const right = Math.max(90, Math.ceil(textWidth(cutText, 13)) + 30); // 右邊留給切線的文字
+    const W = left + n * spacing + right;
+    const lineEnd = W - right + 20;
     const H = top + plotH + 12 + nameH + bandH + 8;
     const root = tree.merges.length ? tree.merges[tree.merges.length - 1].dist : 0;
     let maxH = Math.max(root, cut ? cut.height : 0);
@@ -96881,7 +96911,7 @@ function dendrogram (m) {
     // 刻度
     for (let v = 0; v <= top0 + 1e-9; v += step) {
         const yy = y(v);
-        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${yy}" y2="${yy}" stroke="#ECE5FA"/>`);
+        parts.push(`<line x1="${left}" x2="${lineEnd}" y1="${yy}" y2="${yy}" stroke="#ECE5FA"/>`);
         parts.push(`<text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="12" fill="#4A4270">` +
             `${core.round2(v)}</text>`);
     }
@@ -96922,10 +96952,10 @@ function dendrogram (m) {
     // 切線與群的標示
     if (cut) {
         const cy = y(cut.height);
-        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${cy}" y2="${cy}" stroke="#E03131" stroke-width="2" ` +
+        parts.push(`<line x1="${left}" x2="${lineEnd}" y1="${cy}" y2="${cy}" stroke="#E03131" stroke-width="2" ` +
             `stroke-dasharray="8 5"/>`);
-        parts.push(`<text x="${W - 66}" y="${cy + 5}" font-size="13" font-weight="700" fill="#E03131">` +
-            `${esc(f('view_cut', {k: cut.k}))}</text>`);
+        parts.push(`<text x="${lineEnd + 4}" y="${cy + 5}" font-size="13" font-weight="700" fill="#E03131">` +
+            `${esc(cutText)}</text>`);
         const by = base + 12 + nameH;
         let k = 0;
         cut.groups.forEach((g, gi) => {

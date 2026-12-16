@@ -48,6 +48,11 @@ const CSS = [
 ].join('');
 
 /** 好看的刻度間隔 */
+/** 粗略估計文字寬度（中文字算一個字寬，其他算 0.62） */
+function textWidth (s, size) {
+    return Array.from(String(s)).reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2E80 ? 1 : 0.62), 0) * size;
+}
+
 function niceStep (max, count) {
     const raw = max / count;
     const p = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -98,7 +103,10 @@ function dendrogram (m) {
     const plotH = 340;
     const nameH = rotate ? Math.min(150, maxLen * 11 + 20) : 30;
     const bandH = cut ? 30 : 0;
-    const W = left + n * spacing + 90;
+    const cutText = cut ? f('view_cut', {k: cut.k}) : '';
+    const right = Math.max(90, Math.ceil(textWidth(cutText, 13)) + 30); // 右邊留給切線的文字
+    const W = left + n * spacing + right;
+    const lineEnd = W - right + 20;
     const H = top + plotH + 12 + nameH + bandH + 8;
     const root = tree.merges.length ? tree.merges[tree.merges.length - 1].dist : 0;
     let maxH = Math.max(root, cut ? cut.height : 0);
@@ -120,7 +128,7 @@ function dendrogram (m) {
     // 刻度
     for (let v = 0; v <= top0 + 1e-9; v += step) {
         const yy = y(v);
-        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${yy}" y2="${yy}" stroke="#ECE5FA"/>`);
+        parts.push(`<line x1="${left}" x2="${lineEnd}" y1="${yy}" y2="${yy}" stroke="#ECE5FA"/>`);
         parts.push(`<text x="${left - 8}" y="${yy + 4}" text-anchor="end" font-size="12" fill="#4A4270">` +
             `${core.round2(v)}</text>`);
     }
@@ -161,10 +169,10 @@ function dendrogram (m) {
     // 切線與群的標示
     if (cut) {
         const cy = y(cut.height);
-        parts.push(`<line x1="${left}" x2="${W - 70}" y1="${cy}" y2="${cy}" stroke="#E03131" stroke-width="2" ` +
+        parts.push(`<line x1="${left}" x2="${lineEnd}" y1="${cy}" y2="${cy}" stroke="#E03131" stroke-width="2" ` +
             `stroke-dasharray="8 5"/>`);
-        parts.push(`<text x="${W - 66}" y="${cy + 5}" font-size="13" font-weight="700" fill="#E03131">` +
-            `${esc(f('view_cut', {k: cut.k}))}</text>`);
+        parts.push(`<text x="${lineEnd + 4}" y="${cy + 5}" font-size="13" font-weight="700" fill="#E03131">` +
+            `${esc(cutText)}</text>`);
         const by = base + 12 + nameH;
         let k = 0;
         cut.groups.forEach((g, gi) => {
