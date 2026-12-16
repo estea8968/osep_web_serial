@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
- * 範例訓練資料
+ * 範例訓練資料（textBayes、textKNN 共用）。修改句子時，sample-sheet.js 的 Google 試算表要同步更新
  * - scam 防詐簡訊（詐騙／正常，30 則）：前 10 則是 116 年度新北市貓咪盃 國中生活 AI 互動組初賽題目
  *   「智慧防詐訊息偵測員」的訓練簡訊，後 20 則是本擴充功能自己寫的
  * - mood 心情（開心／難過／生氣，24 句）：本擴充功能自己寫的
@@ -171,7 +171,7 @@ const MOOD_EN = {
     ]
 };
 
-const SAMPLES = ['scam', 'mood'];
+const SAMPLES = ['mood', 'scam'];
 
 const copy = s => ({labels: s.labels.slice(), data: s.rows.map(r => ({text: r[0], label: s.labels[r[1]]}))});
 

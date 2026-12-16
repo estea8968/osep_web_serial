@@ -6,7 +6,8 @@
  * 依「KNN文字分類擴充功能積木一覽表（國小版）」（2026-12-11）製作。
  * 找出和新句子最像的 K 句話，看它們大多是哪一類，就猜是那一類。
  * 流程與決策樹、單純貝氏一致：載入資料 → 設定 → 訓練 → 預測。
- * - 資料：「讀取的 Google 資料」、CSV 文字或試算表共用連結（連結要連網讀 CSV）；句子第一欄、類別第二欄
+ * - 2026-12-17 依「單純貝氏與 KNN 擴充功能積木統一修改清單」和 textBayes 統一積木文字與順序
+ * - 資料：內建範例、「讀取的 Google 資料」、CSV 文字或試算表共用連結（連結要連網讀 CSV）
  * - 計算：knn-core.js（純計算，可在 Node 測）；鄰居表：knn-view.js（新視窗，被擋住時本頁浮動視窗）
  * - 錯誤時回報積木回傳提示文字；堆疊積木把提示寫進「分類器狀態」
  *
@@ -18,6 +19,9 @@ const formatMessage = require('format-message');
 const msg = require('./translation');
 const core = require('./knn-core');
 const view = require('./knn-view');
+// 範例句子和範例試算表與 textBayes 共用，兩個擴充功能才能比較
+const samples = require('../scratch3_textBayes/samples');
+const sampleSheet = require('../scratch3_textBayes/sample-sheet');
 
 // 原創圖示：綠底、中間一個新點，連到附近的三個點
 const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
@@ -45,7 +49,7 @@ const str = v => String(v === undefined || v === null ? '' : v);
 class Scratch3TextKNN {
     /**
      * @param {Runtime} runtime
-     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch}
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch, sheets: 取代 SHEETS}
      */
     constructor (runtime, deps = {}) {
         this.runtime = runtime;
@@ -53,6 +57,7 @@ class Scratch3TextKNN {
         theLocale = this._setLocale();
         this._data = null; // [{text, label}]
         this._skipped = 0;
+        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
@@ -101,12 +106,27 @@ class Scratch3TextKNN {
         const s = k => this._t(k);
         const text = {type: ArgumentType.STRING, defaultValue: s('defText')};
         const label = {type: ArgumentType.STRING, menu: 'labels', defaultValue: this.labelMenu()[0]};
+        const sample = {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'};
         const load = [
+            {opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
+            {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
             {
-                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
+                }
+            },
+            {
+                // 2026-12-17 由 loadFromSheet 取代；留給舊專案用
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'), hideFromPalette: true,
                 arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
             },
             {opcode: 'dataCount', blockType: BlockType.REPORTER, text: s('dataCount')},
+            {opcode: 'labelList', blockType: BlockType.REPORTER, text: s('labelList')},
             {opcode: 'labelCount', blockType: BlockType.REPORTER, text: s('labelCount'), arguments: {LABEL: label}}
         ];
         const words = [
@@ -114,13 +134,7 @@ class Scratch3TextKNN {
                 opcode: 'setSplit', blockType: BlockType.COMMAND, text: s('setSplit'),
                 arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
             },
-            {
-                opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'),
-                arguments: {TEXT: {type: ArgumentType.STRING, defaultValue: s('defWords')}}
-            }
-        ];
-        const train = [
-            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')}
+            {opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'), arguments: {TEXT: text}}
         ];
         const predict = [
             {
@@ -149,8 +163,12 @@ class Scratch3TextKNN {
             color3: '#0F6B5A',
             menuIconURI,
             blockIconURI,
-            blocks: load.concat(['---'], words, ['---'], train, ['---'], predict, ['---'], check),
+            blocks: load.concat(['---'], words, ['---'], predict, ['---'], check),
             menus: {
+                samples: {
+                    acceptReporters: false,
+                    items: samples.SAMPLES.map(v => ({text: s(`sample_${v}`), value: v}))
+                },
                 labels: {acceptReporters: true, items: 'labelMenu'},
                 splits: {
                     acceptReporters: false,
@@ -214,14 +232,11 @@ class Scratch3TextKNN {
 
     /* ---------- 載入資料 ---------- */
 
-    _load (input) {
-        const r = core.parseData(input);
-        if (r.error) {
-            this._setMsg(r.error === 'oneColumn' || r.error === 'noRows' ? `err_${r.error}` : 'err_format');
-            return;
-        }
-        this._data = r.rows;
-        this._skipped = r.skipped;
+    /** 換掉訓練資料（null = 清除），要重新訓練 */
+    _replaceData (rows, skipped) {
+        this._loadId++;
+        this._data = rows;
+        this._skipped = skipped || 0;
         this._model = null;
         this._ver++;
         this._cache = null;
@@ -232,11 +247,57 @@ class Scratch3TextKNN {
         this._refreshToolbox();
     }
 
+    _load (input, textCol, labelCol) {
+        const r = core.parseData(input, textCol, labelCol);
+        if (r.error === 'noColumn') {
+            this._setMsg('err_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
+        }
+        if (r.error) {
+            this._setMsg(r.error === 'oneColumn' || r.error === 'noRows' ? `err_${r.error}` : 'err_format');
+            return;
+        }
+        this._replaceData(r.rows, r.skipped);
+    }
+
+    _sampleName (v) {
+        return samples.SAMPLES.indexOf(str(v)) >= 0 ? str(v) : 'mood';
+    }
+
+    /** 在新分頁開啟範例的 Google 試算表；不改變訓練資料 */
+    openSample (args) {
+        const r = sampleSheet.open({
+            win: this._window(),
+            doc: this._document(),
+            url: sampleSheet.urlOf(this._sampleName(args.SAMPLE), theLocale, this._deps.sheets),
+            text: {blocked: this._t('st_sheetBlocked'), link: this._t('sheetLink'), close: this._t('close')}
+        });
+        if (r === 'opened') this._setMsg(null);
+        else this._setMsg(r === 'blocked' ? 'st_sheetBlocked' : 'st_sheetNone');
+    }
+
+    loadSample (args) {
+        this._replaceData(samples.get(this._sampleName(args.SAMPLE), theLocale).data);
+    }
+
+    clearData () {
+        this._replaceData(null);
+    }
+
+    loadFromSheet (args) {
+        return this._loadFrom(args.DATA, str(args.TEXTCOL), str(args.LABELCOL));
+    }
+
+    /** 舊專案的「設定資料為」：句子第一欄、類別第二欄 */
     setData (args) {
-        const input = args.DATA;
+        return this._loadFrom(args.DATA, '', '');
+    }
+
+    _loadFrom (input, textCol, labelCol) {
+        const id = ++this._loadId;
         const url = typeof input === 'string' ? core.sheetCsvUrl(input) : null;
         if (!url) {
-            this._load(input);
+            this._load(input, textCol, labelCol);
             return;
         }
         const f = this._deps.fetch || (typeof fetch === 'undefined' ? null : fetch);
@@ -253,15 +314,19 @@ class Scratch3TextKNN {
             .then(text => {
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
-                this._load(text);
+                if (id === this._loadId) this._load(text, textCol, labelCol);
             })
             .catch(() => {
-                this._setMsg('err_url');
+                if (id === this._loadId) this._setMsg('err_url');
             });
     }
 
     dataCount () {
         return this._data ? this._data.length : 0;
+    }
+
+    labelList () {
+        return this._labels().join('、');
     }
 
     labelCount (args) {

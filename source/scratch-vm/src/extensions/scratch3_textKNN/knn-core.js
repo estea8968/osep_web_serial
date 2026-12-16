@@ -280,10 +280,11 @@ const parseCsv = text => {
 
 /**
  * 讀入資料：「讀取的 Google 資料」（JSON：[{欄名: 值}]）、二維陣列（第一列是欄名）或 CSV 文字。
- * 句子用第一欄、類別用第二欄；句子或類別空白的列略過。
- * @returns {{rows: [{text, label}], columns, skipped}} 或 {error: 'empty'|'format'|'oneColumn'|'noRows'}
+ * 欄名比對忽略全形半形、大小寫、前後空白；欄名空白時句子用第一欄、類別用第二欄；句子或類別空白的列略過。
+ * @returns {{rows: [{text, label}], columns, skipped}} 或
+ *   {error: 'empty'|'format'|'oneColumn'|'noRows'|'noColumn', name, columns}
  */
-const parseData = input => {
+const parseData = (input, textCol, labelCol) => {
     let list = input;
     if (typeof input === 'number') list = String(input);
     if (typeof list === 'string') {
@@ -297,7 +298,7 @@ const parseData = input => {
     }
     if (list && !Array.isArray(list) && typeof list === 'object') {
         if (Array.isArray(list.data)) list = list.data;
-        else if (typeof list.data === 'string') return parseData(list.data);
+        else if (typeof list.data === 'string') return parseData(list.data, textCol, labelCol);
     }
     if (!Array.isArray(list)) return {error: 'format'};
     let columns = [];
@@ -320,8 +321,13 @@ const parseData = input => {
     columns = columns.filter(c => String(c).trim() !== '');
     if (!records.length) return {error: 'noRows'};
     if (columns.length < 2) return {error: 'oneColumn'};
-    const tc = columns[0];
-    const lc = columns[1];
+    const key = s => norm(s).trim();
+    const pick = (name, i) => (key(name) === '' ? columns[i] : columns.filter(c => key(c) === key(name))[0]);
+    const shown = columns.map(c => String(c).trim());
+    const tc = pick(textCol, 0);
+    if (tc === undefined) return {error: 'noColumn', name: str(textCol).trim(), columns: shown};
+    const lc = pick(labelCol, 1);
+    if (lc === undefined) return {error: 'noColumn', name: str(labelCol).trim(), columns: shown};
     const rows = [];
     let skipped = 0;
     records.forEach(r => {

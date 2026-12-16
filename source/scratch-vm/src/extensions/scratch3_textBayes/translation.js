@@ -7,6 +7,7 @@ module.exports = {
     title: t('Text Classifier (Naive Bayes)', '文字分類（單純貝氏）', '文本分类（朴素贝叶斯）'),
 
     // 積木：訓練資料
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
     loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
     clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
     addExample: t('add training sentence [TEXT] label [LABEL]', '加入訓練句子 [TEXT] 類別 [LABEL]',
@@ -58,21 +59,26 @@ module.exports = {
     prop_label: t('label', '類別', '类别'),
     split_char: t('single characters', '單字', '单字'),
     split_bigram: t('pairs of characters', '兩字一組', '两字一组'),
-    split_both: t('single characters and pairs', '單字和兩字一組', '单字和两字一组'),
+    split_both: t('single characters and pairs', '單字與兩字一組', '单字与两字一组'),
     on: t('on', '開啟', '开启'),
     off: t('off', '關閉', '关闭'),
 
     // 狀態
     st_ready: t('ready: add training sentences', '準備好了：請加入訓練句子', '准备好了：请加入训练句子'),
-    st_sample: t('sample loaded: {n} sentences, {k} labels', '已載入範例：{n} 則句子、{k} 個類別',
-        '已加载示例：{n} 条句子、{k} 个类别'),
+    st_sample: t('sample loaded: {n} sentences, {k} labels, not trained yet', '已載入範例：{n} 則句子、{k} 個類別，尚未訓練',
+        '已加载示例：{n} 条句子、{k} 个类别，尚未训练'),
     st_trained: t('trained on {n} sentences: {k} labels, {v} words', '已用 {n} 則句子訓練：{k} 個類別、{v} 個詞',
         '已用 {n} 条句子训练：{k} 个类别、{v} 个词'),
+    st_added: t('{n} training sentences, not trained yet', '有 {n} 則訓練句子，尚未訓練', '有 {n} 条训练句子，尚未训练'),
+    err_noData: t('Please load or add training data first', '請先載入或加入訓練資料', '请先加载或加入训练数据'),
+    err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
+    err_changed: t('The training data or settings have changed, please train the model again',
+        '訓練資料或設定已改變，請重新訓練模型', '训练数据或设置已改变，请重新训练模型'),
     st_noData: t('no training data yet', '還沒有訓練資料', '还没有训练数据'),
     st_oneLabel: t('only one label "{label}": add sentences of another label', '只有一個類別「{label}」：請加入其他類別的句子',
         '只有一个类别“{label}”：请加入其他类别的句子'),
-    st_sheet: t('loaded {n} training sentences from Google data', '從 Google 資料讀入 {n} 則訓練句子',
-        '从 Google 数据读入 {n} 条训练句子'),
+    st_sheet: t('loaded {n} training sentences from Google data, not trained yet', '從 Google 資料讀入 {n} 則訓練句子，尚未訓練',
+        '从 Google 数据读入 {n} 条训练句子，尚未训练'),
     st_badData: t('Google data is not readable: put the "Google data" block of the Google Sheets extension here',
         'Google 資料格式不對：請放「讀寫 Google 試算表」的「讀取的 Google 資料」積木',
         'Google 数据格式不对：请放“读写 Google 表格”的“读取的 Google 数据”积木'),
@@ -82,6 +88,11 @@ module.exports = {
     st_noWords: t('{label} (probability {p}; no known words, only the share of each label was used)',
         '{label}（機率 {p}；沒有認得的詞，只看各類別的比例）', '{label}（概率 {p}；没有认得的词，只看各类别的比例）'),
     st_accuracy: t('cross-validation: {c} of {n} correct', '交叉驗證：{n} 則猜對 {c} 則', '交叉验证：{n} 条猜对 {c} 条'),
+    st_sheetOpened: t('sample spreadsheet opened in a new tab', '已在新分頁開啟範例試算表', '已在新标签页打开示例表格'),
+    st_sheetBlocked: t('new tab blocked: click the link on the page, or allow pop-ups for this site',
+        '新分頁被擋住了：請點畫面上的連結，或允許此網站開啟彈出視窗', '新标签页被拦截：请点击画面上的链接，或允许此网站打开弹出窗口'),
+    st_sheetNone: t('the sample spreadsheet is not available yet', '範例試算表的連結還沒設定', '示例表格的链接还没有设置'),
+    sheetLink: t('Open the sample spreadsheet', '開啟範例試算表', '打开示例表格'),
     st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示', '弹出窗口被拦截，改在本页显示'),
 
     // 模型表視窗
@@ -116,6 +127,15 @@ module.exports = {
     tbl_no: t('No.', '編號', '编号'),
     tbl_text: t('Sentence', '句子', '句子'),
     tbl_guess: t('Cross-validation guess', '交叉驗證猜的類別', '交叉验证猜的类别'),
+    tbl_allWords: t('All words the model learned ({v})', '模型學到的所有的詞（共 {v} 個）', '模型学到的所有的词（共 {v} 个）'),
+    tbl_allWordsNote: t('How many times each word appears in each label, most frequent first. The label with the most is ' +
+        'highlighted. Words starting with # are keyword features.',
+    '每個詞在各類別出現幾次，總次數多的排前面，出現最多的類別標成黃色。# 開頭的是關鍵字特徵。',
+    '每个词在各类别出现几次，总次数多的排前面，出现最多的类别标成黄色。# 开头的是关键字特征。'),
+    tbl_allWordsMax: t('Only the first {n} words are listed.', '只列出前 {n} 個。', '只列出前 {n} 个。'),
+    tbl_unusedKw: t('Keyword features that never appear in the training sentences (no effect): {w}',
+        '訓練句子裡沒有出現過的關鍵字特徵（沒有作用）：{w}', '训练句子里没有出现过的关键字特征（没有作用）：{w}'),
+    tbl_total: t('Total', '合計', '合计'),
     tbl_none: t('(none)', '（沒有）', '（没有）'),
     close: t('Close', '關閉', '关闭')
 };

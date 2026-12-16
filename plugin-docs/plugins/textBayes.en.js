@@ -19,7 +19,7 @@ OSEP.addText('textBayes', 'en', {
 
 ### Steps
 1. **Training data**: load a sample with [[loadSample]], or read the "sentence" and "label" columns of a Google Sheet with [[loadFromSheet]]
-2. **Splitting into words**: each sentence is split into words automatically. English words are split at spaces and punctuation; Chinese text can be split into single characters, pairs of characters or both ([[setSplit]], pairs by default)
+2. **Splitting into words**: each sentence is split into words automatically. English words are split at spaces and punctuation; Chinese text can be split into single characters, pairs of characters or both ([[setSplit]], both by default)
 3. **Training**: [[train]] counts how many times each word appears in each label
 4. **Classifying**: [[classify]] works out the probability of each label for a new sentence and returns the most likely one; [[reasons]] tells you which words led to that answer
 5. **Checking**: [[accuracy]] measures accuracy with cross-validation, and [[showTable]] opens a model table with the whole calculation
@@ -35,8 +35,8 @@ OSEP.addText('textBayes', 'en', {
 ### Samples
 | Sample | Labels | Sentences | Cross-validation accuracy |
 |---|---|---|---|
-| mood | happy, sad, angry | 24 (8 each) | 0.7083 (English), 0.875 (Chinese, pairs) |
-| scam messages | 詐騙 (scam), 正常 (normal) | 30 | 0.8667 (pairs) |
+| mood | happy, sad, angry | 24 (8 each) | 0.7083 (English), 0.75 (Chinese) |
+| scam messages | 詐騙 (scam), 正常 (normal) | 30 | 0.8 |
 
 The mood sample was written for this plugin; in the English interface it is in English. The scam sample is in Chinese in every language: its first 10 messages come from the "Smart Scam Message Detector" task of the 2027 (ROC year 116) New Taipei City Cat Cup (貓咪盃), the other 20 were written for the plugin.
 
@@ -47,13 +47,19 @@ The mood sample was written for this plugin; in the English interface it is in E
 Plugin author: Andrew Yang. It replaces the earlier "Keyword Risk Detector", which could only sort into two labels and needed hand-made keyword features.`,
 
   groups: [
-    {name: 'Training data', intro: 'First get sentences that already have labels: load a sample or read them from a Google Sheet.'},
+    {name: 'Training data', intro: 'First get sentences that already have labels: load a sample or read them from a Google Sheet. Then train the model.'},
     {name: 'Splitting into words', intro: 'Choose how Chinese sentences are split into words. The choice changes the accuracy, so try each one.'},
-    {name: 'Train and classify', intro: 'Train the model, then use it on new sentences. When the training data or the split changes, the classifying blocks retrain by themselves.'},
-    {name: 'Display', intro: 'Open the model table to see the calculation, or read the current status.'}
+    {name: 'Classify', intro: 'Use the model on new sentences and open the model table to see the calculation. Run [[train]] first, and again whenever the training data or settings change.'},
+    {name: 'Check the model', intro: 'Read the current status, or measure accuracy with cross-validation.'}
   ],
 
   blocks: {
+    openSample: {
+      summary: 'Open the sample data as a Google Sheet in a new tab.',
+      detail: 'See which sentences are in the sample. In Google Sheets, use File → Make a copy to turn it into your own data and read it with [[loadFromSheet]]. The sheet has the same sentences as [[loadSample]].\n\nIt only opens the sheet: no data is loaded and the current training data does not change.',
+      tips: 'If the browser blocks the new tab, a link you can click appears on the page.',
+      args: {SAMPLE: 'Which sample to open.'}
+    },
     loadSample: {
       summary: 'Load built-in sample training data.',
       detail: `Replaces all current training data.
@@ -96,6 +102,10 @@ First read the sheet with "get data from Google Sheet URL [ ]" (share the sheet 
     },
     labelList: {summary: 'All labels in the training data.', returns: 'Text joined with 「、」, e.g. "happy、sad、angry".', detail: 'In the order each label first appears.'},
     labelCount: {summary: 'How many training sentences have a label.', returns: 'A number; 0 if the label does not exist.', args: {LABEL: 'The label. The menu lists the labels in the training data; a variable or typed text also works.'}},
+    addExample: {summary: 'Add one training sentence and its label.', detail: 'Nothing is added if the sentence or the label is empty.', args: {TEXT: 'The training sentence.', LABEL: 'The label of this sentence.'}},
+    setAuto: {summary: 'Turn automatic word splitting on or off.', detail: 'Normally keep it on. When it is off, sentences are not split into words and only keyword features are used; without keyword features there are no words to judge by.', args: {ONOFF: 'On or off.'}},
+    addKeyword: {summary: 'Add a keyword feature.', detail: 'A sentence that contains any of the keywords gets one extra feature word, "#name".', args: {NAME: 'The name of the feature.', KEYWORDS: 'Keywords separated by 「、」, commas or semicolons.'}},
+    clearKeywords: {summary: 'Remove all keyword features.'},
     setSplit: {
       summary: 'Set how Chinese sentences are split into words.',
       detail: `For 「今天好開心」 ("so happy today"):
@@ -103,8 +113,8 @@ First read the sheet with "get data from Google Sheet URL [ ]" (share the sheet 
 | Split | Words |
 |---|---|
 | single characters | 今、天、好、開、心 |
-| pairs of characters (default) | 今天、天好、好開、開心 |
-| single characters and pairs | both of the above |
+| pairs of characters | 今天、天好、好開、開心 |
+| single characters and pairs (default) | both of the above |
 
 English words and numbers are always whole words and are not affected. Chinese has no spaces between words, so this setting decides what counts as a "word".
 
@@ -120,19 +130,19 @@ Which one is better depends on the data: the Chinese mood sample is most accurat
     train: {
       summary: 'Train the model on the current training data.',
       detail: 'Counts how many times each word appears in each label. Afterwards [[getStatus]] is "trained on 24 sentences: 3 labels, 107 words" (English mood sample). With only one label nothing can be classified, and the status asks for sentences of another label.',
-      tips: 'The classifying blocks retrain when the data or settings change; this block makes the steps clear in your program and refreshes the model table.'
+      tips: 'Loading data does not train the model: run this block after loading. Run it again after changing the training data, the split or the keyword features; otherwise the classifying blocks say "The training data or settings have changed, please train the model again".'
     },
     classify: {
-      summary: 'The most likely label of a sentence.', returns: 'A label; empty if there is no training data.',
+      summary: 'The most likely label of a sentence.', returns: 'A label; "Please train the model first" if the model has not been trained.',
       detail: 'Returns the label with the highest probability. If none of the words are in the training data, only the share of each label can be used, and the status says "no known words". The example below says "happy".',
       args: {TEXT: 'The sentence to judge.'},
-      example: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}}, say({use: 'classify', args: {TEXT: 'I am so happy today'}}, 2)]
+      example: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}}, {use: 'train'}, say({use: 'classify', args: {TEXT: 'I am so happy today'}}, 2)]
     },
     probability: {
       detail: 'The example below says 0.847.',
       summary: 'The probability that a sentence has a label.', returns: 'A number from 0 to 1, up to 4 decimals; the probabilities of all labels add up to 1.',
       args: {TEXT: 'The sentence to judge.', LABEL: 'The label.'},
-      example: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}}, say({use: 'probability', args: {TEXT: 'Stop it, I am so angry', LABEL: {v: 'angry', menu: true}}}, 2)]
+      example: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}}, {use: 'train'}, say({use: 'probability', args: {TEXT: 'Stop it, I am so angry', LABEL: {v: 'angry', menu: true}}}, 2)]
     },
     confidence: {summary: 'The probability of the label the sentence was classified as.', returns: 'A number from 0 to 1.', detail: 'The same as [[probability]] with the label from [[classify]]. With two labels it is at least 0.5, with three at least about 0.33. Closer to 1 means more certain.', args: {TEXT: 'The sentence to judge.'}},
     isLabel: {summary: 'Whether a sentence is classified as a label.', returns: 'True or false.', detail: 'Can go straight into an "if" block.', args: {TEXT: 'The sentence to judge.', LABEL: 'The label.'}},
@@ -155,7 +165,7 @@ Which one is better depends on the data: the Chinese mood sample is most accurat
 | mood (Chinese) | 0.6667 | 0.875 | 0.75 |
 | scam messages | 0.7333 | 0.8667 | 0.8 |
 
-The status says "cross-validation: 21 of 24 correct", and the model table shows what each label was guessed as.`,
+The status says "cross-validation: 17 of 24 correct" (English mood sample), and the model table shows what each label was guessed as.`,
       tips: 'With many sentences this takes longer, because the model is retrained once per sentence.'
     },
     showTable: {
@@ -167,6 +177,7 @@ The status says "cross-validation: 21 of 24 correct", and the model table shows 
 - the last classified sentence: how often each word appears in each label, the probability of each label, and skipped words
 - the cross-validation result table (what each label was guessed as)
 - all training sentences with the cross-validation guess, wrong guesses in red
+- all words the model learned, with how often each appears in each label (up to 2000); keyword features that never appear in the training sentences, and so have no effect, are listed too
 
 While the window is open it updates when the data changes or a new sentence is classified. If the browser blocks pop-ups, a floating window opens on the OSEP page instead. With more than 300 training sentences, run [[accuracy]] first to see cross-validation in the table.`
     },
@@ -176,16 +187,21 @@ While the window is open it updates when the data changes or a new sentence is c
       detail: `| Status | When |
 |---|---|
 | ready: add training sentences | At the start |
-| sample loaded: 24 sentences, 3 labels | [[loadSample]] |
-| loaded 48 training sentences from Google data | [[loadFromSheet]] succeeded |
+| sample loaded: 24 sentences, 3 labels, not trained yet | [[loadSample]] |
+| loaded 48 training sentences from Google data, not trained yet | [[loadFromSheet]] succeeded |
 | Google data is not readable: put the "Google data" block of the Google Sheets extension here | [[loadFromSheet]] got something else |
 | Google data has no column "sentence" (columns: …) | Wrong column name |
 | trained on 24 sentences: 3 labels, 107 words | [[train]] |
-| no training data yet | Training or classifying without sentences |
+| no training data yet | [[clearData]] |
+| Please load or add training data first | Training or classifying without sentences |
+| Please train the model first | Classifying before [[train]] |
+| The training data or settings have changed, please train the model again | Data or settings changed after training |
 | only one label "happy": add sentences of another label | Only one label |
 | happy (probability 0.7069) | After classifying |
 | happy (probability 0.3333; no known words, only the share of each label was used) | None of the words were seen before |
 | cross-validation: 17 of 24 correct | [[accuracy]] |
+| sample spreadsheet opened in a new tab | [[openSample]] |
+| new tab blocked: click the link on the page, or allow pop-ups for this site | [[openSample]] could not open a tab |
 | pop-up blocked: showing the table on this page | [[showTable]] could not open a window |`
     }
   },
@@ -207,7 +223,7 @@ While the window is open it updates when the data changes or a new sentence is c
     {
       title: 'Probability of each label',
       intro: 'For one sentence, say its words and the probability of each of the three labels, then open the model table to see how it was calculated.',
-      script: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}},
+      script: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}}, {use: 'train'},
         {t: 'ask [Q] and wait', cat: 'sensing', args: {Q: 'Type a sentence'}},
         say(joins('Words: ', {use: 'wordsOf', args: {TEXT: ANS}}), 3),
         say(joins('happy ', {use: 'probability', args: {TEXT: ANS, LABEL: {v: 'happy', menu: true}}}), 2),
@@ -221,9 +237,9 @@ While the window is open it updates when the data changes or a new sentence is c
       title: 'Compare the ways of splitting',
       intro: 'Use three ways of splitting on the same data and see which one gets the best cross-validation accuracy.',
       script: [FLAG, {use: 'loadSample', args: {SAMPLE: MOOD}},
-        {use: 'setSplit', args: {SPLIT: {v: 'single characters', menu: true}}}, say(joins('single: ', {use: 'accuracy'}), 2),
-        {use: 'setSplit', args: {SPLIT: {v: 'pairs of characters', menu: true}}}, say(joins('pairs: ', {use: 'accuracy'}), 2),
-        {use: 'setSplit', args: {SPLIT: {v: 'single characters and pairs', menu: true}}}, say(joins('both: ', {use: 'accuracy'}), 2),
+        {use: 'setSplit', args: {SPLIT: {v: 'single characters', menu: true}}}, {use: 'train'}, say(joins('single: ', {use: 'accuracy'}), 2),
+        {use: 'setSplit', args: {SPLIT: {v: 'pairs of characters', menu: true}}}, {use: 'train'}, say(joins('pairs: ', {use: 'accuracy'}), 2),
+        {use: 'setSplit', args: {SPLIT: {v: 'single characters and pairs', menu: true}}}, {use: 'train'}, say(joins('both: ', {use: 'accuracy'}), 2),
         say(joins('Typical angry words: ', {use: 'topWords', args: {LABEL: {v: 'angry', menu: true}, N: {num: '5'}}}), 3)
       ],
       explain: 'The English mood sample gives 0.7083 three times, because the split only affects Chinese. Switch to the Chinese interface (or the scam sample) to see a difference: Chinese mood 0.6667, 0.875, 0.75; scam messages 0.7333, 0.8667, 0.8.'
@@ -238,7 +254,7 @@ While the window is open it updates when the data changes or a new sentence is c
         say(joins('Labels: ', {use: 'labelList'}, ', ', {use: 'dataCount'}, ' sentences'), 3),
         say(joins('Accuracy: ', {use: 'accuracy'}), 2), {use: 'showTable'}
       ],
-      explain: 'Add the Google Sheets plugin as well and replace the URL with your own sheet (shared so anyone with the link can view). With 12 school messages for each of sports / food / tech / weather, the sprite says "loaded 48 training sentences from Google data". Any label names work; the label menu lists the labels from the sheet.'
+      explain: 'Add the Google Sheets plugin as well and replace the URL with your own sheet (shared so anyone with the link can view). With 12 school messages for each of sports / food / tech / weather, the sprite says "trained on 48 sentences: 4 labels, … words" after training. Any label names work; the label menu lists the labels from the sheet.'
     }
   ],
 
@@ -255,7 +271,8 @@ While the window is open it updates when the data changes or a new sentence is c
 
   changelog: [
     {date: '2026-12-10', text: 'Plugin created (samples, Google data, splitting, keyword features, classifying, cross-validation, model table)'},
-    {date: '2026-12-13', text: 'Hid add training sentence, find words automatically, add keyword feature and clear keyword features; documentation page added'}
+    {date: '2026-12-13', text: 'Hid add training sentence, find words automatically, add keyword feature and clear keyword features; documentation page added'},
+    {date: '2026-12-17', text: 'Block text and order unified with Text Classifier (KNN); open sample data added; the default split is now single characters and pairs; add training sentence, find words automatically, add keyword feature and clear keyword features are shown again; the model table lists all words the model learned; the model is no longer trained automatically: run the train model block first'}
   ]
 });
 })();

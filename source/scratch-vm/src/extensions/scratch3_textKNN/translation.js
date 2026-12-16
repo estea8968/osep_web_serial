@@ -7,18 +7,26 @@ module.exports = {
     title: t('Text Classifier (KNN)', '文字分類（KNN）', '文本分类（KNN）'),
 
     // 積木：載入資料
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
+    loadFromSheet: t('load training data from Google data [DATA] sentence column [TEXTCOL] label column [LABELCOL]',
+        '從 Google 資料 [DATA] 讀入訓練資料，句子欄 [TEXTCOL] 類別欄 [LABELCOL]',
+        '从 Google 数据 [DATA] 读入训练数据，句子列 [TEXTCOL] 类别列 [LABELCOL]'),
+    // 隱藏的舊積木
     setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
-    dataCount: t('number of sentences', '資料筆數', '数据条数'),
-    labelCount: t('number of sentences in class [LABEL]', '類別 [LABEL] 有幾筆', '类别 [LABEL] 有几条'),
+    dataCount: t('number of training sentences', '訓練句子數量', '训练句子数量'),
+    labelList: t('all labels', '所有類別', '所有类别'),
+    labelCount: t('number of sentences labelled [LABEL]', '類別 [LABEL] 的句子數量', '类别 [LABEL] 的句子数量'),
 
     // 積木：文字處理
     setSplit: t('split Chinese text into [SPLIT]', '中文切詞方式設為 [SPLIT]', '中文切词方式设为 [SPLIT]'),
-    wordsOf: t('words of [TEXT]', '切詞結果 [TEXT]', '切词结果 [TEXT]'),
+    wordsOf: t('words of [TEXT]', '[TEXT] 的詞', '[TEXT] 的词'),
 
     // 積木：訓練與預測
     train: t('train model', '訓練模型', '训练模型'),
     setK: t('set K to [K]', '設定 K 為 [K]', '设置 K 为 [K]'),
-    classify: t('class of [TEXT]', '[TEXT] 的類別', '[TEXT] 的类别'),
+    classify: t('label of [TEXT]', '[TEXT] 的類別', '[TEXT] 的类别'),
     isLabel: t('[TEXT] is [LABEL]?', '[TEXT] 是 [LABEL]？', '[TEXT] 是 [LABEL]？'),
     confidence: t('confidence for [TEXT]', '[TEXT] 的信心', '[TEXT] 的置信度'),
     reasons: t('nearest sentences to [TEXT]', '[TEXT] 的判斷依據', '[TEXT] 的判断依据'),
@@ -31,8 +39,11 @@ module.exports = {
 
     // 預設值、選單
     defText: t('I am so happy today', '今天好開心', '今天好开心'),
-    defWords: t('I am so angry', '氣死我了', '气死我了'),
     defLabels: t('happy, sad', '開心、難過', '开心、难过'),
+    colText: t('sentence', '句子', '句子'),
+    colLabel: t('label', '類別', '类别'),
+    sample_mood: t('mood (happy / sad / angry)', '心情（開心／難過／生氣）', '心情（开心/难过/生气）'),
+    sample_scam: t('scam messages (scam / normal)', '防詐簡訊（詐騙／正常）', '防诈骗短信（诈骗/正常）'),
     split_char: t('single characters', '單字', '单字'),
     split_bigram: t('pairs of characters', '兩字一組', '两字一组'),
     split_both: t('single characters and pairs', '單字與兩字一組', '单字与两字一组'),
@@ -47,6 +58,10 @@ module.exports = {
     st_trained: t('Trained: {n} sentences, {c} classes, K = {k}', '已訓練：{n} 句、{c} 類、K = {k}',
         '已训练：{n} 句、{c} 类、K = {k}'),
     st_loading: t('Loading the spreadsheet…', '正在讀取試算表…', '正在读取电子表格…'),
+    st_sheetBlocked: t('new tab blocked: click the link on the page, or allow pop-ups for this site',
+        '新分頁被擋住了：請點畫面上的連結，或允許此網站開啟彈出視窗', '新标签页被拦截：请点击画面上的链接，或允许此网站打开弹出窗口'),
+    st_sheetNone: t('the sample spreadsheet is not available yet', '範例試算表的連結還沒設定', '示例表格的链接还没有设置'),
+    sheetLink: t('Open the sample spreadsheet', '開啟範例試算表', '打开示例表格'),
     st_skipped: t(' ({s} rows with a blank sentence or class were skipped)', '（略過 {s} 列句子或類別空白的資料）',
         '（略过 {s} 行句子或类别空白的数据）'),
     st_big: t(' (more than 500 sentences: predicting may be slow)', '（超過 500 句，預測可能會變慢）',
@@ -71,6 +86,8 @@ module.exports = {
         '读不懂数据：请放 Google 数据、CSV 文字或电子表格共享链接'),
     err_oneColumn: t('The data needs two columns: sentence and class', '資料要有兩欄：句子、類別',
         '数据要有两列：句子、类别'),
+    err_noColumn: t('The data has no column "{name}" (columns: {cols})', '資料裡沒有「{name}」欄（有：{cols}）',
+        '数据里没有“{name}”列（有：{cols}）'),
     err_noRows: t('The data has no sentences with a class', '資料裡沒有句子和類別都有填的列',
         '数据里没有句子和类别都有填的行'),
     err_url: t('Cannot read the spreadsheet: set sharing to "Anyone with the link can view"',

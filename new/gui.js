@@ -91383,6 +91383,7 @@ const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/
 const core = __webpack_require__(/*! ./bayes-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/bayes-core.js");
 const view = __webpack_require__(/*! ./bayes-view */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/bayes-view.js");
 const samples = __webpack_require__(/*! ./samples */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/samples.js");
+const sampleSheet = __webpack_require__(/*! ./sample-sheet */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/sample-sheet.js");
 
 // 原創圖示：藍底、兩個對話框分到兩個盒子
 const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
@@ -91406,7 +91407,7 @@ let theLocale = 'en';
 class Scratch3TextBayes {
     /**
      * @param {Runtime} runtime
-     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document}
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, sheets: 取代 SHEETS}
      */
     constructor (runtime, deps = {}) {
         this.runtime = runtime;
@@ -91416,7 +91417,8 @@ class Scratch3TextBayes {
         this._split = core.DEFAULT_SPLIT;
         this._auto = true;
         this._keywords = []; // [{name, keywords: []}]
-        this._model = null; // 快取；null = 要重新訓練
+        this._model = null; // 「訓練模型」訓練出來的模型；null = 還沒訓練或要重新訓練
+        this._stale = false; // 訓練過，之後資料或設定又改了
         this._cv = null; // 交叉驗證快取
         this._last = null; // 最後分類的句子
         this._win = null;
@@ -91466,12 +91468,17 @@ class Scratch3TextBayes {
         const label = {type: ArgumentType.STRING, menu: 'labels', defaultValue: this._firstLabel()};
         const data = [
             {
+                opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'),
+                arguments: {SAMPLE: {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'}}
+            },
+            {
                 opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'),
                 arguments: {SAMPLE: {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'}}
             },
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
             {
-                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'), hideFromPalette: true,
+                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'),
                 arguments: {TEXT: text, LABEL: label}
             },
             {
@@ -91499,21 +91506,20 @@ class Scratch3TextBayes {
                 arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
             },
             {
-                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'), hideFromPalette: true,
+                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'),
                 arguments: {ONOFF: {type: ArgumentType.STRING, menu: 'onoff', defaultValue: 'on'}}
             },
             {
-                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'), hideFromPalette: true,
+                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'),
                 arguments: {
                     NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
                     KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
                 }
             },
-            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords'), hideFromPalette: true},
+            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords')},
             {opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'), arguments: {TEXT: text}}
         ];
         const classify = [
-            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'classify', blockType: BlockType.REPORTER, text: s('classify'), arguments: {TEXT: text}},
             {
                 opcode: 'probability', blockType: BlockType.REPORTER, text: s('probability'),
@@ -91529,12 +91535,12 @@ class Scratch3TextBayes {
                 opcode: 'topWords', blockType: BlockType.REPORTER, text: s('topWords'),
                 arguments: {LABEL: label, N: {type: ArgumentType.NUMBER, defaultValue: 5}}
             },
-            {opcode: 'accuracy', blockType: BlockType.REPORTER, text: s('accuracy')}
-        ];
-        const show = [
             {opcode: 'showTable', blockType: BlockType.COMMAND, text: s('showTable')},
-            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')},
-            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')}
+            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')}
+        ];
+        const check = [
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')},
+            {opcode: 'accuracy', blockType: BlockType.REPORTER, text: s('accuracy')}
         ];
         return {
             id: 'textBayes',
@@ -91544,7 +91550,7 @@ class Scratch3TextBayes {
             color3: '#244F8C',
             menuIconURI,
             blockIconURI,
-            blocks: data.concat(['---'], features, ['---'], classify, ['---'], show),
+            blocks: data.concat(['---'], features, ['---'], classify, ['---'], check),
             menus: {
                 samples: {
                     acceptReporters: false,
@@ -91589,17 +91595,36 @@ class Scratch3TextBayes {
         return {split: this._split, auto: this._auto, keywords: this._keywords};
     }
 
-    /** 訓練資料或設定改變：模型要重新訓練 */
-    _changed () {
+    /**
+     * 訓練資料或設定改變：要再執行「訓練模型」才能分類（和文字分類 KNN 相同，不會自動訓練）
+     * @param {boolean} [replaced] 整份資料換掉（載入、清除）
+     */
+    _changed (replaced) {
+        if (replaced) {
+            this._stale = false;
+        } else if (this._model) {
+            this._stale = true;
+            this._setStatus('err_changed');
+        }
         this._model = null;
         this._cv = null;
         this._last = null;
         this._render();
     }
 
-    _getModel () {
-        if (!this._model) this._model = core.train(this._data, this._opt());
-        return this._model;
+    /** 模型能不能用；不能用回傳錯誤訊息的 key */
+    _modelError () {
+        if (!this._data.length) return 'err_noData';
+        if (!this._model) return this._stale ? 'err_changed' : 'err_noModel';
+        return '';
+    }
+
+    /** 模型不能用時更新狀態並回傳錯誤文字；可以用時回傳空字串 */
+    _checkModel () {
+        const err = this._modelError();
+        if (!err) return '';
+        this._setStatus(err);
+        return this._t(err);
     }
 
     _getCv () {
@@ -91607,14 +91632,10 @@ class Scratch3TextBayes {
         return this._cv;
     }
 
-    /** 分類一句話；記成最後分類的句子並更新狀態。沒有訓練資料時回傳 null */
+    /** 分類一句話；記成最後分類的句子並更新狀態。要先用 _checkModel 確認模型可以用 */
     _classify (text) {
         const t = String(text === undefined || text === null ? '' : text);
-        const model = this._getModel();
-        if (!model.n) {
-            this._setStatus('st_noData');
-            return null;
-        }
+        const model = this._model;
         const r = core.classify(model, t, this._opt());
         const same = this._last && this._last.text === t;
         this._last = {text: t, result: r};
@@ -91633,18 +91654,30 @@ class Scratch3TextBayes {
 
     /* ---------- 訓練資料 ---------- */
 
+    /** 在新分頁開啟範例的 Google 試算表；不改變訓練資料 */
+    openSample (args) {
+        const name = samples.SAMPLES.indexOf(String(args.SAMPLE)) >= 0 ? String(args.SAMPLE) : 'mood';
+        const r = sampleSheet.open({
+            win: this._window(),
+            doc: this._document(),
+            url: sampleSheet.urlOf(name, theLocale, this._deps.sheets),
+            text: {blocked: this._t('st_sheetBlocked'), link: this._t('sheetLink'), close: this._t('close')}
+        });
+        this._setStatus({opened: 'st_sheetOpened', blocked: 'st_sheetBlocked', none: 'st_sheetNone'}[r]);
+    }
+
     loadSample (args) {
         const name = samples.SAMPLES.indexOf(String(args.SAMPLE)) >= 0 ? String(args.SAMPLE) : 'mood';
         const s = samples.get(name, theLocale);
         this._data = s.data;
-        this._changed();
+        this._changed(true);
         this._setStatus('st_sample', {n: s.data.length, k: s.labels.length});
         this._refreshToolbox();
     }
 
     clearData () {
         this._data = [];
-        this._changed();
+        this._changed(true);
         this._setStatus('st_noData');
         this._refreshToolbox();
     }
@@ -91656,6 +91689,7 @@ class Scratch3TextBayes {
         const isNew = !this._findLabel(label);
         this._data.push({text, label});
         this._changed();
+        if (!this._stale) this._setStatus('st_added', {n: this._data.length});
         if (isNew) this._refreshToolbox();
     }
 
@@ -91670,7 +91704,7 @@ class Scratch3TextBayes {
             return;
         }
         this._data = r.rows.filter(d => d.label);
-        this._changed();
+        this._changed(true);
         this._setStatus('st_sheet', {n: this._data.length});
         this._refreshToolbox();
     }
@@ -91700,15 +91734,19 @@ class Scratch3TextBayes {
     setSplit (args) {
         const v = String(args.SPLIT === undefined ? '' : args.SPLIT).trim();
         // 也接受選單上的文字
-        const m = core.SPLITS.filter(x => x === v || this._t(`split_${x}`) === v)[0];
-        if (!m) return;
+        // 「單字和兩字一組」是 2026-12-17 以前的文字
+        const old = v === '單字和兩字一組' || v === '单字和两字一组';
+        const m = old ? 'both' : core.SPLITS.filter(x => x === v || this._t(`split_${x}`) === v)[0];
+        if (!m || m === this._split) return;
         this._split = m;
         this._changed();
     }
 
     setAuto (args) {
         const v = String(args.ONOFF === undefined ? '' : args.ONOFF).trim();
-        this._auto = !(v === 'off' || v === this._t('off'));
+        const auto = !(v === 'off' || v === this._t('off'));
+        if (auto === this._auto) return;
+        this._auto = auto;
         this._changed();
     }
 
@@ -91723,6 +91761,7 @@ class Scratch3TextBayes {
     }
 
     clearKeywords () {
+        if (!this._keywords.length) return;
         this._keywords = [];
         this._changed();
     }
@@ -91734,56 +91773,63 @@ class Scratch3TextBayes {
     /* ---------- 訓練與分類 ---------- */
 
     train () {
-        this._model = null;
+        if (!this._data.length) {
+            this._setStatus('err_noData');
+            return;
+        }
+        this._model = core.train(this._data, this._opt());
+        this._stale = false;
         this._cv = null;
-        const model = this._getModel();
-        if (!model.n) this._setStatus('st_noData');
-        else if (model.labels.length < 2) this._setStatus('st_oneLabel', {label: model.labels[0]});
+        this._last = null;
+        const model = this._model;
+        if (model.labels.length < 2) this._setStatus('st_oneLabel', {label: model.labels[0]});
         else this._setStatus('st_trained', {n: model.n, k: model.labels.length, v: model.vocab.length});
         this._render();
     }
 
     classify (args) {
-        const r = this._classify(args.TEXT);
-        return r ? r.label : '';
+        return this._checkModel() || this._classify(args.TEXT).label;
     }
 
     probability (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const r = this._classify(args.TEXT);
         const l = this._findLabel(args.LABEL);
-        if (!r || l === undefined) return 0;
+        if (l === undefined) return 0;
         return core.round4(r.probs[l] || 0);
     }
 
     confidence (args) {
-        const r = this._classify(args.TEXT);
-        return r ? core.round4(r.prob) : 0;
+        return this._checkModel() || core.round4(this._classify(args.TEXT).prob);
     }
 
     isLabel (args) {
-        const r = this._classify(args.TEXT);
-        return !!r && core.sameLabel(r.label, args.LABEL);
+        return !this._checkModel() && core.sameLabel(this._classify(args.TEXT).label, args.LABEL);
     }
 
     reasons (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const r = this._classify(args.TEXT);
-        if (!r) return '';
-        return core.reasons(this._getModel(), r.tokens, r.label, 3).map(x => x.word).join('、');
+        return core.reasons(this._model, r.tokens, r.label, 3).map(x => x.word).join('、');
     }
 
     topWords (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const l = this._findLabel(args.LABEL);
         if (l === undefined) return '';
         const n = Math.max(1, Math.min(50, Math.floor(Number(args.N)) || 5));
-        return core.topWords(this._getModel(), l, n).map(x => x.word).join('、');
+        return core.topWords(this._model, l, n).map(x => x.word).join('、');
     }
 
     accuracy () {
+        const err = this._checkModel();
+        if (err) return err;
         const cv = this._getCv();
         if (!cv.n) {
-            const model = this._getModel();
-            if (!model.n) this._setStatus('st_noData');
-            else this._setStatus('st_oneLabel', {label: model.labels[0]});
+            this._setStatus('st_oneLabel', {label: this._model.labels[0]});
             return '';
         }
         this._setStatus('st_accuracy', {c: cv.correct, n: cv.n});
@@ -91798,13 +91844,15 @@ class Scratch3TextBayes {
     /* ---------- 模型表 ---------- */
 
     _html () {
-        const model = this._getModel();
+        const err = this._modelError();
+        const model = this._model || core.train([], this._opt()); // 還沒訓練：空的模型
         // 句子太多時交叉驗證很慢：超過 300 則只在算過正確率（有快取）時才顯示
-        const cv = this._cv || (this._data.length <= 300 ? this._getCv() : null);
+        const cv = err ? null : this._cv || (this._data.length <= 300 ? this._getCv() : null);
         return view.html({
             t: k => this._t(k),
             f: (k, p) => this._fmt(k, p),
             model,
+            notice: err ? this._t(err) : '',
             settings: {
                 split: this._t(`split_${this._split}`),
                 auto: this._t(this._auto ? 'on' : 'off'),
@@ -91933,7 +91981,7 @@ module.exports = Scratch3TextBayes;
 'use strict';
 
 const SPLITS = ['char', 'bigram', 'both'];
-const DEFAULT_SPLIT = 'bigram';
+const DEFAULT_SPLIT = 'both';
 
 /** 比對用：全形轉半形（NFKC）、英文轉小寫 */
 const norm = s => {
@@ -92151,6 +92199,15 @@ const topWords = (model, label, max) => {
 };
 
 /**
+ * 模型裡所有的詞和在各類別出現的次數，依總次數由多到少（同次數照第一次出現的順序）
+ * @returns {Array<{word, counts: number[], total: number}>}；counts 的順序同 model.labels
+ */
+const allWords = model => model.vocab.map((word, i) => {
+    const counts = model.labels.map(l => model.counts[l][word] || 0);
+    return {word, i, counts, total: counts.reduce((a, c) => a + c, 0)};
+}).sort((a, b) => (b.total - a.total) || (a.i - b.i));
+
+/**
  * 留一法交叉驗證
  * @returns {{n, correct, accuracy, rows: [{text, label, guess, prob}]}}；少於 2 句或只有 1 類時 n = 0
  */
@@ -92225,7 +92282,7 @@ const parseSheetData = (raw, textCol, labelCol) => {
 
 module.exports = {
     SPLITS, DEFAULT_SPLIT, norm, toSplit, autoTokens, parseKeywords, containsAny, featureToken, tokenize,
-    sameLabel, labelsOf, train, logLik, classify, reasons, topWords, crossValidate, round4, parseSheetData
+    sameLabel, labelsOf, train, logLik, classify, reasons, topWords, allWords, crossValidate, round4, parseSheetData
 };
 
 
@@ -92239,7 +92296,7 @@ module.exports = {
 // SPDX-License-Identifier: BSD-3-Clause
 /**
  * 單純貝氏模型表：產生一頁 HTML（在新視窗或本頁浮動視窗顯示）
- * m = {t(key), f(key, params), model, settings: {split, auto, keywords}, data: [{text, label}],
+ * m = {t(key), f(key, params), model, notice: 還沒訓練的提示或空字串, settings: {split, auto, keywords}, data: [{text, label}],
  *      cv: crossValidate 的結果, last: {text, result, reasons} 或 null}
  */
 'use strict';
@@ -92263,8 +92320,12 @@ const CSS = [
     'td.n{text-align:center;white-space:nowrap;}',
     'td.best{background:#FFF1C2;font-weight:700;}',
     'tr.bad td{color:#C0262D;}',
+    'div.scroll{max-height:420px;overflow:auto;border:1px solid #CFDCF0;}',
+    'div.scroll th{position:sticky;top:0;}',
     '.big{font-size:18px;font-weight:700;}'
 ].join('');
+
+const MAX_WORDS = 2000; // 「所有的詞」最多列幾個，太多時視窗會很慢
 
 const html = m => {
     const t = m.t;
@@ -92280,6 +92341,8 @@ const html = m => {
     const kw = m.settings.keywords.length ? m.settings.keywords.map(k => k.name).join('、') : t('tbl_none');
     out.push(`<p class="note">${esc(f('tbl_settings', {split: m.settings.split, auto: m.settings.auto,
         kw, v: md.vocab.length}))}</p>`);
+
+    if (m.notice) out.push(`<p class="big">${esc(m.notice)}</p>`);
 
     // 類別
     out.push(`<h2>${esc(t('tbl_labels'))}</h2><table><tr><th>${esc(t('tbl_label'))}</th>`,
@@ -92353,7 +92416,32 @@ const html = m => {
             cv && cv.n ? `<td class="n">${esc(d.guess)}${d.ok ? '' : ' ✗'}</td>` : '', '</tr>');
     });
     if (!rows.length) out.push(`<tr><td colspan="4">${esc(t('tbl_none'))}</td></tr>`);
-    out.push('</table></main></body></html>');
+    out.push('</table>');
+
+    // 所有的詞：每個詞在各類別出現幾次，次數最多的類別標色（每類一樣多時不標）
+    if (labels.length && md.vocab.length) {
+        const words = core.allWords(md);
+        out.push(`<h2>${esc(f('tbl_allWords', {v: words.length}))}</h2>`,
+            `<p class="note">${esc(t('tbl_allWordsNote'))}</p>`);
+        if (words.length > MAX_WORDS) out.push(`<p class="note">${esc(f('tbl_allWordsMax', {n: MAX_WORDS}))}</p>`);
+        const known = {};
+        words.forEach(x => {
+            known[`w:${x.word}`] = true;
+        });
+        const unused = m.settings.keywords.filter(k => !known[`w:#${k.name}`]).map(k => `#${k.name}`);
+        if (unused.length) out.push(`<p class="note">${esc(f('tbl_unusedKw', {w: unused.join('、')}))}</p>`);
+        out.push(`<div class="scroll"><table><tr><th>${esc(t('tbl_word'))}</th>`,
+            labels.map(l => `<th>${esc(f('tbl_times', {label: l}))}</th>`).join(''), `<th>${esc(t('tbl_total'))}</th></tr>`);
+        words.slice(0, MAX_WORDS).forEach(x => {
+            const max = Math.max.apply(null, x.counts);
+            const same = Math.min.apply(null, x.counts) === max;
+            out.push(`<tr><td>${esc(x.word)}</td>`,
+                x.counts.map(c => `<td class="n${c === max && !same ? ' best' : ''}">${c}</td>`).join(''),
+                `<td class="n">${x.total}</td></tr>`);
+        });
+        out.push('</table></div>');
+    }
+    out.push('</main></body></html>');
     return out.join('');
 };
 
@@ -92369,7 +92457,7 @@ module.exports = {html, esc};
 // Copyright (c) 2026 Andrew Yang
 // SPDX-License-Identifier: BSD-3-Clause
 /**
- * 範例訓練資料
+ * 範例訓練資料（textBayes、textKNN 共用）。修改句子時，sample-sheet.js 的 Google 試算表要同步更新
  * - scam 防詐簡訊（詐騙／正常，30 則）：前 10 則是 116 年度新北市貓咪盃 國中生活 AI 互動組初賽題目
  *   「智慧防詐訊息偵測員」的訓練簡訊，後 20 則是本擴充功能自己寫的
  * - mood 心情（開心／難過／生氣，24 句）：本擴充功能自己寫的
@@ -92539,7 +92627,7 @@ const MOOD_EN = {
     ]
 };
 
-const SAMPLES = ['scam', 'mood'];
+const SAMPLES = ['mood', 'scam'];
 
 const copy = s => ({labels: s.labels.slice(), data: s.rows.map(r => ({text: r[0], label: s.labels[r[1]]}))});
 
@@ -92558,6 +92646,104 @@ module.exports = {SAMPLES, get};
 
 /***/ },
 
+/***/ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/sample-sheet.js"
+/*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
+(module, exports, __webpack_require__) {
+
+// Copyright (c) 2026 Andrew Yang
+// SPDX-License-Identifier: BSD-3-Clause
+/**
+ * 「開啟範例資料」：在新分頁開啟範例的 Google 試算表（textBayes、textKNN 共用）
+ *
+ * 每一份試算表的內容要和 samples.js 完全相同；修改範例句子時要同步更新試算表。
+ * 第一列是欄名（句子、類別），共用設成「知道連結的任何人都能檢視」。
+ * 簡體、英文版沒有填網址時用繁體版。
+ */
+'use strict';
+
+const SHEETS = {
+    mood: {
+        'zh-tw': 'https://docs.google.com/spreadsheets/d/1nHT-HempOku8KgLnGTjqJYnLnLRgY2YTdHtcDJ-hyfU/edit?usp=sharing',
+        'zh-cn': '',
+        'en': ''
+    },
+    scam: {
+        'zh-tw': 'https://docs.google.com/spreadsheets/d/1x8ZREfcwcmq_Qj1hJX2fny58XNP0r9QpJiTye1YTe5g/edit?usp=sharing',
+        'zh-cn': ''
+    }
+};
+
+const OVERLAY_ID = 'osep-sample-sheet-overlay';
+
+/** 範例的試算表網址；還沒設定時是空字串 */
+const urlOf = (name, locale, sheets) => {
+    const s = (sheets || SHEETS)[name] || {};
+    return s[locale] || s['zh-tw'] || '';
+};
+
+const removeLink = doc => {
+    const old = doc.getElementById(OVERLAY_ID);
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+};
+
+/** 新分頁被擋住：在畫面上顯示可以點的連結 */
+const showLink = (doc, url, text) => {
+    removeLink(doc);
+    const box = doc.createElement('div');
+    box.id = OVERLAY_ID;
+    box.style.cssText = 'position:fixed;left:50%;top:80px;transform:translateX(-50%);z-index:5001;max-width:80vw;' +
+        'background:#fff;color:#1F2A44;border-radius:12px;padding:16px 20px;font-size:15px;line-height:1.7;' +
+        'box-shadow:0 8px 32px rgba(0,0,0,.35);text-align:center;';
+    const note = doc.createElement('div');
+    note.textContent = text.blocked;
+    const link = doc.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = text.link;
+    link.style.cssText = 'display:inline-block;margin:8px 12px 0 0;font-weight:700;color:#1C5FB8;';
+    link.onclick = () => {
+        setTimeout(() => removeLink(doc), 0);
+    };
+    const btn = doc.createElement('button');
+    btn.textContent = text.close;
+    btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;background:#E6EBF2;color:#1F2A44;';
+    btn.onclick = () => removeLink(doc);
+    box.appendChild(note);
+    box.appendChild(link);
+    box.appendChild(btn);
+    doc.body.appendChild(box);
+};
+
+/**
+ * @param {object} o {win, doc, url, text: {blocked, link, close}}
+ * @returns {string} opened 已開新分頁、blocked 被擋住（已顯示連結）、none 沒有網址
+ */
+const open = o => {
+    if (!o.url) return 'none';
+    let w = null;
+    try {
+        // 不用 noopener 參數：那樣一律回傳 null，分不出有沒有被擋
+        w = o.win && o.win.open ? o.win.open(o.url, '_blank') : null;
+    } catch (e) {
+        w = null;
+    }
+    if (w) {
+        try {
+            w.opener = null;
+        } catch (e) { /* 已經換到別的網站，不影響 */ }
+        if (o.doc) removeLink(o.doc);
+        return 'opened';
+    }
+    if (o.doc && o.doc.body) showLink(o.doc, o.url, o.text);
+    return 'blocked';
+};
+
+module.exports = {SHEETS, OVERLAY_ID, urlOf, open};
+
+
+/***/ },
+
 /***/ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/translation.js"
 /*! //osep add (claude/textSentiment/faceExpressionMediapipe) */
 (module, exports, __webpack_require__) {
@@ -92571,6 +92757,7 @@ module.exports = {
     title: t('Text Classifier (Naive Bayes)', '文字分類（單純貝氏）', '文本分类（朴素贝叶斯）'),
 
     // 積木：訓練資料
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
     loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
     clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
     addExample: t('add training sentence [TEXT] label [LABEL]', '加入訓練句子 [TEXT] 類別 [LABEL]',
@@ -92622,21 +92809,26 @@ module.exports = {
     prop_label: t('label', '類別', '类别'),
     split_char: t('single characters', '單字', '单字'),
     split_bigram: t('pairs of characters', '兩字一組', '两字一组'),
-    split_both: t('single characters and pairs', '單字和兩字一組', '单字和两字一组'),
+    split_both: t('single characters and pairs', '單字與兩字一組', '单字与两字一组'),
     on: t('on', '開啟', '开启'),
     off: t('off', '關閉', '关闭'),
 
     // 狀態
     st_ready: t('ready: add training sentences', '準備好了：請加入訓練句子', '准备好了：请加入训练句子'),
-    st_sample: t('sample loaded: {n} sentences, {k} labels', '已載入範例：{n} 則句子、{k} 個類別',
-        '已加载示例：{n} 条句子、{k} 个类别'),
+    st_sample: t('sample loaded: {n} sentences, {k} labels, not trained yet', '已載入範例：{n} 則句子、{k} 個類別，尚未訓練',
+        '已加载示例：{n} 条句子、{k} 个类别，尚未训练'),
     st_trained: t('trained on {n} sentences: {k} labels, {v} words', '已用 {n} 則句子訓練：{k} 個類別、{v} 個詞',
         '已用 {n} 条句子训练：{k} 个类别、{v} 个词'),
+    st_added: t('{n} training sentences, not trained yet', '有 {n} 則訓練句子，尚未訓練', '有 {n} 条训练句子，尚未训练'),
+    err_noData: t('Please load or add training data first', '請先載入或加入訓練資料', '请先加载或加入训练数据'),
+    err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
+    err_changed: t('The training data or settings have changed, please train the model again',
+        '訓練資料或設定已改變，請重新訓練模型', '训练数据或设置已改变，请重新训练模型'),
     st_noData: t('no training data yet', '還沒有訓練資料', '还没有训练数据'),
     st_oneLabel: t('only one label "{label}": add sentences of another label', '只有一個類別「{label}」：請加入其他類別的句子',
         '只有一个类别“{label}”：请加入其他类别的句子'),
-    st_sheet: t('loaded {n} training sentences from Google data', '從 Google 資料讀入 {n} 則訓練句子',
-        '从 Google 数据读入 {n} 条训练句子'),
+    st_sheet: t('loaded {n} training sentences from Google data, not trained yet', '從 Google 資料讀入 {n} 則訓練句子，尚未訓練',
+        '从 Google 数据读入 {n} 条训练句子，尚未训练'),
     st_badData: t('Google data is not readable: put the "Google data" block of the Google Sheets extension here',
         'Google 資料格式不對：請放「讀寫 Google 試算表」的「讀取的 Google 資料」積木',
         'Google 数据格式不对：请放“读写 Google 表格”的“读取的 Google 数据”积木'),
@@ -92646,6 +92838,11 @@ module.exports = {
     st_noWords: t('{label} (probability {p}; no known words, only the share of each label was used)',
         '{label}（機率 {p}；沒有認得的詞，只看各類別的比例）', '{label}（概率 {p}；没有认得的词，只看各类别的比例）'),
     st_accuracy: t('cross-validation: {c} of {n} correct', '交叉驗證：{n} 則猜對 {c} 則', '交叉验证：{n} 条猜对 {c} 条'),
+    st_sheetOpened: t('sample spreadsheet opened in a new tab', '已在新分頁開啟範例試算表', '已在新标签页打开示例表格'),
+    st_sheetBlocked: t('new tab blocked: click the link on the page, or allow pop-ups for this site',
+        '新分頁被擋住了：請點畫面上的連結，或允許此網站開啟彈出視窗', '新标签页被拦截：请点击画面上的链接，或允许此网站打开弹出窗口'),
+    st_sheetNone: t('the sample spreadsheet is not available yet', '範例試算表的連結還沒設定', '示例表格的链接还没有设置'),
+    sheetLink: t('Open the sample spreadsheet', '開啟範例試算表', '打开示例表格'),
     st_popup: t('pop-up blocked: showing the table on this page', '彈出視窗被擋住，改在本頁顯示', '弹出窗口被拦截，改在本页显示'),
 
     // 模型表視窗
@@ -92680,6 +92877,15 @@ module.exports = {
     tbl_no: t('No.', '編號', '编号'),
     tbl_text: t('Sentence', '句子', '句子'),
     tbl_guess: t('Cross-validation guess', '交叉驗證猜的類別', '交叉验证猜的类别'),
+    tbl_allWords: t('All words the model learned ({v})', '模型學到的所有的詞（共 {v} 個）', '模型学到的所有的词（共 {v} 个）'),
+    tbl_allWordsNote: t('How many times each word appears in each label, most frequent first. The label with the most is ' +
+        'highlighted. Words starting with # are keyword features.',
+    '每個詞在各類別出現幾次，總次數多的排前面，出現最多的類別標成黃色。# 開頭的是關鍵字特徵。',
+    '每个词在各类别出现几次，总次数多的排前面，出现最多的类别标成黄色。# 开头的是关键字特征。'),
+    tbl_allWordsMax: t('Only the first {n} words are listed.', '只列出前 {n} 個。', '只列出前 {n} 个。'),
+    tbl_unusedKw: t('Keyword features that never appear in the training sentences (no effect): {w}',
+        '訓練句子裡沒有出現過的關鍵字特徵（沒有作用）：{w}', '训练句子里没有出现过的关键字特征（没有作用）：{w}'),
+    tbl_total: t('Total', '合計', '合计'),
     tbl_none: t('(none)', '（沒有）', '（没有）'),
     close: t('Close', '關閉', '关闭')
 };
@@ -94197,7 +94403,8 @@ module.exports = {
  * 依「KNN文字分類擴充功能積木一覽表（國小版）」（2026-12-11）製作。
  * 找出和新句子最像的 K 句話，看它們大多是哪一類，就猜是那一類。
  * 流程與決策樹、單純貝氏一致：載入資料 → 設定 → 訓練 → 預測。
- * - 資料：「讀取的 Google 資料」、CSV 文字或試算表共用連結（連結要連網讀 CSV）；句子第一欄、類別第二欄
+ * - 2026-12-17 依「單純貝氏與 KNN 擴充功能積木統一修改清單」和 textBayes 統一積木文字與順序
+ * - 資料：內建範例、「讀取的 Google 資料」、CSV 文字或試算表共用連結（連結要連網讀 CSV）
  * - 計算：knn-core.js（純計算，可在 Node 測）；鄰居表：knn-view.js（新視窗，被擋住時本頁浮動視窗）
  * - 錯誤時回報積木回傳提示文字；堆疊積木把提示寫進「分類器狀態」
  *
@@ -94209,6 +94416,9 @@ const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/
 const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/translation.js");
 const core = __webpack_require__(/*! ./knn-core */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-core.js");
 const view = __webpack_require__(/*! ./knn-view */ "./node_modules/scratch-vm/src/extensions/scratch3_textKNN/knn-view.js");
+// 範例句子和範例試算表與 textBayes 共用，兩個擴充功能才能比較
+const samples = __webpack_require__(/*! ../scratch3_textBayes/samples */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/samples.js");
+const sampleSheet = __webpack_require__(/*! ../scratch3_textBayes/sample-sheet */ "./node_modules/scratch-vm/src/extensions/scratch3_textBayes/sample-sheet.js");
 
 // 原創圖示：綠底、中間一個新點，連到附近的三個點
 const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
@@ -94236,7 +94446,7 @@ const str = v => String(v === undefined || v === null ? '' : v);
 class Scratch3TextKNN {
     /**
      * @param {Runtime} runtime
-     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch}
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, fetch: 取代 fetch, sheets: 取代 SHEETS}
      */
     constructor (runtime, deps = {}) {
         this.runtime = runtime;
@@ -94244,6 +94454,7 @@ class Scratch3TextKNN {
         theLocale = this._setLocale();
         this._data = null; // [{text, label}]
         this._skipped = 0;
+        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
@@ -94292,12 +94503,27 @@ class Scratch3TextKNN {
         const s = k => this._t(k);
         const text = {type: ArgumentType.STRING, defaultValue: s('defText')};
         const label = {type: ArgumentType.STRING, menu: 'labels', defaultValue: this.labelMenu()[0]};
+        const sample = {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'};
         const load = [
+            {opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'), arguments: {SAMPLE: sample}},
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
+            {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
             {
-                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
+                }
+            },
+            {
+                // 2026-12-17 由 loadFromSheet 取代；留給舊專案用
+                opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'), hideFromPalette: true,
                 arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
             },
             {opcode: 'dataCount', blockType: BlockType.REPORTER, text: s('dataCount')},
+            {opcode: 'labelList', blockType: BlockType.REPORTER, text: s('labelList')},
             {opcode: 'labelCount', blockType: BlockType.REPORTER, text: s('labelCount'), arguments: {LABEL: label}}
         ];
         const words = [
@@ -94305,13 +94531,7 @@ class Scratch3TextKNN {
                 opcode: 'setSplit', blockType: BlockType.COMMAND, text: s('setSplit'),
                 arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
             },
-            {
-                opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'),
-                arguments: {TEXT: {type: ArgumentType.STRING, defaultValue: s('defWords')}}
-            }
-        ];
-        const train = [
-            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')}
+            {opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'), arguments: {TEXT: text}}
         ];
         const predict = [
             {
@@ -94340,8 +94560,12 @@ class Scratch3TextKNN {
             color3: '#0F6B5A',
             menuIconURI,
             blockIconURI,
-            blocks: load.concat(['---'], words, ['---'], train, ['---'], predict, ['---'], check),
+            blocks: load.concat(['---'], words, ['---'], predict, ['---'], check),
             menus: {
+                samples: {
+                    acceptReporters: false,
+                    items: samples.SAMPLES.map(v => ({text: s(`sample_${v}`), value: v}))
+                },
                 labels: {acceptReporters: true, items: 'labelMenu'},
                 splits: {
                     acceptReporters: false,
@@ -94405,14 +94629,11 @@ class Scratch3TextKNN {
 
     /* ---------- 載入資料 ---------- */
 
-    _load (input) {
-        const r = core.parseData(input);
-        if (r.error) {
-            this._setMsg(r.error === 'oneColumn' || r.error === 'noRows' ? `err_${r.error}` : 'err_format');
-            return;
-        }
-        this._data = r.rows;
-        this._skipped = r.skipped;
+    /** 換掉訓練資料（null = 清除），要重新訓練 */
+    _replaceData (rows, skipped) {
+        this._loadId++;
+        this._data = rows;
+        this._skipped = skipped || 0;
         this._model = null;
         this._ver++;
         this._cache = null;
@@ -94423,11 +94644,57 @@ class Scratch3TextKNN {
         this._refreshToolbox();
     }
 
+    _load (input, textCol, labelCol) {
+        const r = core.parseData(input, textCol, labelCol);
+        if (r.error === 'noColumn') {
+            this._setMsg('err_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
+        }
+        if (r.error) {
+            this._setMsg(r.error === 'oneColumn' || r.error === 'noRows' ? `err_${r.error}` : 'err_format');
+            return;
+        }
+        this._replaceData(r.rows, r.skipped);
+    }
+
+    _sampleName (v) {
+        return samples.SAMPLES.indexOf(str(v)) >= 0 ? str(v) : 'mood';
+    }
+
+    /** 在新分頁開啟範例的 Google 試算表；不改變訓練資料 */
+    openSample (args) {
+        const r = sampleSheet.open({
+            win: this._window(),
+            doc: this._document(),
+            url: sampleSheet.urlOf(this._sampleName(args.SAMPLE), theLocale, this._deps.sheets),
+            text: {blocked: this._t('st_sheetBlocked'), link: this._t('sheetLink'), close: this._t('close')}
+        });
+        if (r === 'opened') this._setMsg(null);
+        else this._setMsg(r === 'blocked' ? 'st_sheetBlocked' : 'st_sheetNone');
+    }
+
+    loadSample (args) {
+        this._replaceData(samples.get(this._sampleName(args.SAMPLE), theLocale).data);
+    }
+
+    clearData () {
+        this._replaceData(null);
+    }
+
+    loadFromSheet (args) {
+        return this._loadFrom(args.DATA, str(args.TEXTCOL), str(args.LABELCOL));
+    }
+
+    /** 舊專案的「設定資料為」：句子第一欄、類別第二欄 */
     setData (args) {
-        const input = args.DATA;
+        return this._loadFrom(args.DATA, '', '');
+    }
+
+    _loadFrom (input, textCol, labelCol) {
+        const id = ++this._loadId;
         const url = typeof input === 'string' ? core.sheetCsvUrl(input) : null;
         if (!url) {
-            this._load(input);
+            this._load(input, textCol, labelCol);
             return;
         }
         const f = this._deps.fetch || (typeof fetch === 'undefined' ? null : fetch);
@@ -94444,15 +94711,19 @@ class Scratch3TextKNN {
             .then(text => {
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
-                this._load(text);
+                if (id === this._loadId) this._load(text, textCol, labelCol);
             })
             .catch(() => {
-                this._setMsg('err_url');
+                if (id === this._loadId) this._setMsg('err_url');
             });
     }
 
     dataCount () {
         return this._data ? this._data.length : 0;
+    }
+
+    labelList () {
+        return this._labels().join('、');
     }
 
     labelCount (args) {
@@ -94968,10 +95239,11 @@ const parseCsv = text => {
 
 /**
  * 讀入資料：「讀取的 Google 資料」（JSON：[{欄名: 值}]）、二維陣列（第一列是欄名）或 CSV 文字。
- * 句子用第一欄、類別用第二欄；句子或類別空白的列略過。
- * @returns {{rows: [{text, label}], columns, skipped}} 或 {error: 'empty'|'format'|'oneColumn'|'noRows'}
+ * 欄名比對忽略全形半形、大小寫、前後空白；欄名空白時句子用第一欄、類別用第二欄；句子或類別空白的列略過。
+ * @returns {{rows: [{text, label}], columns, skipped}} 或
+ *   {error: 'empty'|'format'|'oneColumn'|'noRows'|'noColumn', name, columns}
  */
-const parseData = input => {
+const parseData = (input, textCol, labelCol) => {
     let list = input;
     if (typeof input === 'number') list = String(input);
     if (typeof list === 'string') {
@@ -94985,7 +95257,7 @@ const parseData = input => {
     }
     if (list && !Array.isArray(list) && typeof list === 'object') {
         if (Array.isArray(list.data)) list = list.data;
-        else if (typeof list.data === 'string') return parseData(list.data);
+        else if (typeof list.data === 'string') return parseData(list.data, textCol, labelCol);
     }
     if (!Array.isArray(list)) return {error: 'format'};
     let columns = [];
@@ -95008,8 +95280,13 @@ const parseData = input => {
     columns = columns.filter(c => String(c).trim() !== '');
     if (!records.length) return {error: 'noRows'};
     if (columns.length < 2) return {error: 'oneColumn'};
-    const tc = columns[0];
-    const lc = columns[1];
+    const key = s => norm(s).trim();
+    const pick = (name, i) => (key(name) === '' ? columns[i] : columns.filter(c => key(c) === key(name))[0]);
+    const shown = columns.map(c => String(c).trim());
+    const tc = pick(textCol, 0);
+    if (tc === undefined) return {error: 'noColumn', name: str(textCol).trim(), columns: shown};
+    const lc = pick(labelCol, 1);
+    if (lc === undefined) return {error: 'noColumn', name: str(labelCol).trim(), columns: shown};
     const rows = [];
     let skipped = 0;
     records.forEach(r => {
@@ -95163,18 +95440,26 @@ module.exports = {
     title: t('Text Classifier (KNN)', '文字分類（KNN）', '文本分类（KNN）'),
 
     // 積木：載入資料
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
+    loadFromSheet: t('load training data from Google data [DATA] sentence column [TEXTCOL] label column [LABELCOL]',
+        '從 Google 資料 [DATA] 讀入訓練資料，句子欄 [TEXTCOL] 類別欄 [LABELCOL]',
+        '从 Google 数据 [DATA] 读入训练数据，句子列 [TEXTCOL] 类别列 [LABELCOL]'),
+    // 隱藏的舊積木
     setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
-    dataCount: t('number of sentences', '資料筆數', '数据条数'),
-    labelCount: t('number of sentences in class [LABEL]', '類別 [LABEL] 有幾筆', '类别 [LABEL] 有几条'),
+    dataCount: t('number of training sentences', '訓練句子數量', '训练句子数量'),
+    labelList: t('all labels', '所有類別', '所有类别'),
+    labelCount: t('number of sentences labelled [LABEL]', '類別 [LABEL] 的句子數量', '类别 [LABEL] 的句子数量'),
 
     // 積木：文字處理
     setSplit: t('split Chinese text into [SPLIT]', '中文切詞方式設為 [SPLIT]', '中文切词方式设为 [SPLIT]'),
-    wordsOf: t('words of [TEXT]', '切詞結果 [TEXT]', '切词结果 [TEXT]'),
+    wordsOf: t('words of [TEXT]', '[TEXT] 的詞', '[TEXT] 的词'),
 
     // 積木：訓練與預測
     train: t('train model', '訓練模型', '训练模型'),
     setK: t('set K to [K]', '設定 K 為 [K]', '设置 K 为 [K]'),
-    classify: t('class of [TEXT]', '[TEXT] 的類別', '[TEXT] 的类别'),
+    classify: t('label of [TEXT]', '[TEXT] 的類別', '[TEXT] 的类别'),
     isLabel: t('[TEXT] is [LABEL]?', '[TEXT] 是 [LABEL]？', '[TEXT] 是 [LABEL]？'),
     confidence: t('confidence for [TEXT]', '[TEXT] 的信心', '[TEXT] 的置信度'),
     reasons: t('nearest sentences to [TEXT]', '[TEXT] 的判斷依據', '[TEXT] 的判断依据'),
@@ -95187,8 +95472,11 @@ module.exports = {
 
     // 預設值、選單
     defText: t('I am so happy today', '今天好開心', '今天好开心'),
-    defWords: t('I am so angry', '氣死我了', '气死我了'),
     defLabels: t('happy, sad', '開心、難過', '开心、难过'),
+    colText: t('sentence', '句子', '句子'),
+    colLabel: t('label', '類別', '类别'),
+    sample_mood: t('mood (happy / sad / angry)', '心情（開心／難過／生氣）', '心情（开心/难过/生气）'),
+    sample_scam: t('scam messages (scam / normal)', '防詐簡訊（詐騙／正常）', '防诈骗短信（诈骗/正常）'),
     split_char: t('single characters', '單字', '单字'),
     split_bigram: t('pairs of characters', '兩字一組', '两字一组'),
     split_both: t('single characters and pairs', '單字與兩字一組', '单字与两字一组'),
@@ -95203,6 +95491,10 @@ module.exports = {
     st_trained: t('Trained: {n} sentences, {c} classes, K = {k}', '已訓練：{n} 句、{c} 類、K = {k}',
         '已训练：{n} 句、{c} 类、K = {k}'),
     st_loading: t('Loading the spreadsheet…', '正在讀取試算表…', '正在读取电子表格…'),
+    st_sheetBlocked: t('new tab blocked: click the link on the page, or allow pop-ups for this site',
+        '新分頁被擋住了：請點畫面上的連結，或允許此網站開啟彈出視窗', '新标签页被拦截：请点击画面上的链接，或允许此网站打开弹出窗口'),
+    st_sheetNone: t('the sample spreadsheet is not available yet', '範例試算表的連結還沒設定', '示例表格的链接还没有设置'),
+    sheetLink: t('Open the sample spreadsheet', '開啟範例試算表', '打开示例表格'),
     st_skipped: t(' ({s} rows with a blank sentence or class were skipped)', '（略過 {s} 列句子或類別空白的資料）',
         '（略过 {s} 行句子或类别空白的数据）'),
     st_big: t(' (more than 500 sentences: predicting may be slow)', '（超過 500 句，預測可能會變慢）',
@@ -95227,6 +95519,8 @@ module.exports = {
         '读不懂数据：请放 Google 数据、CSV 文字或电子表格共享链接'),
     err_oneColumn: t('The data needs two columns: sentence and class', '資料要有兩欄：句子、類別',
         '数据要有两列：句子、类别'),
+    err_noColumn: t('The data has no column "{name}" (columns: {cols})', '資料裡沒有「{name}」欄（有：{cols}）',
+        '数据里没有“{name}”列（有：{cols}）'),
     err_noRows: t('The data has no sentences with a class', '資料裡沒有句子和類別都有填的列',
         '数据里没有句子和类别都有填的行'),
     err_url: t('Cannot read the spreadsheet: set sharing to "Anyone with the link can view"',

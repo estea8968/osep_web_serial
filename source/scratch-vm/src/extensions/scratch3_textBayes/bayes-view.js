@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 /**
  * 單純貝氏模型表：產生一頁 HTML（在新視窗或本頁浮動視窗顯示）
- * m = {t(key), f(key, params), model, settings: {split, auto, keywords}, data: [{text, label}],
+ * m = {t(key), f(key, params), model, notice: 還沒訓練的提示或空字串, settings: {split, auto, keywords}, data: [{text, label}],
  *      cv: crossValidate 的結果, last: {text, result, reasons} 或 null}
  */
 'use strict';
@@ -26,8 +26,12 @@ const CSS = [
     'td.n{text-align:center;white-space:nowrap;}',
     'td.best{background:#FFF1C2;font-weight:700;}',
     'tr.bad td{color:#C0262D;}',
+    'div.scroll{max-height:420px;overflow:auto;border:1px solid #CFDCF0;}',
+    'div.scroll th{position:sticky;top:0;}',
     '.big{font-size:18px;font-weight:700;}'
 ].join('');
+
+const MAX_WORDS = 2000; // 「所有的詞」最多列幾個，太多時視窗會很慢
 
 const html = m => {
     const t = m.t;
@@ -43,6 +47,8 @@ const html = m => {
     const kw = m.settings.keywords.length ? m.settings.keywords.map(k => k.name).join('、') : t('tbl_none');
     out.push(`<p class="note">${esc(f('tbl_settings', {split: m.settings.split, auto: m.settings.auto,
         kw, v: md.vocab.length}))}</p>`);
+
+    if (m.notice) out.push(`<p class="big">${esc(m.notice)}</p>`);
 
     // 類別
     out.push(`<h2>${esc(t('tbl_labels'))}</h2><table><tr><th>${esc(t('tbl_label'))}</th>`,
@@ -116,7 +122,32 @@ const html = m => {
             cv && cv.n ? `<td class="n">${esc(d.guess)}${d.ok ? '' : ' ✗'}</td>` : '', '</tr>');
     });
     if (!rows.length) out.push(`<tr><td colspan="4">${esc(t('tbl_none'))}</td></tr>`);
-    out.push('</table></main></body></html>');
+    out.push('</table>');
+
+    // 所有的詞：每個詞在各類別出現幾次，次數最多的類別標色（每類一樣多時不標）
+    if (labels.length && md.vocab.length) {
+        const words = core.allWords(md);
+        out.push(`<h2>${esc(f('tbl_allWords', {v: words.length}))}</h2>`,
+            `<p class="note">${esc(t('tbl_allWordsNote'))}</p>`);
+        if (words.length > MAX_WORDS) out.push(`<p class="note">${esc(f('tbl_allWordsMax', {n: MAX_WORDS}))}</p>`);
+        const known = {};
+        words.forEach(x => {
+            known[`w:${x.word}`] = true;
+        });
+        const unused = m.settings.keywords.filter(k => !known[`w:#${k.name}`]).map(k => `#${k.name}`);
+        if (unused.length) out.push(`<p class="note">${esc(f('tbl_unusedKw', {w: unused.join('、')}))}</p>`);
+        out.push(`<div class="scroll"><table><tr><th>${esc(t('tbl_word'))}</th>`,
+            labels.map(l => `<th>${esc(f('tbl_times', {label: l}))}</th>`).join(''), `<th>${esc(t('tbl_total'))}</th></tr>`);
+        words.slice(0, MAX_WORDS).forEach(x => {
+            const max = Math.max.apply(null, x.counts);
+            const same = Math.min.apply(null, x.counts) === max;
+            out.push(`<tr><td>${esc(x.word)}</td>`,
+                x.counts.map(c => `<td class="n${c === max && !same ? ' best' : ''}">${c}</td>`).join(''),
+                `<td class="n">${x.total}</td></tr>`);
+        });
+        out.push('</table></div>');
+    }
+    out.push('</main></body></html>');
     return out.join('');
 };
 

@@ -21,6 +21,7 @@ const msg = require('./translation');
 const core = require('./bayes-core');
 const view = require('./bayes-view');
 const samples = require('./samples');
+const sampleSheet = require('./sample-sheet');
 
 // 原創圖示：藍底、兩個對話框分到兩個盒子
 const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
@@ -44,7 +45,7 @@ let theLocale = 'en';
 class Scratch3TextBayes {
     /**
      * @param {Runtime} runtime
-     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document}
+     * @param {object} [deps] 測試用：{win: 取代 window, doc: 取代 document, sheets: 取代 SHEETS}
      */
     constructor (runtime, deps = {}) {
         this.runtime = runtime;
@@ -54,7 +55,8 @@ class Scratch3TextBayes {
         this._split = core.DEFAULT_SPLIT;
         this._auto = true;
         this._keywords = []; // [{name, keywords: []}]
-        this._model = null; // 快取；null = 要重新訓練
+        this._model = null; // 「訓練模型」訓練出來的模型；null = 還沒訓練或要重新訓練
+        this._stale = false; // 訓練過，之後資料或設定又改了
         this._cv = null; // 交叉驗證快取
         this._last = null; // 最後分類的句子
         this._win = null;
@@ -104,12 +106,17 @@ class Scratch3TextBayes {
         const label = {type: ArgumentType.STRING, menu: 'labels', defaultValue: this._firstLabel()};
         const data = [
             {
+                opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'),
+                arguments: {SAMPLE: {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'}}
+            },
+            {
                 opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'),
                 arguments: {SAMPLE: {type: ArgumentType.STRING, menu: 'samples', defaultValue: 'mood'}}
             },
+            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
             {
-                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'), hideFromPalette: true,
+                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'),
                 arguments: {TEXT: text, LABEL: label}
             },
             {
@@ -137,21 +144,20 @@ class Scratch3TextBayes {
                 arguments: {SPLIT: {type: ArgumentType.STRING, menu: 'splits', defaultValue: core.DEFAULT_SPLIT}}
             },
             {
-                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'), hideFromPalette: true,
+                opcode: 'setAuto', blockType: BlockType.COMMAND, text: s('setAuto'),
                 arguments: {ONOFF: {type: ArgumentType.STRING, menu: 'onoff', defaultValue: 'on'}}
             },
             {
-                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'), hideFromPalette: true,
+                opcode: 'addKeyword', blockType: BlockType.COMMAND, text: s('addKeyword'),
                 arguments: {
                     NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
                     KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
                 }
             },
-            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords'), hideFromPalette: true},
+            {opcode: 'clearKeywords', blockType: BlockType.COMMAND, text: s('clearKeywords')},
             {opcode: 'wordsOf', blockType: BlockType.REPORTER, text: s('wordsOf'), arguments: {TEXT: text}}
         ];
         const classify = [
-            {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'classify', blockType: BlockType.REPORTER, text: s('classify'), arguments: {TEXT: text}},
             {
                 opcode: 'probability', blockType: BlockType.REPORTER, text: s('probability'),
@@ -167,12 +173,12 @@ class Scratch3TextBayes {
                 opcode: 'topWords', blockType: BlockType.REPORTER, text: s('topWords'),
                 arguments: {LABEL: label, N: {type: ArgumentType.NUMBER, defaultValue: 5}}
             },
-            {opcode: 'accuracy', blockType: BlockType.REPORTER, text: s('accuracy')}
-        ];
-        const show = [
             {opcode: 'showTable', blockType: BlockType.COMMAND, text: s('showTable')},
-            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')},
-            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')}
+            {opcode: 'closeTable', blockType: BlockType.COMMAND, text: s('closeTable')}
+        ];
+        const check = [
+            {opcode: 'getStatus', blockType: BlockType.REPORTER, text: s('status')},
+            {opcode: 'accuracy', blockType: BlockType.REPORTER, text: s('accuracy')}
         ];
         return {
             id: 'textBayes',
@@ -182,7 +188,7 @@ class Scratch3TextBayes {
             color3: '#244F8C',
             menuIconURI,
             blockIconURI,
-            blocks: data.concat(['---'], features, ['---'], classify, ['---'], show),
+            blocks: data.concat(['---'], features, ['---'], classify, ['---'], check),
             menus: {
                 samples: {
                     acceptReporters: false,
@@ -227,17 +233,36 @@ class Scratch3TextBayes {
         return {split: this._split, auto: this._auto, keywords: this._keywords};
     }
 
-    /** 訓練資料或設定改變：模型要重新訓練 */
-    _changed () {
+    /**
+     * 訓練資料或設定改變：要再執行「訓練模型」才能分類（和文字分類 KNN 相同，不會自動訓練）
+     * @param {boolean} [replaced] 整份資料換掉（載入、清除）
+     */
+    _changed (replaced) {
+        if (replaced) {
+            this._stale = false;
+        } else if (this._model) {
+            this._stale = true;
+            this._setStatus('err_changed');
+        }
         this._model = null;
         this._cv = null;
         this._last = null;
         this._render();
     }
 
-    _getModel () {
-        if (!this._model) this._model = core.train(this._data, this._opt());
-        return this._model;
+    /** 模型能不能用；不能用回傳錯誤訊息的 key */
+    _modelError () {
+        if (!this._data.length) return 'err_noData';
+        if (!this._model) return this._stale ? 'err_changed' : 'err_noModel';
+        return '';
+    }
+
+    /** 模型不能用時更新狀態並回傳錯誤文字；可以用時回傳空字串 */
+    _checkModel () {
+        const err = this._modelError();
+        if (!err) return '';
+        this._setStatus(err);
+        return this._t(err);
     }
 
     _getCv () {
@@ -245,14 +270,10 @@ class Scratch3TextBayes {
         return this._cv;
     }
 
-    /** 分類一句話；記成最後分類的句子並更新狀態。沒有訓練資料時回傳 null */
+    /** 分類一句話；記成最後分類的句子並更新狀態。要先用 _checkModel 確認模型可以用 */
     _classify (text) {
         const t = String(text === undefined || text === null ? '' : text);
-        const model = this._getModel();
-        if (!model.n) {
-            this._setStatus('st_noData');
-            return null;
-        }
+        const model = this._model;
         const r = core.classify(model, t, this._opt());
         const same = this._last && this._last.text === t;
         this._last = {text: t, result: r};
@@ -271,18 +292,30 @@ class Scratch3TextBayes {
 
     /* ---------- 訓練資料 ---------- */
 
+    /** 在新分頁開啟範例的 Google 試算表；不改變訓練資料 */
+    openSample (args) {
+        const name = samples.SAMPLES.indexOf(String(args.SAMPLE)) >= 0 ? String(args.SAMPLE) : 'mood';
+        const r = sampleSheet.open({
+            win: this._window(),
+            doc: this._document(),
+            url: sampleSheet.urlOf(name, theLocale, this._deps.sheets),
+            text: {blocked: this._t('st_sheetBlocked'), link: this._t('sheetLink'), close: this._t('close')}
+        });
+        this._setStatus({opened: 'st_sheetOpened', blocked: 'st_sheetBlocked', none: 'st_sheetNone'}[r]);
+    }
+
     loadSample (args) {
         const name = samples.SAMPLES.indexOf(String(args.SAMPLE)) >= 0 ? String(args.SAMPLE) : 'mood';
         const s = samples.get(name, theLocale);
         this._data = s.data;
-        this._changed();
+        this._changed(true);
         this._setStatus('st_sample', {n: s.data.length, k: s.labels.length});
         this._refreshToolbox();
     }
 
     clearData () {
         this._data = [];
-        this._changed();
+        this._changed(true);
         this._setStatus('st_noData');
         this._refreshToolbox();
     }
@@ -294,6 +327,7 @@ class Scratch3TextBayes {
         const isNew = !this._findLabel(label);
         this._data.push({text, label});
         this._changed();
+        if (!this._stale) this._setStatus('st_added', {n: this._data.length});
         if (isNew) this._refreshToolbox();
     }
 
@@ -308,7 +342,7 @@ class Scratch3TextBayes {
             return;
         }
         this._data = r.rows.filter(d => d.label);
-        this._changed();
+        this._changed(true);
         this._setStatus('st_sheet', {n: this._data.length});
         this._refreshToolbox();
     }
@@ -338,15 +372,19 @@ class Scratch3TextBayes {
     setSplit (args) {
         const v = String(args.SPLIT === undefined ? '' : args.SPLIT).trim();
         // 也接受選單上的文字
-        const m = core.SPLITS.filter(x => x === v || this._t(`split_${x}`) === v)[0];
-        if (!m) return;
+        // 「單字和兩字一組」是 2026-12-17 以前的文字
+        const old = v === '單字和兩字一組' || v === '单字和两字一组';
+        const m = old ? 'both' : core.SPLITS.filter(x => x === v || this._t(`split_${x}`) === v)[0];
+        if (!m || m === this._split) return;
         this._split = m;
         this._changed();
     }
 
     setAuto (args) {
         const v = String(args.ONOFF === undefined ? '' : args.ONOFF).trim();
-        this._auto = !(v === 'off' || v === this._t('off'));
+        const auto = !(v === 'off' || v === this._t('off'));
+        if (auto === this._auto) return;
+        this._auto = auto;
         this._changed();
     }
 
@@ -361,6 +399,7 @@ class Scratch3TextBayes {
     }
 
     clearKeywords () {
+        if (!this._keywords.length) return;
         this._keywords = [];
         this._changed();
     }
@@ -372,56 +411,63 @@ class Scratch3TextBayes {
     /* ---------- 訓練與分類 ---------- */
 
     train () {
-        this._model = null;
+        if (!this._data.length) {
+            this._setStatus('err_noData');
+            return;
+        }
+        this._model = core.train(this._data, this._opt());
+        this._stale = false;
         this._cv = null;
-        const model = this._getModel();
-        if (!model.n) this._setStatus('st_noData');
-        else if (model.labels.length < 2) this._setStatus('st_oneLabel', {label: model.labels[0]});
+        this._last = null;
+        const model = this._model;
+        if (model.labels.length < 2) this._setStatus('st_oneLabel', {label: model.labels[0]});
         else this._setStatus('st_trained', {n: model.n, k: model.labels.length, v: model.vocab.length});
         this._render();
     }
 
     classify (args) {
-        const r = this._classify(args.TEXT);
-        return r ? r.label : '';
+        return this._checkModel() || this._classify(args.TEXT).label;
     }
 
     probability (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const r = this._classify(args.TEXT);
         const l = this._findLabel(args.LABEL);
-        if (!r || l === undefined) return 0;
+        if (l === undefined) return 0;
         return core.round4(r.probs[l] || 0);
     }
 
     confidence (args) {
-        const r = this._classify(args.TEXT);
-        return r ? core.round4(r.prob) : 0;
+        return this._checkModel() || core.round4(this._classify(args.TEXT).prob);
     }
 
     isLabel (args) {
-        const r = this._classify(args.TEXT);
-        return !!r && core.sameLabel(r.label, args.LABEL);
+        return !this._checkModel() && core.sameLabel(this._classify(args.TEXT).label, args.LABEL);
     }
 
     reasons (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const r = this._classify(args.TEXT);
-        if (!r) return '';
-        return core.reasons(this._getModel(), r.tokens, r.label, 3).map(x => x.word).join('、');
+        return core.reasons(this._model, r.tokens, r.label, 3).map(x => x.word).join('、');
     }
 
     topWords (args) {
+        const err = this._checkModel();
+        if (err) return err;
         const l = this._findLabel(args.LABEL);
         if (l === undefined) return '';
         const n = Math.max(1, Math.min(50, Math.floor(Number(args.N)) || 5));
-        return core.topWords(this._getModel(), l, n).map(x => x.word).join('、');
+        return core.topWords(this._model, l, n).map(x => x.word).join('、');
     }
 
     accuracy () {
+        const err = this._checkModel();
+        if (err) return err;
         const cv = this._getCv();
         if (!cv.n) {
-            const model = this._getModel();
-            if (!model.n) this._setStatus('st_noData');
-            else this._setStatus('st_oneLabel', {label: model.labels[0]});
+            this._setStatus('st_oneLabel', {label: this._model.labels[0]});
             return '';
         }
         this._setStatus('st_accuracy', {c: cv.correct, n: cv.n});
@@ -436,13 +482,15 @@ class Scratch3TextBayes {
     /* ---------- 模型表 ---------- */
 
     _html () {
-        const model = this._getModel();
+        const err = this._modelError();
+        const model = this._model || core.train([], this._opt()); // 還沒訓練：空的模型
         // 句子太多時交叉驗證很慢：超過 300 則只在算過正確率（有快取）時才顯示
-        const cv = this._cv || (this._data.length <= 300 ? this._getCv() : null);
+        const cv = err ? null : this._cv || (this._data.length <= 300 ? this._getCv() : null);
         return view.html({
             t: k => this._t(k),
             f: (k, p) => this._fmt(k, p),
             model,
+            notice: err ? this._t(err) : '',
             settings: {
                 split: this._t(`split_${this._split}`),
                 auto: this._t(this._auto ? 'on' : 'off'),

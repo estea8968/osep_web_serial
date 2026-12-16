@@ -15,7 +15,7 @@
 'use strict';
 
 const SPLITS = ['char', 'bigram', 'both'];
-const DEFAULT_SPLIT = 'bigram';
+const DEFAULT_SPLIT = 'both';
 
 /** 比對用：全形轉半形（NFKC）、英文轉小寫 */
 const norm = s => {
@@ -233,6 +233,15 @@ const topWords = (model, label, max) => {
 };
 
 /**
+ * 模型裡所有的詞和在各類別出現的次數，依總次數由多到少（同次數照第一次出現的順序）
+ * @returns {Array<{word, counts: number[], total: number}>}；counts 的順序同 model.labels
+ */
+const allWords = model => model.vocab.map((word, i) => {
+    const counts = model.labels.map(l => model.counts[l][word] || 0);
+    return {word, i, counts, total: counts.reduce((a, c) => a + c, 0)};
+}).sort((a, b) => (b.total - a.total) || (a.i - b.i));
+
+/**
  * 留一法交叉驗證
  * @returns {{n, correct, accuracy, rows: [{text, label, guess, prob}]}}；少於 2 句或只有 1 類時 n = 0
  */
@@ -307,5 +316,5 @@ const parseSheetData = (raw, textCol, labelCol) => {
 
 module.exports = {
     SPLITS, DEFAULT_SPLIT, norm, toSplit, autoTokens, parseKeywords, containsAny, featureToken, tokenize,
-    sameLabel, labelsOf, train, logLik, classify, reasons, topWords, crossValidate, round4, parseSheetData
+    sameLabel, labelsOf, train, logLik, classify, reasons, topWords, allWords, crossValidate, round4, parseSheetData
 };
