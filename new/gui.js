@@ -95573,6 +95573,8 @@ module.exports = {
  * - 計算：hc-core.js（純計算，可在 Node 測）；樹狀圖：hc-view.js 產生 HTML（SVG），
  *   用 window.open 在新視窗顯示，被擋住時改在本頁浮動視窗顯示
  * - 資料：Google 試算表擴充功能的「讀取的 Google 資料」、CSV 文字，或試算表的共用連結（要連網）
+ * - 範例：samples.js；「開啟範例資料」在新分頁開啟內容相同的 Google 試算表
+ * - 距離、最像的資料：載入資料後就能查（不用先分群），一律用目前的設定計算
  * - 錯誤：回報積木回傳學生看得懂的提示；堆疊積木的錯誤記下來，在「目前的分群設定」前面用 ⚠ 顯示，
  *   分群失敗的原因也會在查詢積木回傳
  *
@@ -95600,6 +95602,7 @@ const blockIconURI = menuIconURI;
 
 const WINDOW_NAME = 'osepHierarchicalClustering';
 const OVERLAY_ID = 'osep-hierarchical-clustering-overlay';
+const LINK_ID = 'osep-hierarchical-clustering-link';
 const NO_COLOR = '__none__';
 
 let theLocale = 'en';
@@ -95644,6 +95647,7 @@ class Scratch3HierarchicalClustering {
         this._runError = null; // {key, params}：分群失敗的原因
         this._cutError = null; // {key, params}：切群失敗的原因
         this._lastError = null; // {key, params}：最近一個堆疊積木的錯誤
+        this._dist = null; // {sig, res: core.distances 的結果}：距離查詢用
         this._colorBy = '';
         this._win = null;
     }
@@ -95694,9 +95698,11 @@ class Scratch3HierarchicalClustering {
         const col = (menu, def) => ({type: ArgumentType.STRING, menu, defaultValue: def});
         const num = def => ({type: ArgumentType.NUMBER, defaultValue: def});
         const nameArg = def => col('labels', labels.indexOf(def) >= 0 ? def : labels[0]);
+        const sampleArg = {type: ArgumentType.STRING, menu: 'samples', defaultValue: samples.SAMPLES[0]};
         const lastCol = md.columns[md.columns.length - 1];
         const load = [
-            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample')},
+            {opcode: 'openSample', blockType: BlockType.COMMAND, text: s('openSample'), arguments: {SAMPLE: sampleArg}},
+            {opcode: 'useSample', blockType: BlockType.COMMAND, text: s('useSample'), arguments: {SAMPLE: sampleArg}},
             {
                 opcode: 'setData', blockType: BlockType.COMMAND, text: s('setData'),
                 arguments: {DATA: {type: ArgumentType.STRING, defaultValue: ' '}}
@@ -95745,7 +95751,10 @@ class Scratch3HierarchicalClustering {
             {
                 opcode: 'clusterOf', blockType: BlockType.REPORTER, text: s('clusterOf'),
                 arguments: {NAME: nameArg(s('defaultA'))}
-            },
+            }
+        ];
+        // 和切成幾群無關，另成一區
+        const alike = [
             {
                 opcode: 'distance', blockType: BlockType.REPORTER, text: s('distance'),
                 arguments: {A: nameArg(s('defaultA')), B: nameArg(s('defaultB'))}
@@ -95763,8 +95772,13 @@ class Scratch3HierarchicalClustering {
             color3: '#4E2C99',
             menuIconURI,
             blockIconURI,
-            blocks: load.concat(['---'], settings, ['---'], run, ['---'], tree, ['---'], use),
+            blocks: load.concat(['---'], settings, ['---'], run, ['---'], tree, ['---'], use,
+                ['---'], alike),
             menus: {
+                samples: {
+                    acceptReporters: false,
+                    items: samples.SAMPLES.map(v => ({text: s(`sample_${v}`), value: v}))
+                },
                 columns: {acceptReporters: true, items: 'columnMenu'},
                 colorColumns: {acceptReporters: true, items: 'colorColumnMenu'},
                 labels: {acceptReporters: true, items: 'labelMenu'},
@@ -95836,9 +95850,19 @@ class Scratch3HierarchicalClustering {
         return null;
     }
 
+    /** 目前設定下每兩筆資料的距離（不需要先分群）；回傳 {labels, D} 或 {error: 提示文字} */
+    _distances () {
+        if (!this._data) return {error: this._t('err_noData')};
+        const sig = JSON.stringify([this._ver, this._cfg.label, this._cfg.ignore, this._cfg.scaling]);
+        if (!this._dist || this._dist.sig !== sig) {
+            this._dist = {sig, res: core.distances(this._data, this._cfg)};
+        }
+        const res = this._dist.res;
+        return res.error ? {error: this._fmt(res.error, res.params)} : res;
+    }
+
     /** 找標籤：先完全相同，再不分大小寫、去掉空白比 */
-    _findLabel (name) {
-        const labels = this._model.res.labels;
+    _findLabel (labels, name) {
         const n = String(name === undefined || name === null ? '' : name).trim();
         let i = labels.indexOf(n);
         if (i < 0) {
@@ -95875,6 +95899,64 @@ class Scratch3HierarchicalClustering {
         this._render();
     }
 
+    /** 在新分頁開啟範例的 Google 試算表（不載入資料、不改設定）；被擋住時在本頁顯示連結 */
+    openSample (args) {
+        const name = samples.SAMPLES.indexOf(String(args && args.SAMPLE)) >= 0 ? args.SAMPLE : samples.SAMPLES[0];
+        const url = samples.sheetUrl(name, theLocale);
+        if (!url) {
+            this._error('err_noSheet');
+            return;
+        }
+        const win = this._window();
+        let w = null;
+        try {
+            w = win && win.open ? win.open(url, '_blank') : null;
+        } catch (e) {
+            w = null;
+        }
+        if (w) this._removeLink();
+        else this._showLink(url, this._fmt('link_open', {name: this._t(`sample_${name}`)}));
+    }
+
+    _removeLink () {
+        const doc = this._document();
+        const el = doc ? doc.getElementById(LINK_ID) : null;
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+    }
+
+    _showLink (url, text) {
+        const doc = this._document();
+        if (!doc || !doc.body) return;
+        this._removeLink();
+        const box = doc.createElement('div');
+        box.id = LINK_ID;
+        box.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:5001;' +
+            'max-width:90vw;background:#fff;color:#333;border:2px solid #7B4FD6;border-radius:12px;' +
+            'padding:14px 18px;font-size:15px;line-height:1.7;box-shadow:0 6px 24px rgba(0,0,0,.3);';
+        const p = doc.createElement('div');
+        p.textContent = this._t('link_blocked');
+        const a = doc.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = text;
+        a.style.cssText = 'color:#6A3FC8;font-weight:bold;text-decoration:underline;margin-right:16px;';
+        a.onclick = () => {
+            // 等瀏覽器開完連結再移除
+            setTimeout(() => this._removeLink(), 0);
+        };
+        const btn = doc.createElement('button');
+        btn.textContent = `✕ ${this._t('close')}`;
+        btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
+            'background:#EDE7FB;color:#4E2C99;font-size:13px;';
+        btn.onclick = () => this._removeLink();
+        box.appendChild(p);
+        box.appendChild(a);
+        box.appendChild(btn);
+        doc.body.appendChild(box);
+    }
+
+    /** 載入範例（目前只有一個；舊專案的積木沒有 SAMPLE，一樣載入它） */
     useSample () {
         this._load(samples.get(theLocale).rows);
     }
@@ -96077,30 +96159,29 @@ class Scratch3HierarchicalClustering {
     clusterOf (args) {
         const err = this._cutErrorText();
         if (err) return err;
-        const i = this._findLabel(args.NAME);
+        const i = this._findLabel(this._model.res.labels, args.NAME);
         if (i < 0) return this._fmt('err_noLabel', {name: String(args.NAME).trim()});
         return this._model.cut.of[i];
     }
 
     distance (args) {
-        const err = this._modelError();
-        if (err) return err;
-        const a = this._findLabel(args.A);
+        const r = this._distances();
+        if (r.error) return r.error;
+        const a = this._findLabel(r.labels, args.A);
         if (a < 0) return this._fmt('err_noLabel', {name: String(args.A).trim()});
-        const b = this._findLabel(args.B);
+        const b = this._findLabel(r.labels, args.B);
         if (b < 0) return this._fmt('err_noLabel', {name: String(args.B).trim()});
-        return core.round2(this._model.res.D[a][b]);
+        return core.round2(r.D[a][b]);
     }
 
     nearest (args) {
-        const err = this._modelError();
-        if (err) return err;
-        const a = this._findLabel(args.NAME);
+        const r = this._distances();
+        if (r.error) return r.error;
+        const a = this._findLabel(r.labels, args.NAME);
         if (a < 0) return this._fmt('err_noLabel', {name: String(args.NAME).trim()});
-        const D = this._model.res.D;
         let best = Infinity;
         let who = [];
-        D[a].forEach((d, j) => {
+        r.D[a].forEach((d, j) => {
             if (j === a) return;
             if (d < best - 1e-9) {
                 best = d;
@@ -96109,7 +96190,7 @@ class Scratch3HierarchicalClustering {
                 who.push(j);
             }
         });
-        return who.map(j => this._model.res.labels[j]).join(this._t('list_sep'));
+        return who.map(j => r.labels[j]).join(this._t('list_sep'));
     }
 
     /* ---------- 樹狀圖 ---------- */
@@ -96623,11 +96704,11 @@ function round2 (x) {
 }
 
 /**
- * 完整流程：資料＋設定 → 分群結果
- * @param {object} cfg {label, ignore, scaling: 'none'|'minmax', linkage}
- * @returns {{label, features, autoIgnored, ignored, labels, X, D, tree} | {error, params}}
+ * 分群的第一步：資料＋設定 → 每兩筆資料的距離（不需要先分群；和合併方式無關）
+ * @param {object} cfg {label, ignore, scaling: 'none'|'minmax'}
+ * @returns {{label, features, autoIgnored, ignored, labels, X, D} | {error, params}}
  */
-function run (data, cfg) {
+function distances (data, cfg) {
     const cols = resolveColumns(data, cfg);
     if (cols.error) return cols;
     const lb = labelsOf(data, cols.label);
@@ -96636,9 +96717,18 @@ function run (data, cfg) {
     if (fm.error) return fm;
     if (data.rows.length < 2) return {error: 'err_tooFew', params: {}};
     const X = cfg.scaling === 'none' ? fm.X : minMaxScale(fm.X);
-    const D = distanceMatrix(X);
-    const tree = agglomerate(D, cfg.linkage || 'average');
-    return Object.assign({}, cols, {labels: lb.labels, X, D, tree});
+    return Object.assign({}, cols, {labels: lb.labels, X, D: distanceMatrix(X)});
+}
+
+/**
+ * 完整流程：資料＋設定 → 分群結果
+ * @param {object} cfg {label, ignore, scaling: 'none'|'minmax', linkage}
+ * @returns {{label, features, autoIgnored, ignored, labels, X, D, tree} | {error, params}}
+ */
+function run (data, cfg) {
+    const d = distances(data, cfg);
+    if (d.error) return d;
+    return Object.assign({}, d, {tree: agglomerate(d.D, cfg.linkage || 'average')});
 }
 
 module.exports = {
@@ -96658,6 +96748,7 @@ module.exports = {
     leafOrder,
     cut,
     round2,
+    distances,
     run
 };
 
@@ -96992,7 +97083,26 @@ function get (locale) {
     return {rows, columns: cols.slice(), label: cols[0], classCol: cols[8]};
 }
 
-module.exports = {get};
+/** 範例清單（下拉選單的值；要加範例時在這裡加，並在 translation.js 加 sample_<值>） */
+const SAMPLES = ['animals'];
+
+/**
+ * 範例對應的 Google 試算表（知道連結的任何人都能檢視）
+ * 內容和上面的範例完全相同；改範例時要一起改試算表
+ */
+const SHEETS = {
+    animals: {
+        'zh-tw': 'https://docs.google.com/spreadsheets/d/1t_czYE_u7IZu-5WkesVVlK19jIXtJXCxjQ5gm7AboDk/edit?usp=sharing'
+    }
+};
+
+/** 範例試算表的網址；沒有該語言的就用繁體中文版，都沒有回傳 '' */
+function sheetUrl (name, locale) {
+    const s = SHEETS[name] || {};
+    return s[locale] || s['zh-tw'] || '';
+}
+
+module.exports = {get, SAMPLES, SHEETS, sheetUrl};
 
 
 /***/ },
@@ -97010,8 +97120,9 @@ module.exports = {
     title: t('Hierarchical Clustering', '階層式分群', '层次聚类'),
 
     // 積木：載入資料
-    useSample: t('use sample data (animals)', '使用範例資料（動物）', '使用示例数据（动物）'),
-    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    useSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    setData: t('load data from Google data [DATA]', '從 Google 資料 [DATA] 讀入資料', '从 Google 数据 [DATA] 读入数据'),
     rowCount: t('number of rows', '資料筆數', '数据条数'),
     cellValue: t('[COL] of row [N]', '第 [N] 筆的 [COL]', '第 [N] 条的 [COL]'),
 
@@ -97027,7 +97138,7 @@ module.exports = {
     cluster: t('start hierarchical clustering', '開始階層式分群', '开始层次聚类'),
 
     // 積木：樹狀圖
-    showTree: t('show dendrogram in new window', '在新視窗顯示樹狀圖', '在新窗口显示树状图'),
+    showTree: t('show dendrogram', '顯示樹狀圖', '显示树状图'),
     colorBy: t('color dendrogram names by [COL]', '樹狀圖的名稱依 [COL] 上色', '树状图的名称按 [COL] 上色'),
     closeTree: t('close dendrogram', '關閉樹狀圖', '关闭树状图'),
 
@@ -97040,6 +97151,7 @@ module.exports = {
     nearest: t('most similar to [NAME]', '和 [NAME] 最像的是', '和 [NAME] 最像的是'),
 
     // 選單
+    sample_animals: t('animals', '動物', '动物'),
     scale_minmax: t('0–1', '0～1', '0～1'),
     scale_none: t('none', '不標準化', '不标准化'),
     link_average: t('average distance', '平均距離', '平均距离'),
@@ -97094,10 +97206,18 @@ module.exports = {
     st_popup: t('The browser blocked the new window, so the dendrogram is shown on this page',
         '瀏覽器擋住了新視窗，樹狀圖改在本頁顯示', '浏览器拦截了新窗口，树状图改在本页显示'),
 
+    err_noSheet: t('This sample has no spreadsheet yet', '這個範例還沒有試算表', '这个示例还没有表格'),
+
+    // 開啟範例資料：新分頁被擋住時
+    link_blocked: t('The browser blocked the new tab. Click the link to open the sample spreadsheet:',
+        '瀏覽器擋住了新分頁，請點下面的連結開啟範例試算表：', '浏览器挡住了新标签页，请点下面的链接打开示例表格：'),
+    link_open: t('Open sample data: {name}', '開啟範例資料：{name}', '打开示例数据：{name}'),
+
     // 樹狀圖視窗
     view_title: t('Hierarchical Clustering · Dendrogram', '階層式分群・樹狀圖', '层次聚类・树状图'),
-    view_noData: t('No data yet. Use "set data to" or "use sample data" first.',
-        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用「设置数据为」或「使用示例数据」。'),
+    view_noData: t('No data yet. Use "load sample" or "load data from Google data" first.',
+        '還沒有資料。請先用「載入範例」或「從 Google 資料讀入資料」。',
+        '还没有数据。请先用“加载示例”或“从 Google 数据读入数据”。'),
     view_settings: t('Settings', '分群設定', '聚类设置'),
     view_features: t('Columns used ({k}): {v}', '用來計算的欄位（{k} 個）：{v}', '用来计算的字段（{k} 个）：{v}'),
     view_axis: t('distance when merged', '合併時的距離', '合并时的距离'),

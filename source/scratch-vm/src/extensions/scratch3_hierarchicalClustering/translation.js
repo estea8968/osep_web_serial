@@ -7,8 +7,9 @@ module.exports = {
     title: t('Hierarchical Clustering', '階層式分群', '层次聚类'),
 
     // 積木：載入資料
-    useSample: t('use sample data (animals)', '使用範例資料（動物）', '使用示例数据（动物）'),
-    setData: t('set data to [DATA]', '設定資料為 [DATA]', '设置数据为 [DATA]'),
+    openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
+    useSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
+    setData: t('load data from Google data [DATA]', '從 Google 資料 [DATA] 讀入資料', '从 Google 数据 [DATA] 读入数据'),
     rowCount: t('number of rows', '資料筆數', '数据条数'),
     cellValue: t('[COL] of row [N]', '第 [N] 筆的 [COL]', '第 [N] 条的 [COL]'),
 
@@ -24,7 +25,7 @@ module.exports = {
     cluster: t('start hierarchical clustering', '開始階層式分群', '开始层次聚类'),
 
     // 積木：樹狀圖
-    showTree: t('show dendrogram in new window', '在新視窗顯示樹狀圖', '在新窗口显示树状图'),
+    showTree: t('show dendrogram', '顯示樹狀圖', '显示树状图'),
     colorBy: t('color dendrogram names by [COL]', '樹狀圖的名稱依 [COL] 上色', '树状图的名称按 [COL] 上色'),
     closeTree: t('close dendrogram', '關閉樹狀圖', '关闭树状图'),
 
@@ -37,6 +38,7 @@ module.exports = {
     nearest: t('most similar to [NAME]', '和 [NAME] 最像的是', '和 [NAME] 最像的是'),
 
     // 選單
+    sample_animals: t('animals', '動物', '动物'),
     scale_minmax: t('0–1', '0～1', '0～1'),
     scale_none: t('none', '不標準化', '不标准化'),
     link_average: t('average distance', '平均距離', '平均距离'),
@@ -91,10 +93,18 @@ module.exports = {
     st_popup: t('The browser blocked the new window, so the dendrogram is shown on this page',
         '瀏覽器擋住了新視窗，樹狀圖改在本頁顯示', '浏览器拦截了新窗口，树状图改在本页显示'),
 
+    err_noSheet: t('This sample has no spreadsheet yet', '這個範例還沒有試算表', '这个示例还没有表格'),
+
+    // 開啟範例資料：新分頁被擋住時
+    link_blocked: t('The browser blocked the new tab. Click the link to open the sample spreadsheet:',
+        '瀏覽器擋住了新分頁，請點下面的連結開啟範例試算表：', '浏览器挡住了新标签页，请点下面的链接打开示例表格：'),
+    link_open: t('Open sample data: {name}', '開啟範例資料：{name}', '打开示例数据：{name}'),
+
     // 樹狀圖視窗
     view_title: t('Hierarchical Clustering · Dendrogram', '階層式分群・樹狀圖', '层次聚类・树状图'),
-    view_noData: t('No data yet. Use "set data to" or "use sample data" first.',
-        '還沒有資料。請先用「設定資料為」或「使用範例資料」。', '还没有数据。请先用「设置数据为」或「使用示例数据」。'),
+    view_noData: t('No data yet. Use "load sample" or "load data from Google data" first.',
+        '還沒有資料。請先用「載入範例」或「從 Google 資料讀入資料」。',
+        '还没有数据。请先用“加载示例”或“从 Google 数据读入数据”。'),
     view_settings: t('Settings', '分群設定', '聚类设置'),
     view_features: t('Columns used ({k}): {v}', '用來計算的欄位（{k} 個）：{v}', '用来计算的字段（{k} 个）：{v}'),
     view_axis: t('distance when merged', '合併時的距離', '合并时的距离'),

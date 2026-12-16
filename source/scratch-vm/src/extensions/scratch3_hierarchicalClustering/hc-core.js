@@ -359,11 +359,11 @@ function round2 (x) {
 }
 
 /**
- * 完整流程：資料＋設定 → 分群結果
- * @param {object} cfg {label, ignore, scaling: 'none'|'minmax', linkage}
- * @returns {{label, features, autoIgnored, ignored, labels, X, D, tree} | {error, params}}
+ * 分群的第一步：資料＋設定 → 每兩筆資料的距離（不需要先分群；和合併方式無關）
+ * @param {object} cfg {label, ignore, scaling: 'none'|'minmax'}
+ * @returns {{label, features, autoIgnored, ignored, labels, X, D} | {error, params}}
  */
-function run (data, cfg) {
+function distances (data, cfg) {
     const cols = resolveColumns(data, cfg);
     if (cols.error) return cols;
     const lb = labelsOf(data, cols.label);
@@ -372,9 +372,18 @@ function run (data, cfg) {
     if (fm.error) return fm;
     if (data.rows.length < 2) return {error: 'err_tooFew', params: {}};
     const X = cfg.scaling === 'none' ? fm.X : minMaxScale(fm.X);
-    const D = distanceMatrix(X);
-    const tree = agglomerate(D, cfg.linkage || 'average');
-    return Object.assign({}, cols, {labels: lb.labels, X, D, tree});
+    return Object.assign({}, cols, {labels: lb.labels, X, D: distanceMatrix(X)});
+}
+
+/**
+ * 完整流程：資料＋設定 → 分群結果
+ * @param {object} cfg {label, ignore, scaling: 'none'|'minmax', linkage}
+ * @returns {{label, features, autoIgnored, ignored, labels, X, D, tree} | {error, params}}
+ */
+function run (data, cfg) {
+    const d = distances(data, cfg);
+    if (d.error) return d;
+    return Object.assign({}, d, {tree: agglomerate(d.D, cfg.linkage || 'average')});
 }
 
 module.exports = {
@@ -394,5 +403,6 @@ module.exports = {
     leafOrder,
     cut,
     round2,
+    distances,
     run
 };

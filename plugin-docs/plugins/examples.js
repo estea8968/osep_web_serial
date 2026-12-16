@@ -241,5 +241,19 @@ window.OSEP_EXAMPLE_FILES = {
       "examples/textKNN/en-4.sb3",
       "examples/textKNN/en-5.sb3"
     ]
+  },
+  "hierarchicalClustering": {
+    "zh": [
+      "examples/hierarchicalClustering/zh-1.sb3",
+      "examples/hierarchicalClustering/zh-2.sb3",
+      "examples/hierarchicalClustering/zh-3.sb3",
+      "examples/hierarchicalClustering/zh-4.sb3"
+    ],
+    "en": [
+      "examples/hierarchicalClustering/en-1.sb3",
+      "examples/hierarchicalClustering/en-2.sb3",
+      "examples/hierarchicalClustering/en-3.sb3",
+      "examples/hierarchicalClustering/en-4.sb3"
+    ]
   }
 };
