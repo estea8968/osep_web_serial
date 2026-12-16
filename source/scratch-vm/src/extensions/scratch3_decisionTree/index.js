@@ -62,7 +62,20 @@ class Scratch3DecisionTree {
         this.runtime = runtime;
         this._deps = deps;
         this._trainingEnabled = typeof deps.trainingEnabled === 'boolean' ? deps.trainingEnabled : TRAINING_ENABLED;
+        theLocale = this._setLocale();
+        this._win = null;
+        this._init();
+        this._useValueField = false;
+        this._waitValueField();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
 
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // {rows, columns}
         this._target = '';
         this._targetFromSample = false; // _target 是「使用範例資料」設的
@@ -75,12 +88,13 @@ class Scratch3DecisionTree {
         this._input = {};
         this._last = null; // 最後一次預測
         this._shownKey = null; // 視窗目前顯示的內容（避免重複刷新）
-        this._win = null;
 
         this._status = {key: 'st_noData'};
-        theLocale = this._setLocale();
-        this._useValueField = false;
-        this._waitValueField();
+    }
+
+    _reset () {
+        this._init();
+        this.closeTree();
     }
 
     /**

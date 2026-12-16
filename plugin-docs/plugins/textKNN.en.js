@@ -287,7 +287,8 @@ The same data and settings always give the same number.`,
 
   changelog: [
     {date: '2026-12-15', text: 'Plugin created (splitting, similarity, K, neighbor table, cross-validation, Google data)'},
-    {date: '2026-12-17', text: 'Block text and order unified with Text Classifier (Naive Bayes); open sample data, load sample, clear training data and all labels added; column names can be chosen for Google data; documentation page added'}
+    {date: '2026-12-17', text: 'Block text and order unified with Text Classifier (Naive Bayes); open sample data, load sample, clear training data and all labels added; column names can be chosen for Google data; documentation page added'},
+    {date: '2026-12-17', text: 'Opening another project now resets the data and settings'}
   ]
 });
 })();

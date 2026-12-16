@@ -77106,7 +77106,20 @@ class Scratch3DecisionTree {
         this.runtime = runtime;
         this._deps = deps;
         this._trainingEnabled = typeof deps.trainingEnabled === 'boolean' ? deps.trainingEnabled : TRAINING_ENABLED;
+        theLocale = this._setLocale();
+        this._win = null;
+        this._init();
+        this._useValueField = false;
+        this._waitValueField();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
 
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // {rows, columns}
         this._target = '';
         this._targetFromSample = false; // _target 是「使用範例資料」設的
@@ -77119,12 +77132,13 @@ class Scratch3DecisionTree {
         this._input = {};
         this._last = null; // 最後一次預測
         this._shownKey = null; // 視窗目前顯示的內容（避免重複刷新）
-        this._win = null;
 
         this._status = {key: 'st_noData'};
-        theLocale = this._setLocale();
-        this._useValueField = false;
-        this._waitValueField();
+    }
+
+    _reset () {
+        this._init();
+        this.closeTree();
     }
 
     /**
@@ -91413,6 +91427,17 @@ class Scratch3TextBayes {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = [];
         this._split = core.DEFAULT_SPLIT;
         this._auto = true;
@@ -91421,8 +91446,13 @@ class Scratch3TextBayes {
         this._stale = false; // 訓練過，之後資料或設定又改了
         this._cv = null; // 交叉驗證快取
         this._last = null; // 最後分類的句子
-        this._win = null;
         this._status = {key: 'st_ready'};
+    }
+
+    _reset () {
+        this._init();
+        this.closeTable();
+        sampleSheet.close(this._document());
     }
 
     _setLocale () {
@@ -92739,7 +92769,12 @@ const open = o => {
     return 'blocked';
 };
 
-module.exports = {SHEETS, OVERLAY_ID, urlOf, open};
+/** 關掉「新分頁被擋住」的連結 */
+const close = doc => {
+    if (doc) removeLink(doc);
+};
+
+module.exports = {SHEETS, OVERLAY_ID, urlOf, open, close};
 
 
 /***/ },
@@ -92966,6 +93001,18 @@ class Scratch3LinearRegression {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._project = 0; // 每次開專案加 1：上一個專案還在讀的試算表就不理它
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // {rows, columns}
         this._x = ''; // 使用者設定的自變數欄名（'' = 預設）
         this._y = '';
@@ -92974,8 +93021,14 @@ class Scratch3LinearRegression {
         this._errorLines = false;
         this._myLine = null; // {slope, intercept}
         this._fromSample = {x: false, y: false}; // 欄位是範例資料設定的（換成自己的資料時不沿用）
-        this._win = null;
         this._status = {key: 'st_none', params: {}};
+    }
+
+    _reset () {
+        this._project++;
+        this._init();
+        this.closePlot();
+        this._removeLink();
     }
 
     _setLocale () {
@@ -93291,17 +93344,20 @@ class Scratch3LinearRegression {
             return;
         }
         this._setStatus('st_loading');
+        const project = this._project;
         return f(url)
             .then(res => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.text();
             })
             .then(text => {
+                if (project !== this._project) return;
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
                 this._load(text);
             })
             .catch(() => {
+                if (project !== this._project) return;
                 this._setStatus('err_url');
             });
     }
@@ -94452,18 +94508,36 @@ class Scratch3TextKNN {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
+        this._ver = 0; // 模型版本（快取用）
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // [{text, label}]
         this._skipped = 0;
-        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
-        this._ver = 0; // 模型版本（快取用）
         this._cache = null; // 最近一句的預測 {key, out}
         this._cv = null; // 交叉驗證快取 {key, out}
         this._last = null; // 上一次預測 {text, k, result}
         this._msg = null; // 暫時的狀態（錯誤、讀取中）
-        this._win = null;
+    }
+
+    _reset () {
+        this._loadId++;
+        this._ver++;
+        this._init();
+        this.closeTable();
+        sampleSheet.close(this._document());
     }
 
     _setLocale () {

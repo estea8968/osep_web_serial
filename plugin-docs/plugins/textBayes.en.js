@@ -272,7 +272,8 @@ While the window is open it updates when the data changes or a new sentence is c
   changelog: [
     {date: '2026-12-10', text: 'Plugin created (samples, Google data, splitting, keyword features, classifying, cross-validation, model table)'},
     {date: '2026-12-13', text: 'Hid add training sentence, find words automatically, add keyword feature and clear keyword features; documentation page added'},
-    {date: '2026-12-17', text: 'Block text and order unified with Text Classifier (KNN); open sample data added; the default split is now single characters and pairs; add training sentence, find words automatically, add keyword feature and clear keyword features are shown again; the model table lists all words the model learned; the model is no longer trained automatically: run the train model block first'}
+    {date: '2026-12-17', text: 'Block text and order unified with Text Classifier (KNN); open sample data added; the default split is now single characters and pairs; add training sentence, find words automatically, add keyword feature and clear keyword features are shown again; the model table lists all words the model learned; the model is no longer trained automatically: run the train model block first'},
+    {date: '2026-12-17', text: 'Opening another project now resets the data and settings'}
   ]
 });
 })();

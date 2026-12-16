@@ -51,6 +51,17 @@ class Scratch3TextBayes {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = [];
         this._split = core.DEFAULT_SPLIT;
         this._auto = true;
@@ -59,8 +70,13 @@ class Scratch3TextBayes {
         this._stale = false; // 訓練過，之後資料或設定又改了
         this._cv = null; // 交叉驗證快取
         this._last = null; // 最後分類的句子
-        this._win = null;
         this._status = {key: 'st_ready'};
+    }
+
+    _reset () {
+        this._init();
+        this.closeTable();
+        sampleSheet.close(this._document());
     }
 
     _setLocale () {

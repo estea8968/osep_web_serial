@@ -277,6 +277,7 @@ If a text value is not in the data (for example "Snow" for Outlook), it stops at
     {date: '2026-11-27', text: 'Text and number data are accepted (values kept as they are; number columns find their own split point). The sample is back to the original play tennis data (Outlook, Temperature, Humidity, Wind). Prediction blocks are back (predict with conditions, fill in column by column, confidence, path). Conditions can use > < >= <=. The chance block lets you choose the answer. The value box shows a dropdown or stays empty depending on the column'},
     {date: '2026-11-29', text: 'Hidden from the palette: "decision tree status", "set tree layer order to", "predict with [ ]" and "prediction confidence" (old projects still run them). "prediction path" moved to the prediction group. Examples use other blocks instead'},
     {date: '2026-12-06', text: 'Simplified Chinese added for the blocks, menus, status messages and the tree window (shown when Scratch is set to 简体中文); the sample data has a Simplified Chinese version too'},
-    {date: '2026-12-13', text: 'Also hidden from the palette: "[column] is [value]", "[ ] and [ ]", the chance block and "prediction path" (old projects still run them), leaving 11 blocks. Example 4 now compares the predictions of two trees'}
+    {date: '2026-12-13', text: 'Also hidden from the palette: "[column] is [value]", "[ ] and [ ]", the chance block and "prediction path" (old projects still run them), leaving 11 blocks. Example 4 now compares the predictions of two trees'},
+    {date: '2026-12-17', text: 'Opening another project now resets the data and settings'}
   ]
 });

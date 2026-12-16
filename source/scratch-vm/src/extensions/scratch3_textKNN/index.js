@@ -55,18 +55,36 @@ class Scratch3TextKNN {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
+        this._ver = 0; // 模型版本（快取用）
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // [{text, label}]
         this._skipped = 0;
-        this._loadId = 0; // 讀試算表時又換資料：舊的結果不用
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
-        this._ver = 0; // 模型版本（快取用）
         this._cache = null; // 最近一句的預測 {key, out}
         this._cv = null; // 交叉驗證快取 {key, out}
         this._last = null; // 上一次預測 {text, k, result}
         this._msg = null; // 暫時的狀態（錯誤、讀取中）
-        this._win = null;
+    }
+
+    _reset () {
+        this._loadId++;
+        this._ver++;
+        this._init();
+        this.closeTable();
+        sampleSheet.close(this._document());
     }
 
     _setLocale () {

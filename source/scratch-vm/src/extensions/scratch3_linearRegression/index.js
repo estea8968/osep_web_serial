@@ -67,6 +67,18 @@ class Scratch3LinearRegression {
         this.runtime = runtime;
         this._deps = deps;
         theLocale = this._setLocale();
+        this._project = 0; // 每次開專案加 1：上一個專案還在讀的試算表就不理它
+        this._win = null;
+        this._init();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
+
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // {rows, columns}
         this._x = ''; // 使用者設定的自變數欄名（'' = 預設）
         this._y = '';
@@ -75,8 +87,14 @@ class Scratch3LinearRegression {
         this._errorLines = false;
         this._myLine = null; // {slope, intercept}
         this._fromSample = {x: false, y: false}; // 欄位是範例資料設定的（換成自己的資料時不沿用）
-        this._win = null;
         this._status = {key: 'st_none', params: {}};
+    }
+
+    _reset () {
+        this._project++;
+        this._init();
+        this.closePlot();
+        this._removeLink();
     }
 
     _setLocale () {
@@ -392,17 +410,20 @@ class Scratch3LinearRegression {
             return;
         }
         this._setStatus('st_loading');
+        const project = this._project;
         return f(url)
             .then(res => {
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 return res.text();
             })
             .then(text => {
+                if (project !== this._project) return;
                 // 沒有共用時 Google 會回傳登入網頁
                 if (/^\s*</.test(text)) throw new Error('html');
                 this._load(text);
             })
             .catch(() => {
+                if (project !== this._project) return;
                 this._setStatus('err_url');
             });
     }

@@ -87,4 +87,9 @@ const open = o => {
     return 'blocked';
 };
 
-module.exports = {SHEETS, OVERLAY_ID, urlOf, open};
+/** 關掉「新分頁被擋住」的連結 */
+const close = doc => {
+    if (doc) removeLink(doc);
+};
+
+module.exports = {SHEETS, OVERLAY_ID, urlOf, open, close};
