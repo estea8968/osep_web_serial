@@ -22,6 +22,11 @@ export const analogWrite ={
     'zh-tw': 'PWM腳位[PIN]輸出[VALUE]',
 };
 
+export const browser_not_support ={
+    'en': ['Browser not support web serial api!'],
+    'zh-tw': ['瀏覽器不支援web serial api']
+};
+
 export const digitalWrite ={
     'en': 'digital pin [PIN] output [VALUE]',
     'zh-tw': '數位腳位[PIN]輸出[VALUE]',

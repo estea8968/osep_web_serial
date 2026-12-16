@@ -19,8 +19,11 @@ const { locale } = require('core-js');
 const blockIconURI = 'data:image/png;base64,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';
 
 //estea
-let mic_port;
+let mic_port = null;
+let connected = false;
+let serial_isbusy = false;
 let the_locale = null;
+let hasPromptedConnect = false; // 避免重複跳出連線畫面
 //tone
 let freq_ary=[];
 //let serial_isbusy = false;
@@ -117,18 +120,22 @@ class Scratch3WebserialMicroBitBlocks {
          * @type {Runtime}
          */
         this.runtime = runtime;
+        the_locale = this._setLocale();
 
+        // 一進入系統（載入擴充功能）就檢查連線狀態
+        this.checkAndPromptConnect();
         // Create a new MicroBit peripheral instance
         //this._peripheral = new MicroBit(this.runtime, Scratch3WebserialMicroBitBlocks.EXTENSION_ID);
         the_locale = this._setLocale();
-    }
+    }    
 
     /**
      * @returns {object} metadata for this extension and its blocks.
      */
     getInfo () {
         the_locale = this._setLocale();
-        this.content_port();
+        //this.content_port();
+        //this.w_content();
         return {
             id: 'webserialmicrobit', //Scratch3WebserialMicroBitBlocks.EXTENSION_ID,
             name: Scratch3WebserialMicroBitBlocks.EXTENSION_NAME,
@@ -152,7 +159,7 @@ class Scratch3WebserialMicroBitBlocks {
                     }
                 },*/
                 {
-                    opcode: 'w_content',
+                    opcode: 'w_content',                    
                     text: msg.w_content[the_locale],
                     blockType: BlockType.COMMAND,
                        
@@ -1474,39 +1481,134 @@ class Scratch3WebserialMicroBitBlocks {
         this.serialSend(sendData);
     }
 
-    async w_content(){
-        mic_port='';
-        mic_port = await navigator.serial.requestPort({});
-            /*port = await navigator.bluetooth.requestDevice({acceptAllDevices: true,
-                optionalServices: ['battery_service']  });*/
+    // 1. 檢查是否已連線；若未連線則嘗試自動重連，否則跳出連線畫面
+    async checkAndPromptConnect() {
+        if (!navigator?.serial) {
+            alert(msg.browser_not_support[the_locale]);
+            return;
+        }
+        if (connected || mic_port || hasPromptedConnect) return;
+        hasPromptedConnect = true;
+
+        try {
+            // 先檢查之前是否已授權過裝置，有的話直接靜默重連
+            const ports = await navigator.serial.getPorts();
+            if (ports.length > 0) {
+                mic_port = ports[0];
+                await mic_port.open({ baudRate: 115200 });
+                connected = true;
+                console.log('已自動重連 mic_port:', mic_port);
+                this.listener();
+                return;
+            }
+        } catch (error) {
+            console.log('自動重連失敗，改顯示連線畫面:', error);
+        }
+
+        // 未連線且無已授權裝置，跳出連線畫面
+        this.showConnectModal();
+    }
+
+    // 2. 建立並顯示連線提示畫面（Modal）
+    showConnectModal() {
+        if (document.getElementById('microbit-connect-modal')) return;
+
+        const overlay = document.createElement('div');
+        overlay.id = 'microbit-connect-modal';
+        overlay.style.cssText = `
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 99999; font-family: sans-serif;
+        `;
+
+        overlay.innerHTML = `
+            <div style="background: #fff; padding: 24px 28px; border-radius: 12px; width: 320px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.2);">
+                <h3 style="margin: 0 0 10px; color: #333;">尚未連接 micro:bit</h3>
+                <p style="margin: 0 0 20px; color: #666; font-size: 14px;">請先插上 USB 線，再點擊下方按鈕選擇裝置。</p>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button id="mb-btn-connect" style="padding: 10px 18px; background: #4C97FF; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">連接 micro:bit</button>
+                    <button id="mb-btn-cancel" style="padding: 10px 14px; background: #eee; color: #333; border: none; border-radius: 6px; cursor: pointer; font-size: 14px;">稍後再說</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+
+        // 點擊「連接」：符合瀏覽器使用者互動規範，可安全呼叫 requestPort()
+        document.getElementById('mb-btn-connect').addEventListener('click', async () => {
+            const ok = await this.w_content();
+            if (ok) overlay.remove();
+        });
+
+        // 點擊「稍後再說」：關閉視窗
+        document.getElementById('mb-btn-cancel').addEventListener('click', () => {
+            overlay.remove();
+        });
+    }
+
+    // 3. 實際執行連線（積木點擊與 Modal 按鈕共用）
+    async w_content() {
+        if (!navigator?.serial) {
+            alert(msg.browser_not_support[the_locale]);
+            return false;
+        }
+        try {
+            if (mic_port && mic_port.readable) {
+                await mic_port.close();
+            }
+            mic_port = await navigator.serial.requestPort({});
             await mic_port.open({ baudRate: 115200 });
             connected = true;
-            console.log('mic_port:', mic_port);
+            console.log('mic_port 連線成功:', mic_port);
             this.listener();
+            return true;
+        } catch (error) {
+            if (error.name === 'NotFoundError') {
+                console.log('使用者取消選擇序列埠');
+            } else {
+                console.error('序列埠連線失敗:', error);
+            }
+            return false;
+        }
     }
 
      //
-     async content_port() {
+     /*async content_port() {
         //console.log('is support:',navigator?.serial);
         if(!navigator?.serial){
             alert(msg.browser_not_support[the_locale]);
         }
-        if(!mic_port){           
-         try {
-                mic_port = await navigator.serial.requestPort({});
-                await mic_port.open({ baudRate: 115200 });
-                console.log('mic_port:',mic_port); 
-                connected = true;               
-                this.listener();
-            } catch (error) {
-                if (error.name === 'NotFoundError') {
-                    console.log('使用者取消選擇序列埠');
-                } else {
-                    console.error('序列埠連線失敗:', error);
+        if (!mic_port) {
+            mic_port = await navigator.serial.requestPort({});
+            //port = await navigator.bluetooth.requestDevice({acceptAllDevices: true,
+            //    optionalServices: ['battery_service']  });
+            await mic_port.open({ baudRate: 115200 });
+            connected = true;
+            console.log('mic_port:', mic_port);
+        }
+        this.listener();
+    }*/
+    /*async content_port() {
+        if (!navigator?.serial) {
+            alert(msg.browser_not_support[the_locale]);
+            return;
+        }
+        if (!mic_port) {
+            try {
+                // 只取得先前已授權過的裝置，不強制彈窗
+                const ports = await navigator.serial.getPorts();
+                if (ports.length > 0) {
+                    mic_port = ports[0];
+                    await mic_port.open({ baudRate: 115200 });
+                    connected = true;
+                    console.log('自動重連 mic_port:', mic_port);
+                    this.listener();
                 }
-            } 
-        }        
-    }
+            } catch (error) {
+                console.error('自動連線失敗:', error);
+            }
+        }
+    }*/
 
     async serialSend(sendData) {
         
@@ -1570,7 +1672,7 @@ class Scratch3WebserialMicroBitBlocks {
         return now_locale;
     }
 
-    displayTextAry(args){
+    displayTextAry(args){      
         return args.TEXT;
     }
 }
