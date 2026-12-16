@@ -5,6 +5,7 @@ OSEP_PLUGIN_LIST = [
     'decisionTree',
     'yoloDetection',
     'textBayes',
+    'textKNN',
     'gasoIFTTT',
     'gasoThingSpeak',
     'gasoLASS',

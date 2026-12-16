@@ -225,5 +225,21 @@ window.OSEP_EXAMPLE_FILES = {
       "examples/textBayes/en-3.sb3",
       "examples/textBayes/en-4.sb3"
     ]
+  },
+  "textKNN": {
+    "zh": [
+      "examples/textKNN/zh-1.sb3",
+      "examples/textKNN/zh-2.sb3",
+      "examples/textKNN/zh-3.sb3",
+      "examples/textKNN/zh-4.sb3",
+      "examples/textKNN/zh-5.sb3"
+    ],
+    "en": [
+      "examples/textKNN/en-1.sb3",
+      "examples/textKNN/en-2.sb3",
+      "examples/textKNN/en-3.sb3",
+      "examples/textKNN/en-4.sb3",
+      "examples/textKNN/en-5.sb3"
+    ]
   }
 };
