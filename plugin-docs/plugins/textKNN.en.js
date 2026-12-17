@@ -25,7 +25,7 @@ OSEP.addText('textKNN', 'en', {
   overview: `KNN (K nearest neighbors) is based on a simple idea: things that are alike usually belong together. Give the computer many sentences that already have labels. For a new sentence it finds the **K most similar** ones and lets them vote.
 
 ### Steps
-1. **Training data**: look at a sample with [[openSample]], load it with [[loadSample]], or read your own Google Sheet with [[loadFromSheet]]
+1. **Training data**: look at a sample with [[openSample]], load it with [[loadSample]], read your own Google Sheet with [[loadFromSheet]], or add sentences one by one with [[addExample]]
 2. **Training**: [[train]] splits every sentence into words and remembers them. Run it after loading data; nothing can be classified before that
 3. **Setting K**: [[setK]] decides how many sentences vote (3 by default)
 4. **Classifying**: [[classify]] gives the label of a new sentence, and [[reasons]] lists the sentences that voted
@@ -97,6 +97,12 @@ Plugin author: Andrew Yang.`,
       tips: 'Loading data does not train the model. Train again after changing the training data or the split; changing only K does not need it.'
     },
     clearData: {summary: 'Remove all training data and the trained model.', detail: 'Load data and train again afterwards. The split and K stay the same.'},
+    addExample: {
+      summary: 'Add one training sentence and its label.',
+      detail: 'Use it to extend loaded data, or to build the data one sentence at a time. Nothing is added if the sentence or the label is empty.',
+      tips: 'Run [[train]] afterwards so that the new sentence counts; otherwise the classifying blocks say "The training data has changed, please train the model again".',
+      args: {TEXT: 'The training sentence.', LABEL: 'The label of this sentence. For a label that is not in the menu, drop in a variable.'}
+    },
     loadFromSheet: {
       summary: 'Read training data from a Google Sheet.',
       detail: `The first row holds the column names, and each row is one sentence and its label:
@@ -195,9 +201,10 @@ While the window is open it updates when a new sentence is classified.`,
 | No data loaded yet | At the start, or after [[clearData]] |
 | Loading the spreadsheet… | [[loadFromSheet]] is reading a link |
 | Loaded 24 sentences, not trained yet | After loading data |
-| Please load the spreadsheet data first | Training without data |
+| Please load or add training data first | Training without data |
 | Trained: 24 sentences, 3 classes, K = 3 | After [[train]] |
 | … ("happy" has only 4 sentences; at least 10 per class is recommended) | A label has fewer sentences than K |
+| The training data has changed, please train the model again | [[addExample]] was used after training |
 | The word split has changed, please train the model again | [[setSplit]] was changed after training |
 | K must be between 1 and 24 | Wrong number in [[setK]] |
 | Please make a prediction first | [[showTable]] before classifying anything |

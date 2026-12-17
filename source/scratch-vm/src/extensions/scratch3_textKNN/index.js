@@ -73,6 +73,7 @@ class Scratch3TextKNN {
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
+        this._trained = null; // 訓練時用的資料（和 _data 不同就要重新訓練）
         this._cache = null; // 最近一句的預測 {key, out}
         this._cv = null; // 交叉驗證快取 {key, out}
         this._last = null; // 上一次預測 {text, k, result}
@@ -130,6 +131,10 @@ class Scratch3TextKNN {
             {opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'), arguments: {SAMPLE: sample}},
             {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
+            {
+                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'),
+                arguments: {TEXT: text, LABEL: label}
+            },
             {
                 opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
                 arguments: {
@@ -238,7 +243,8 @@ class Scratch3TextKNN {
         if (!this._data) return this._t('st_noData');
         const skipped = this._skipped ? this._fmt('st_skipped', {s: this._skipped}) : '';
         if (!this._model) return this._fmt('st_loaded', {n: this._data.length}) + skipped;
-        if (this._model.split !== this._split) return this._t('err_changed');
+        const changed = this._changedError();
+        if (changed) return changed;
         const kErr = this._kError();
         if (kErr) return kErr;
         let s = this._fmt('st_trained', {n: this._model.n, c: this._model.labels.length, k: this._k});
@@ -300,6 +306,18 @@ class Scratch3TextKNN {
 
     clearData () {
         this._replaceData(null);
+    }
+
+    /** 加入一句訓練資料；要重新訓練才會用到 */
+    addExample (args) {
+        const text = str(args.TEXT).trim();
+        const label = str(args.LABEL).trim();
+        if (!text || !label) return;
+        const isNew = core.findLabel(this._labels(), label) === undefined;
+        // 換成新陣列：不改到範例的原始資料，也用來判斷訓練後資料有沒有變
+        this._data = (this._data || []).concat([{text, label}]);
+        if (this._msg && this._msg.key !== 'st_loading') this._setMsg(null);
+        if (isNew) this._refreshToolbox();
     }
 
     loadFromSheet (args) {
@@ -377,6 +395,7 @@ class Scratch3TextKNN {
             return;
         }
         this._model = core.train(this._data, this._split);
+        this._trained = this._data;
         this._ver++;
         this._cache = null;
         this._cv = null;
@@ -393,12 +412,18 @@ class Scratch3TextKNN {
         this._setMsg(null);
     }
 
+    /** 訓練之後又改了資料或切詞方式時，回傳要重新訓練的文字 */
+    _changedError () {
+        if (this._trained !== this._data) return this._t('err_dataChanged');
+        if (this._model.split !== this._split) return this._t('err_changed');
+        return '';
+    }
+
     /** 模型能不能用；不能用回傳錯誤文字 */
     _modelError () {
         if (!this._data) return this._t('err_noData');
         if (!this._model) return this._t('err_noModel');
-        if (this._model.split !== this._split) return this._t('err_changed');
-        return this._kError();
+        return this._changedError() || this._kError();
     }
 
     /**

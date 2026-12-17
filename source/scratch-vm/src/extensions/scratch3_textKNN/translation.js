@@ -10,6 +10,8 @@ module.exports = {
     openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
     loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
     clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
+    addExample: t('add training sentence [TEXT] label [LABEL]', '加入訓練句子 [TEXT] 類別 [LABEL]',
+        '加入训练句子 [TEXT] 类别 [LABEL]'),
     loadFromSheet: t('load training data from Google data [DATA] sentence column [TEXTCOL] label column [LABELCOL]',
         '從 Google 資料 [DATA] 讀入訓練資料，句子欄 [TEXTCOL] 類別欄 [LABELCOL]',
         '从 Google 数据 [DATA] 读入训练数据，句子列 [TEXTCOL] 类别列 [LABELCOL]'),
@@ -68,10 +70,12 @@ module.exports = {
         '（超过 500 句，预测可能会变慢）'),
 
     // 錯誤提示（規格書第七節）
-    err_noData: t('Please load the spreadsheet data first', '請先載入試算表資料', '请先加载电子表格数据'),
+    err_noData: t('Please load or add training data first', '請先載入或加入訓練資料', '请先加载或加入训练数据'),
     err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
     err_changed: t('The word split has changed, please train the model again', '切詞方式已改變，請重新訓練模型',
         '切词方式已改变，请重新训练模型'),
+    err_dataChanged: t('The training data has changed, please train the model again', '訓練資料已改變，請重新訓練模型',
+        '训练数据已改变，请重新训练模型'),
     err_k: t('K must be between 1 and {n}', 'K 要在 1 到 {n} 之間', 'K 要在 1 到 {n} 之间'),
     err_empty: t('Please type a sentence to predict', '請輸入要預測的句子', '请输入要预测的句子'),
     err_noSimilar: t('No similar sentences found, please add more training data', '找不到相似的句子，請多加一些訓練資料',

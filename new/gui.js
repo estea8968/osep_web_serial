@@ -94526,6 +94526,7 @@ class Scratch3TextKNN {
         this._split = core.DEFAULT_SPLIT;
         this._k = core.DEFAULT_K;
         this._model = null; // 訓練時的快照
+        this._trained = null; // 訓練時用的資料（和 _data 不同就要重新訓練）
         this._cache = null; // 最近一句的預測 {key, out}
         this._cv = null; // 交叉驗證快取 {key, out}
         this._last = null; // 上一次預測 {text, k, result}
@@ -94583,6 +94584,10 @@ class Scratch3TextKNN {
             {opcode: 'loadSample', blockType: BlockType.COMMAND, text: s('loadSample'), arguments: {SAMPLE: sample}},
             {opcode: 'train', blockType: BlockType.COMMAND, text: s('train')},
             {opcode: 'clearData', blockType: BlockType.COMMAND, text: s('clearData')},
+            {
+                opcode: 'addExample', blockType: BlockType.COMMAND, text: s('addExample'),
+                arguments: {TEXT: text, LABEL: label}
+            },
             {
                 opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
                 arguments: {
@@ -94691,7 +94696,8 @@ class Scratch3TextKNN {
         if (!this._data) return this._t('st_noData');
         const skipped = this._skipped ? this._fmt('st_skipped', {s: this._skipped}) : '';
         if (!this._model) return this._fmt('st_loaded', {n: this._data.length}) + skipped;
-        if (this._model.split !== this._split) return this._t('err_changed');
+        const changed = this._changedError();
+        if (changed) return changed;
         const kErr = this._kError();
         if (kErr) return kErr;
         let s = this._fmt('st_trained', {n: this._model.n, c: this._model.labels.length, k: this._k});
@@ -94753,6 +94759,18 @@ class Scratch3TextKNN {
 
     clearData () {
         this._replaceData(null);
+    }
+
+    /** 加入一句訓練資料；要重新訓練才會用到 */
+    addExample (args) {
+        const text = str(args.TEXT).trim();
+        const label = str(args.LABEL).trim();
+        if (!text || !label) return;
+        const isNew = core.findLabel(this._labels(), label) === undefined;
+        // 換成新陣列：不改到範例的原始資料，也用來判斷訓練後資料有沒有變
+        this._data = (this._data || []).concat([{text, label}]);
+        if (this._msg && this._msg.key !== 'st_loading') this._setMsg(null);
+        if (isNew) this._refreshToolbox();
     }
 
     loadFromSheet (args) {
@@ -94830,6 +94848,7 @@ class Scratch3TextKNN {
             return;
         }
         this._model = core.train(this._data, this._split);
+        this._trained = this._data;
         this._ver++;
         this._cache = null;
         this._cv = null;
@@ -94846,12 +94865,18 @@ class Scratch3TextKNN {
         this._setMsg(null);
     }
 
+    /** 訓練之後又改了資料或切詞方式時，回傳要重新訓練的文字 */
+    _changedError () {
+        if (this._trained !== this._data) return this._t('err_dataChanged');
+        if (this._model.split !== this._split) return this._t('err_changed');
+        return '';
+    }
+
     /** 模型能不能用；不能用回傳錯誤文字 */
     _modelError () {
         if (!this._data) return this._t('err_noData');
         if (!this._model) return this._t('err_noModel');
-        if (this._model.split !== this._split) return this._t('err_changed');
-        return this._kError();
+        return this._changedError() || this._kError();
     }
 
     /**
@@ -95517,6 +95542,8 @@ module.exports = {
     openSample: t('open sample data [SAMPLE]', '開啟範例資料 [SAMPLE]', '打开示例数据 [SAMPLE]'),
     loadSample: t('load sample [SAMPLE]', '載入範例 [SAMPLE]', '加载示例 [SAMPLE]'),
     clearData: t('clear training data', '清除訓練資料', '清除训练数据'),
+    addExample: t('add training sentence [TEXT] label [LABEL]', '加入訓練句子 [TEXT] 類別 [LABEL]',
+        '加入训练句子 [TEXT] 类别 [LABEL]'),
     loadFromSheet: t('load training data from Google data [DATA] sentence column [TEXTCOL] label column [LABELCOL]',
         '從 Google 資料 [DATA] 讀入訓練資料，句子欄 [TEXTCOL] 類別欄 [LABELCOL]',
         '从 Google 数据 [DATA] 读入训练数据，句子列 [TEXTCOL] 类别列 [LABELCOL]'),
@@ -95575,10 +95602,12 @@ module.exports = {
         '（超过 500 句，预测可能会变慢）'),
 
     // 錯誤提示（規格書第七節）
-    err_noData: t('Please load the spreadsheet data first', '請先載入試算表資料', '请先加载电子表格数据'),
+    err_noData: t('Please load or add training data first', '請先載入或加入訓練資料', '请先加载或加入训练数据'),
     err_noModel: t('Please train the model first', '請先訓練模型', '请先训练模型'),
     err_changed: t('The word split has changed, please train the model again', '切詞方式已改變，請重新訓練模型',
         '切词方式已改变，请重新训练模型'),
+    err_dataChanged: t('The training data has changed, please train the model again', '訓練資料已改變，請重新訓練模型',
+        '训练数据已改变，请重新训练模型'),
     err_k: t('K must be between 1 and {n}', 'K 要在 1 到 {n} 之間', 'K 要在 1 到 {n} 之间'),
     err_empty: t('Please type a sentence to predict', '請輸入要預測的句子', '请输入要预测的句子'),
     err_noSimilar: t('No similar sentences found, please add more training data', '找不到相似的句子，請多加一些訓練資料',
