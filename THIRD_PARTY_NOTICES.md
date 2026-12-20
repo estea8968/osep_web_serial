@@ -3,10 +3,14 @@
 本檔列出 Andrew Yang 製作的 OSEP 插件（`claude`、`textSentiment`、`faceExpressionMediapipe`、
 `decisionTree`、`yoloDetection`、`arduinoUno`，以及改寫的 `qrcode`、`text2speech` 等）與插件說明網站 `plugin-docs/` 用到的第三方套件、資料與模型。
 
-插件本身的程式碼依本 repo 的授權（BSD-3-Clause，見 `LICENSE`）。各檔開頭有著作權與
-`SPDX-License-Identifier` 標註。
+## 本 repo 的授權
 
-授權資訊於 2026-11-21 依各專案的 GitHub／Hugging Face 頁面核對。
+- **整個專案**：GNU Affero General Public License v3.0（AGPL-3.0-only，見 `LICENSE`）。原作者 2026-12-13 上傳新版原始碼（以 Scratch 5.x 為基礎）時，由 BSD-3-Clause 改成這個授權。
+- **Andrew Yang 製作的檔案**：開頭標有 `Copyright (c) 2026 Andrew Yang` 與 `SPDX-License-Identifier: BSD-3-Clause` 的檔案，單獨取用時可依 BSD-3-Clause（條文見 `LICENSE-BSD-3-Clause.txt`）。BSD-3-Clause 與 AGPL-3.0 相容；和本專案其他程式合在一起散布時（例如打包好的 `new/gui.js`），整體依 AGPL-3.0。
+- **較早版本的 Scratch 程式**：以 BSD-3-Clause 釋出，著作權聲明與條文保留在 `LICENSE-BSD-3-Clause.txt`。
+- Scratch 的商標（名稱、標誌、角色圖案）見 `TRADEMARK`。
+
+以下第三方項目的授權資訊於 2026-11-21 依各專案的 GitHub／Hugging Face 頁面核對。
 
 ## 包含在本 repo 內的第三方資料
 
@@ -42,8 +46,8 @@
 - **LASS（gasoLASS／lassAirbox）與 airbox 網站**：空氣盒子資料由 `source/scratch-vm/src/extensions/scratch3_lass/gas/Code.gs` 從 Edimax 空氣盒子網站（airbox.edimaxcloud.com）的公開地圖資料轉存，Edimax 沒有公開這個資料介面的文件與授權條款。`airbox/index.html` 內嵌的設備清單（名稱、設備編號、經緯度）是某個時間點的快照。
 - **QR Code（原作者 Sugiura Lab 的 `qrcode`；修正版在 new/ 叫 `qrScanner`）**：用 jsQR 1.4.0（Apache License 2.0，https://github.com/cozmo/jsQR）讀 QR Code、encoding-japanese 2.0.0（MIT License，https://github.com/polygonplanet/encoding.js）判斷文字編碼。兩者是 npm 套件，由原作者的版本打包進 `app/`、`new/gui.js`，修正版沿用同一份。修正版另外在執行時從 CDN 載入 zxing-wasm（見上表），載入失敗時改用 jsQR。QR Code 是 DENSO WAVE 的註冊商標。
 - **文字轉語音（`text2speech`；new/ 的 `textToSpeech`，卡片「語音朗讀」）**：
-  - `source/scratch-vm/src/extensions/scratch3_text2speech/index.js` 改寫自 Scratch 官方 scratch-vm 1.3.18 的 `scratch3_text2speech`（Copyright (c) 2016, Massachusetts Institute of Technology，BSD-3-Clause，條文與本 repo 的 `LICENSE` 相同，https://github.com/scratchfoundation/scratch-vm ）。保留原本的著作權聲明；改寫部分（瀏覽器聲音、切段、停止、語速音高音量等）與 `tts-core.js`、`translation.js` 為 Andrew Yang 所寫。依 BSD-3-Clause，未經許可不得以 MIT 或 Scratch 的名義為改寫版背書或推廣。積木文字沿用 Scratch 官方翻譯（scratch-l10n）。
+  - `source/scratch-vm/src/extensions/scratch3_text2speech/index.js` 改寫自 Scratch 官方 scratch-vm 1.3.18 的 `scratch3_text2speech`（Copyright (c) 2016, Massachusetts Institute of Technology，BSD-3-Clause，條文見 `LICENSE-BSD-3-Clause.txt`，https://github.com/scratchfoundation/scratch-vm ）。保留原本的著作權聲明；改寫部分（瀏覽器聲音、切段、停止、語速音高音量等）與 `tts-core.js`、`translation.js` 為 Andrew Yang 所寫。依 BSD-3-Clause，未經許可不得以 MIT 或 Scratch 的名義為改寫版背書或推廣。積木文字沿用 Scratch 官方翻譯（scratch-l10n）。
   - 「Scratch 語音」連到 Scratch 基金會的語音服務 `synthesis-service.scratch.mit.edu`（背後是 Amazon Polly），在使用者的瀏覽器執行時才連線，本 repo 不含任何語音資料。這個服務沒有公開的使用條款，Scratch 基金會可能隨時變更或限制。
   - 「瀏覽器聲音」用瀏覽器內建的 Web Speech API（`speechSynthesis`），聲音由使用者的作業系統或瀏覽器提供（例如 Microsoft、Google、Apple），本 repo 不含也不散布這些聲音；聲音的使用範圍依各廠商的授權條款，把唸出的聲音錄下來做商業用途前請先確認。
 - **Arduino Uno 燒錄（`arduinoUno`）**：直譯韌體只用 AVR-LibC，沒有使用 Arduino 核心程式（ArduinoCore-avr）和 Servo 函式庫（兩者是 LGPL 2.1），伺服馬達、超音波、PWM、序列埠、蜂鳴器、WS2812 燈條、DHT11、I2C LCD 都是自己寫的（只參照公開的通訊協定與函式庫的行為，沒有複製它們的程式碼），所以燒進板子的韌體不受 LGPL 限制。面板產生的 Arduino C 程式碼（給使用者自己貼到 Arduino IDE）會 `#include` Servo、Adafruit NeoPixel（LGPL 3.0）、Adafruit DHT sensor library（MIT）、LiquidCrystal I2C 等函式庫並使用 Arduino 核心，那是使用者自己安裝、編譯，本 repo 不散布。燒錄透過板子上原有的 Optiboot bootloader，本 repo 不包含也不修改它。Arduino 是 Arduino SA 的商標，本擴充功能與 Arduino SA 無關。
-- **卡片圖**：由 `osep_new_patch/card_art/` 的自製腳本產生，依本 repo 的授權。
+- **卡片圖**：由 `osep_new_patch/card_art/` 的自製腳本產生，著作權屬 Andrew Yang，依 BSD-3-Clause（條文見 `LICENSE-BSD-3-Clause.txt`）。

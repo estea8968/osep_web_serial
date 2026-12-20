@@ -47,6 +47,6 @@ node tools/extract-plugin.js ../node_modules/scratch-vm/src/extensions/scratch3_
 
 ## 授權
 
-網站程式依 `osep_web_serial` 的授權（BSD-3-Clause，見 repo 根目錄的 `LICENSE`），
+網站程式依 BSD-3-Clause（條文見 repo 根目錄的 `LICENSE-BSD-3-Clause.txt`；整個 `osep_web_serial` 專案是 AGPL-3.0，見 `LICENSE`），
 Copyright (c) 2026 Andrew Yang。用到的字型與各擴充功能的第三方套件、模型，見 repo 根目錄的
 `THIRD_PARTY_NOTICES.md`。
