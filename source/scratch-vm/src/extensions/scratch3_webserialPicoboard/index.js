@@ -493,17 +493,23 @@ class Scratch3PicoboardWebSerial {
             //alert(msg.browser_not_support[the_locale]);
             alert(FormNotSupport[the_locale]);
         }
+        
         if (!p_port) {
-            //await port.close();
-            p_port = await navigator.serial.requestPort({});
-            await p_port.open({ baudRate: 115200 });
-            console.log('p_port:', p_port);
-            //connect_attempt = true;
-            console.log('lastDataSample:',lastDataSample);
-            //const ports = await navigator.serial.getPorts();
-            //is_connect = true;
-            this.listener();
+            try {
+                p_port = await navigator.serial.requestPort({});
+                await p_port.open({ baudRate: 115200 });                
+                console.log('p_port:', p_port);
+                console.log('lastDataSample:',lastDataSample);
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            }            
         }
+        this.listener();        
     }
 
     async listener(){

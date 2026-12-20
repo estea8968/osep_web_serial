@@ -130,7 +130,9 @@ const ProjectFetcherHOC = function (WrappedComponent) {
         setProjectId: PropTypes.func
     };
     ProjectFetcherComponent.defaultProps = {
-        assetHost: 'https://assets.scratch.mit.edu',
+        assetHost: 'https://assets.scratch.mit.edu',        
+        //assetHost: 'https://estea8968.github.io/osep_web_serial/app',
+        //assetHost: `${window.location.origin}${window.location.pathname}`,        
         projectHost: 'https://projects.scratch.mit.edu'
     };
 

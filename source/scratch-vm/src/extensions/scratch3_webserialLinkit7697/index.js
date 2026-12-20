@@ -656,19 +656,26 @@ class Scratch3Linkit7697WebSerial {
 
 
     //
+    
     async content_port() {
         //console.log('is support:',navigator?.serial);
         if(!navigator?.serial){
             alert(msg.browser_not_support[the_locale]);
         }
-        if (!Linkitport) {
-            Linkitport = await navigator.serial.requestPort({});
-            /*port = await navigator.bluetooth.requestDevice({acceptAllDevices: true,
-                optionalServices: ['battery_service']  });*/
-            await Linkitport.open({ baudRate: 115200 });
-            console.log('Linkitport:', Linkitport);
+        if(!Linkitport){           
+         try {
+                Linkitport = await navigator.serial.requestPort({});
+                await Linkitport.open({ baudRate: 115200 });
+                console.log('Linkitport:',Linkitport);                
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            } 
         }
-        this.listener();
     }
 
     async serialSend(sendData) {

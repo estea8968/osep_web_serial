@@ -24,17 +24,30 @@ const builtinExtensions = {
     makeymakey: () => require('../extensions/scratch3_makeymakey'),
     boost: () => require('../extensions/scratch3_boost'),
     gdxfor: () => require('../extensions/scratch3_gdx_for'),
-    chart: () => require('../extensions/scratch3_chart'),
-    stockInfo: () => require('../extensions/scratch3_stockInfo'),
-    googleMap: () => require('../extensions/scratch3_googleMap'),
-    dataProcessing: () => require('../extensions/scratch3_dataProcessing'),
-    gasoIFTTT: () => require('../extensions/scratch3_ifttt'),
+    //osep add
+    voicetoTEXT: () => require('../extensions/scratch3_voicetotext'),
     gasoJSON: () => require('../extensions/scratch3_json'),
     gasoLASS: () => require('../extensions/scratch3_lass'),
-    gasoThingSpeak: () => require('../extensions/scratch3_thingspeak'),
-    voicetoTEXT: () => require('../extensions/scratch3_voicetotext'),
+    openai: () => require('../extensions/scratch3_openai'),
+    gemini: () => require('../extensions/scratch3_gemini'),  
+    llmstudio:() => require('../extensions/scratch3_llmstudio'),
+    mqtt: () => require('../extensions/scratch3_mqtt'),
     urlTXT: () => require('../extensions/scratch3_urltxt'),
     rwGoogle: () => require('../extensions/scratch3_rwgoogle'),
+    googleMap: () => require('../extensions/scratch3_googleMap'), 
+    gasoThingSpeak: () => require('../extensions/scratch3_thingspeak'),
+    gasoIFTTT: () => require('../extensions/scratch3_ifttt'),
+    dataProcessing: () => require('../extensions/scratch3_dataProcessing'), 
+    telegrambot: () => require('../extensions/scratch3_telegrambot'),
+    pushnotifyapi: () => require('../extensions/scratch3_pushnotifyapi'),
+    chart: () => require('../extensions/scratch3_chart'),
+    stockInfo: () => require('../extensions/scratch3_stockInfo'),
+    ml2scratch: () => require('../extensions/scratch3_ml2scratch'),
+    posenet2scratch: () => require('../extensions/scratch3_posenet2scratch'),
+    tm2scratch: () => require('../extensions/scratch3_tm2scratch'),
+    facemesh2scratch:() => require('../extensions/scratch3_facemesh2scratch'),
+    handpose2scratch:() => require('../extensions/scratch3_handpose2scratch'),
+    microbitMore:() => require('../extensions/scratch3_microbitMore'),
     webserialArduino: () => require('../extensions/scratch3_webserialArduino'),
     webserialEsp: () => require('../extensions/scratch3_webserialEsp8266'),
     webserialEsp32: () => require('../extensions/scratch3_webserialEsp32'),    
@@ -42,22 +55,6 @@ const builtinExtensions = {
     webserialPicoboard: () => require('../extensions/scratch3_webserialPicoboard'),
     webserialmicrobit:() => require('../extensions/scratch3_webserialMicrobit'),
     webserialLinkit7697: () => require('../extensions/scratch3_webserialLinkit7697'),
-    mqtt: () => require('../extensions/scratch3_mqtt'),
-    linenotify: () => require('../extensions/scratch3_linenotify'),
-    telegrambot: () => require('../extensions/scratch3_telegrambot'),
-    pushnotifyapi: () => require('../extensions/scratch3_pushnotifyapi'),
-    ml2scratch: () => require('../extensions/scratch3_ml2scratch'),
-    posenet2scratch: () => require('../extensions/scratch3_posenet2scratch'),
-    tm2scratch: () => require('../extensions/scratch3_tm2scratch'), 
-    microbitMore:() => require('../extensions/scratch3_microbitMore'),
-    openai: () => require('../extensions/scratch3_openai'),
-    gemini: () => require('../extensions/scratch3_gemini'),  
-    facemesh2scratch:() => require('../extensions/scratch3_facemesh2scratch'),
-    handpose2scratch:() => require('../extensions/scratch3_handpose2scratch'), 
-    dataMining:() => require('../extensions/scratch3_dataMining'), 
-    davinci:() => require('../extensions/scratch3_davinci'),    
-    llmstudio:() => require('../extensions/scratch3_llmstudio'),
-    ic2scratch: () => require('../extensions/scratch3_ic2scratch'),
     textSentiment: () => require('../extensions/scratch3_textSentiment'),
     claude: () => require('../extensions/scratch3_claude'),
     faceExpressionRecogintion: () => require('../extensions/scratch3_faceExpressionRecogintion'),
@@ -70,10 +67,9 @@ const builtinExtensions = {
     linearRegression: () => require('../extensions/scratch3_linearRegression'),
     textKNN: () => require('../extensions/scratch3_textKNN'),
     hierarchicalClustering: () => require('../extensions/scratch3_hierarchicalClustering'),
-    //tmpose2scratch: () => require('../extensions/scratch3_tmpose2scratch'),
-    //qrcode: () => require('../extensions/scratch3_qrcode'),
 };
-
+builtinExtensions['qrcode'] = () => require('../extensions/scratch3_qrcode');
+builtinExtensions['tmpose2scratch'] = () => require('../extensions/scratch3_tmpose2scratch');
 /**
  * @typedef {object} ArgumentInfo - Information about an extension block argument
  * @property {ArgumentType} type - the type of value this argument can take
@@ -105,8 +101,6 @@ const builtinExtensions = {
  * @property {Function} resolve - function to call on successful worker startup
  * @property {Function} reject - function to call on failed worker startup
  */
-builtinExtensions['qrcode'] = () => require('../extensions/scratch3_qrcode');
-builtinExtensions['tmpose2scratch'] = () => require('../extensions/scratch3_tmpose2scratch');
 
 class ExtensionManager {
     constructor (runtime) {
@@ -131,8 +125,8 @@ class ExtensionManager {
         this.pendingWorkers = [];
 
         /**
-         * Set of loaded extension URLs/IDs (equivalent for built-in extensions).
-         * @type {Set.<string>}
+         * Map of loaded extension URLs/IDs (equivalent for built-in extensions) to service name.
+         * @type {Map.<string,string>}
          * @private
          */
         this._loadedExtensions = new Map();
@@ -166,7 +160,7 @@ class ExtensionManager {
      * @param {string} extensionId - the ID of an internal extension
      */
     loadExtensionIdSync (extensionId) {
-        if (!builtinExtensions.hasOwnProperty(extensionId)) {
+        if (!Object.prototype.hasOwnProperty.call(builtinExtensions, extensionId)) {
             log.warn(`Could not find extension ${extensionId} in the built in extensions.`);
             return;
         }
@@ -190,7 +184,7 @@ class ExtensionManager {
      * @returns {Promise} resolved once the extension is loaded and initialized or rejected on failure
      */
     loadExtensionURL (extensionURL) {
-        if (builtinExtensions.hasOwnProperty(extensionURL)) {
+        if (Object.prototype.hasOwnProperty.call(builtinExtensions, extensionURL)) {
             /** @TODO dupe handling for non-builtin extensions. See commit 670e51d33580e8a2e852b3b038bb3afc282f81b9 */
             if (this.isExtensionLoaded(extensionURL)) {
                 const message = `Rejecting attempt to load a second extension with ID ${extensionURL}`;
@@ -207,10 +201,10 @@ class ExtensionManager {
 
         return new Promise((resolve, reject) => {
             // If we `require` this at the global level it breaks non-webpack targets, including tests
-            const ExtensionWorker = require('worker-loader?name=extension-worker.js!./extension-worker');
+            const worker = new Worker('./extension-worker.js');
 
             this.pendingExtensions.push({extensionURL, resolve, reject});
-            dispatch.addWorker(new ExtensionWorker());
+            dispatch.addWorker(worker);
         });
     }
 

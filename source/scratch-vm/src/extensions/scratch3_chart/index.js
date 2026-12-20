@@ -1,518 +1,809 @@
 const ArgumentType = require('../../extension-support/argument-type');
 const BlockType = require('../../extension-support/block-type');
-const msg = require('./translation');
 const formatMessage = require('format-message');
+const msg = require('./translation');
 
+const CHART_JS_URL = 'https://cdn.jsdelivr.net/npm/chart.js';
+const DATE_ADAPTER_URL =
+    'https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js';
+const HTML2CANVAS_URL = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+
+const CATEGORY_COLOR = '#83251B';
+const CHART_FONT = '"Segoe UI", "Microsoft JhengHei", "Microsoft YaHei", "PingFang TC", "PingFang SC", sans-serif';
+
+const GANTT_NAME_KEYS = ['名稱', '名称', 'name'];
+const GANTT_START_KEYS = ['開始日期', '开始日期', 'start date'];
+const GANTT_END_KEYS = ['結束日期', '结束日期', 'end date'];
+
+// 選單值沿用既有積木存檔，不能改。
+const CHART_TYPE = {
+    LINE: '1',
+    BAR: '2',
+    PIE: '3',
+    DOUGHNUT: '4',
+    RADAR: '5'
+};
+
+const CHART_KIND = {
+    [CHART_TYPE.LINE]: 'lineChart',
+    [CHART_TYPE.BAR]: 'barChart',
+    [CHART_TYPE.PIE]: 'pieChart',
+    [CHART_TYPE.DOUGHNUT]: 'donutChart',
+    [CHART_TYPE.RADAR]: 'radarChart'
+};
+
+const CHART_MENU = [
+    ['lineChart', CHART_TYPE.LINE],
+    ['barChart', CHART_TYPE.BAR],
+    ['pieChart', CHART_TYPE.PIE],
+    ['donutChart', CHART_TYPE.DOUGHNUT],
+    ['radarChart', CHART_TYPE.RADAR]
+];
+
+const SERIES_COLORS = ['#d64550', '#2f80ed', '#e39b14', '#129888', '#7d5cc4', '#ef6d45', '#5d6b7e'];
+
+const UNSAFE_CHARS = /([,*=!:${}()|[\]/\\])/g;
+
+const PAGE_STYLE = `
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            height: 100%;
+            overflow: hidden;
+            background:
+                radial-gradient(circle at top left, rgba(163, 59, 46, 0.08), transparent 32%),
+                #f6f3f0;
+            color: #2c2422;
+            font-family: ${CHART_FONT};
+        }
+        body { display: flex; flex-direction: column; }
+    header {
+        position: relative;
+        background: linear-gradient(135deg, #83251B 0%, #a33b2e 58%, #c45a45 100%);
+        color: #fff;
+        padding: 22px 168px 18px 32px;
+        box-shadow: 0 10px 28px rgba(131, 37, 27, 0.18);
+    }
+    header .download {
+        position: absolute;
+        top: 22px;
+        right: 24px;
+        border: 0;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+        font: 600 15px ${CHART_FONT};
+        padding: 9px 16px;
+        cursor: pointer;
+    }
+    header .download:hover { background: rgba(255, 255, 255, 0.3); }
+    header .download:disabled { cursor: wait; opacity: 0.7; }
+    header .kind {
+        margin: 0 0 6px;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: capitalize;
+        opacity: 0.86;
+    }
+    header h1 {
+        margin: 0;
+        font-size: 28px;
+        line-height: 1.25;
+        font-weight: 700;
+    }
+    header .meta {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 1.4;
+        opacity: 0.92;
+    }
+        main {
+            flex: 1;
+            min-height: 0;
+            padding: 20px 22px 22px;
+            overflow: auto;
+        }
+        .card {
+            height: 100%;
+            min-height: 360px;
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 14px 36px rgba(80, 40, 28, 0.08);
+            padding: 18px 18px 10px;
+        }
+        main.grow .card { height: var(--chart-height); min-height: var(--chart-height); }
+        .chart-wrap { position: relative; height: 100%; min-height: 0; }
+        main.grow .chart-wrap { height: 100%; }
+    .chart-wrap canvas {
+        position: absolute;
+        inset: 0;
+        width: 100% !important;
+        height: 100% !important;
+    }
+`;
+
+const stringArg = defaultValue => ({
+    type: ArgumentType.STRING,
+    defaultValue
+});
+
+const menuArg = (menu, defaultValue) => ({
+    type: ArgumentType.STRING,
+    menu,
+    defaultValue
+});
+
+const menu = items => ({
+    acceptReporters: true,
+    items
+});
+
+const quote = value => {
+    const escaped = String(value)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, '\\\'')
+        .replace(/\r/g, '\\r')
+        .replace(/\n/g, '\\n');
+    return `'${escaped}'`;
+};
+
+const quoteList = values => values.map(quote).join(', ');
+
+const escapeHtml = value => String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+const sanitizeData = value => String(value).replace(UNSAFE_CHARS, '');
+
+const formatDate = date => {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+};
+
+const currentMonthRange = () => {
+    const now = new Date();
+    return {
+        start: formatDate(new Date(now.getFullYear(), now.getMonth(), 1)),
+        end: formatDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+    };
+};
+
+const seriesColor = index => SERIES_COLORS[index % SERIES_COLORS.length];
+
+const ganttField = (row, keys) => {
+    for (let i = 0; i < keys.length; i++) {
+        const value = row[keys[i]];
+        if (value !== undefined && value !== null && String(value) !== '') return value;
+    }
+    return '';
+};
+
+const hexToRgba = (hex, alpha) => {
+    const value = hex.replace('#', '');
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+const chartWindowFeatures = () => {
+    const width = Math.round(Math.min(1080, Math.max(760, screen.availWidth * 0.68)));
+    const height = Math.round(Math.min(780, Math.max(560, screen.availHeight * 0.74)));
+    const left = Math.max(0, Math.round((screen.availWidth - width) / 2));
+    const top = Math.max(0, Math.round((screen.availHeight - height) / 2));
+    return [
+        `width=${width}`,
+        `height=${height}`,
+        `left=${left}`,
+        `top=${top}`,
+        'toolbar=no',
+        'scrollbars=yes',
+        'menubar=no',
+        'location=no',
+        'status=no'
+    ].join(',');
+};
+
+/**
+ * 折線、長條、圓餅、環形、雷達圖吃 JSON 陣列：
+ * 指定欄當標籤，後面每一欄是一組數值。
+ * 甘特圖每一列要有名稱、開始日期、結束日期，簡體與英文欄名也可以。
+ */
 class Chart {
-    constructor(runtime) {
+    constructor (runtime) {
         this.runtime = runtime;
-        this.comm = runtime.ioDevices.comm;
-        this.session = null;
-        this.runtime.registerPeripheralExtension('chart', this);
+        this.locale = this._locale();
 
-        // Bind methods and initialize properties
-        [this.onmessage, this.onclose, this.write].forEach(m => (this[m.name] = m.bind(this)));
-        this.reporter = null;
-
-        this.locale = formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
-        this.chartData = "";
-        this.chartTitle = "圖表標題";
-        this.X_axisTitle = "X軸標題";
-        this.Y_axisTitle = "Y軸標題";
-
-        // Date settings
-        const now = new Date();
-        this.startDate = this._formatDate(new Date(now.getFullYear(), now.getMonth(), 1));
-        this.endDate = this._formatDate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-
-        // Radar chart settings
+        const dates = currentMonthRange();
+        this.chartTitle = msg.chartTitle[this.locale];
+        this.xAxisTitle = msg.XAxis[this.locale];
+        this.yAxisTitle = msg.YAxis[this.locale];
+        this.startDate = dates.start;
+        this.endDate = dates.end;
         this.radarChartRangeMin = 0;
         this.radarChartRangeMax = 5;
         this.hasSetRadarRange = false;
-
-        // Color settings
-        this.colorTable = [
-            ["rgba(255, 26, 104, 0.3)", "rgba(255, 26, 104, 0.8)"],
-            ["rgba(54, 162, 235, 0.3)", "rgba(54, 162, 235, 0.8)"],
-            ["rgba(255, 206, 86, 0.3)", "rgba(255, 206, 86, 0.8)"],
-            ["rgba(75, 192, 192, 0.3)", "rgba(75, 192, 192, 0.8)"],
-            ["rgba(153, 102, 255, 0.3)", "rgba(153, 102, 255, 0.81)"],
-            ["rgba(255, 159, 64, 0.3)", "rgba(255, 159, 64, 0.8)"],
-            ["rgba(0, 0, 0, 0.3)", "rgba(0, 0, 0, 0.8)"]
-        ];
     }
 
-    getInfo() {
+    _locale () {
+        const locale = formatMessage.setup().locale;
+        if (locale === 'zh-tw' || locale === 'zh-cn') return locale;
+        return 'en';
+    }
+
+    getInfo () {
+        const locale = this._locale();
+        this.locale = locale;
+        const block = (opcode, args = {}, textKey = opcode) => ({
+            opcode,
+            blockType: BlockType.COMMAND,
+            arguments: args,
+            text: msg[textKey][locale]
+        });
+
         return {
             id: 'chart',
-            name: msg.title[this.locale],
-            color1: '#83251B',
-            color2: '#83251B',
+            name: msg.title[locale],
+            color1: CATEGORY_COLOR,
+            color2: CATEGORY_COLOR,
             menuIconURI: null,
             blockIconURI: null,
             blocks: [
-                {
-                    opcode: 'showChartTitle',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        title: {
-                            type: ArgumentType.STRING,
-                            defaultValue: msg.chartTitle[this.locale]
-                        },
-                    },
-                    text: msg.showChartTitle[this.locale]
-                },
-                {
-                    opcode: 'showAxisTitle',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        X_axis: {
-                            type: ArgumentType.STRING,
-                            defaultValue: msg.XAxis[this.locale]
-                        },
-                        Y_axis: {
-                            type: ArgumentType.STRING,
-                            defaultValue: msg.YAxis[this.locale]
-                        }
-                    },
-                    text: msg.showAxisTitle[this.locale]
-                },
+                block('showChartTitle', {
+                    title: stringArg(msg.chartTitle[locale])
+                }),
+                block('showAxisTitle', {
+                    X_axis: stringArg(msg.XAxis[locale]),
+                    Y_axis: stringArg(msg.YAxis[locale])
+                }),
                 '---',
-                {
-                    opcode: 'showChart2',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        n: {
-                            type: ArgumentType.STRING,
-                            defaultValue: '2',
-                        },
-                        data: {
-                            type: ArgumentType.STRING,
-                            defaultValue: 'data',
-                        },
-                        chart: {
-                            type: ArgumentType.STRING,
-                            menu: 'chartSelectField',
-                            defaultValue: '1',
-                        },
-                    },
-                    text: msg.showChart2[this.locale]
-                },
-                {
-                    opcode: 'showChart',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        data: {
-                            type: ArgumentType.STRING,
-                            defaultValue: 'data',
-                        },
-                        chart: {
-                            type: ArgumentType.STRING,
-                            menu: 'chartSelectField',
-                            defaultValue: '1',
-                        },
-                    },
-                    text: msg.showChart[this.locale]
-                },
+                block('showChart2', {
+                    n: stringArg('2'),
+                    data: stringArg('data'),
+                    chart: menuArg('chartSelectField', CHART_TYPE.LINE)
+                }),
+                block('showChart', {
+                    data: stringArg('data'),
+                    chart: menuArg('chartSelectField', CHART_TYPE.LINE)
+                }),
                 '---',
-                {
-                    opcode: 'setDate',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        start: {
-                            type: ArgumentType.STRING,
-                            defaultValue: this.startDate,
-                        },
-                        end: {
-                            type: ArgumentType.STRING,
-                            defaultValue: this.endDate,
-                        },
-                    },
-                    text: msg.setDate[this.locale]
-                },
-                {
-                    opcode: 'showGanttChart',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        data: {
-                            type: ArgumentType.STRING,
-                            defaultValue: '名稱,開始日期,結束日期',
-                        },
-                    },
-                    text: msg.showGanttChart[this.locale]
-                },
+                block('setDate', {
+                    start: stringArg(this.startDate),
+                    end: stringArg(this.endDate)
+                }),
+                block('showGanttChart', {
+                    data: stringArg(msg.ganttSample[locale])
+                }),
                 '---',
-                {
-                    opcode: 'setRadarChartRange',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        min: { type: ArgumentType.STRING, defaultValue: '0' },
-                        max: { type: ArgumentType.STRING, defaultValue: '5' },
-                    },
-                    text: msg.radarChartRange[this.locale]
-                },
+                block('setRadarChartRange', {
+                    min: stringArg('0'),
+                    max: stringArg('5')
+                }, 'radarChartRange')
             ],
             menus: {
-                chartSelectField: {
-                    acceptReporters: true,
-                    items: [1, 2, 3, 4, 5].map(i => ({
-                        text: msg[['lineChart', 'barChart', 'pieChart', 'donutChart', 'radarChart'][i - 1]][this.locale],
-                        value: String(i)
-                    }))
-                },
+                chartSelectField: menu(CHART_MENU.map(([key, value]) => ({
+                    text: msg[key][locale],
+                    value
+                })))
             }
         };
     }
 
-    onclose() {
-        this.session = null;
+    showChartTitle (args) {
+        this.chartTitle = args.title;
     }
 
-    write(data, parser = null) {
-        if (this.session) {
-            return new Promise(resolve => {
-                if (parser) this.reporter = { parser, resolve };
-                this.session.write(data);
-            });
-        }
+    showAxisTitle (args) {
+        this.xAxisTitle = args.X_axis;
+        this.yAxisTitle = args.Y_axis;
     }
 
-    onmessage(data) {
-        const dataStr = this.decoder.decode(data);
-        this.lineBuffer += dataStr;
-        if (this.lineBuffer.indexOf('\n') !== -1) {
-            const lines = this.lineBuffer.split('\n');
-            this.lineBuffer = lines.pop();
-            lines.forEach(line => {
-                if (this.reporter) {
-                    const { parser, resolve } = this.reporter;
-                    resolve(parser(line));
-                }
-            });
-        }
+    showChart (args) {
+        this._presentStandardChart(args.chart, 1, args.data);
     }
 
-    scan() {
-        this.comm.getDeviceList().then(result => {
-            this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
-        });
+    showChart2 (args) {
+        this._presentStandardChart(args.chart, args.n, args.data);
     }
 
-    // Block handlers
-    showChartTitle(args) { this.chartTitle = args.title; }
-    showAxisTitle(args) { this.X_axisTitle = args.X_axis; this.Y_axisTitle = args.Y_axis; }
-    showChart(args) { this.chartData = args.data; this._renderChart(args.chart, 1); }
-    showChart2(args) { this.chartData = args.data; this._renderChart(args.chart, args.n); }
-    setDate(args) { this.startDate = args.start; this.endDate = args.end; }
-    setRadarChartRange(args) {
+    setDate (args) {
+        this.startDate = args.start;
+        this.endDate = args.end;
+    }
+
+    setRadarChartRange (args) {
         this.radarChartRangeMin = args.min;
         this.radarChartRangeMax = args.max;
         this.hasSetRadarRange = true;
     }
 
-    // Chart rendering methods
-    _renderChart(chartType, columnIndex) {
-        const methods = {
-            '1': () => this._renderXyChart('line', columnIndex),
-            '2': () => this._renderXyChart('bar', columnIndex),
-            '3': () => this._renderCircularChart('pie', columnIndex),
-            '4': () => this._renderCircularChart('doughnut', columnIndex),
-            '5': () => this._renderRadarChart(columnIndex)
-        };
-
-        if (methods[chartType]) methods[chartType]();
-    }
-
-    _renderXyChart(type, n) {
-        const chartData = this._prepareChartData(n);
-        if (!chartData) return;
-
-        const win = this._createChartWindow();
-        this._writeHtmlHeader(win);
-        this._writeXyChartData(win, chartData, n);
-        this._writeCommonChartConfig(win, type, 'data', { radius: 4, hoverRadius: 8 });
-        win.document.close();
-    }
-
-    _renderCircularChart(type, n) {
-        const chartData = this._prepareChartData(n);
-        if (!chartData) return;
-
-        const win = this._createChartWindow(screen.width / 2, screen.height);
-        this._writeHtmlHeader(win);
-        this._writePieChartData(win, chartData, n);
-        this._writeCommonChartConfig(win, type, 'data');
-        win.document.close();
-    }
-
-    _renderRadarChart(n) {
-        const chartData = this._prepareChartData(n);
-        if (!chartData) return;
-
-        const win = this._createChartWindow(screen.width / 2, screen.height);
-        this._writeHtmlHeader(win);
-        this._writeXyChartData(win, chartData, n);
-
-        const radarOptions = this.hasSetRadarRange ? {
-            scales: `{
-                r: {
-                    angleLines: { display: false },
-                    suggestedMin: '${this.radarChartRangeMin}',
-                    suggestedMax: '${this.radarChartRangeMax}'
-                }
-            }`
-        } : {};
-
-        this._writeCommonChartConfig(win, 'radar', 'data', radarOptions);
-        win.document.close();
-    }
-
-    showGanttChart(args) {
-        this.chartData = args.data;
-        const dataSet = JSON.parse(this.chartData);
-        const keys = Object.keys(dataSet[0]);
-        const column = dataSet.map(item => item[keys[0]]);
-
-        const win = this._createChartWindow();
-
-        win.document.write(`
-            <head>
-                <title>圖表擴充功能</title>
-                <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-                <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
-            </head>
-            <body>
-                <canvas id="myChart"></canvas>
-                <script>
-                    var data = {
-                        datasets: [{
-                            label: '',
-                            data: [
-                                ${column.map((_, i) => {
-            const item = dataSet[i];
-            return `{ x: ['${item["開始日期"]}', '${item["結束日期"]}'], y: '${item["名稱"]}' }`;
-        }).join(',\n                                ')}
-                            ],
-                            backgroundColor: [${column.map((_, i) => `'${this.colorTable[i % 7][0]}'`).join(', ')}],
-                            borderColor: [${column.map((_, i) => `'${this.colorTable[i % 7][1]}'`).join(', ')}],
-                            borderWidth: 2,
-                            borderSkipped: false,
-                            barPercentage: 0.4,
-                            hoverBorderRadius: 0,
-                        }]
-                    };
-                    
-                    var config = {
-                        type: 'bar',
-                        data,
-                        options: {
-                            responsive: true,
-                            indexAxis: 'y',
-                            scales: {
-                                x: {
-                                    title: {
-                                        display: true,
-                                        text: '日期',
-                                        font: { size: 16, weight: 'bold' },
-                                    },
-                                    ticks: { font: { size: 14 } },
-                                    type: 'time',
-                                    time: { unit: 'day', displayFormats: { day: 'MM-dd' } },
-                                    min: '${this.startDate}',
-                                    max: '${this.endDate}',
-                                },
-                                y: {
-                                    title: {
-                                        display: true,
-                                        text: '名稱',
-                                        font: { size: 16, weight: 'bold' },
-                                    },
-                                    ticks: { font: { size: 14 } },
-                                },
-                            },
-                            plugins: {
-                                title: {
-                                    display: true,
-                                    text: "${this.chartTitle}",
-                                    font: { size: 16 },
-                                    padding: { bottom: -20 }
-                                },
-                                legend: { labels: { boxWidth: 0 } }
-                            },
-                        },
-                    };
-                    
-                    var myChart = new Chart(document.getElementById('myChart'), config);
-                </script>
-            </body>
-        `);
-
-        win.document.close();
-    }
-
-    // Helper methods
-    _prepareChartData(n = 1) {
+    showGanttChart (args) {
+        let rows;
         try {
-            const dataSet = JSON.parse(this.chartData);
-            const keys = Object.keys(dataSet[0]);
+            rows = JSON.parse(args.data);
+            if (!Array.isArray(rows) || rows.length === 0) {
+                throw new Error('empty chart data');
+            }
+        } catch (e) {
+            alert(msg.alertBadFormat[this._locale()]);
+            return;
+        }
 
-            if (n > keys.length - 1) {
-                alert("超出試算表的欄位範圍");
+        this._openChart({
+            scriptUrls: [CHART_JS_URL, DATE_ADAPTER_URL],
+            inlineScript: this._ganttScript(rows),
+            kindLabel: msg.ganttChart[this._locale()],
+            meta: `${this.startDate} – ${this.endDate}`,
+            scrollHeight: (rows.length * 52) + 72 > 520 ? (rows.length * 52) + 72 : 0
+        });
+    }
+
+    _presentStandardChart (chartType, labelColumn, raw) {
+        const table = this._parseTable(raw, labelColumn);
+        if (!table) return;
+
+        let script = '';
+        switch (chartType) {
+        case CHART_TYPE.LINE:
+            script = this._standardScript('line', this._xyDataScript(table, labelColumn, 'line'));
+            break;
+        case CHART_TYPE.BAR:
+            script = this._standardScript('bar', this._xyDataScript(table, labelColumn, 'bar'));
+            break;
+        case CHART_TYPE.PIE:
+            script = this._standardScript('pie', this._pieDataScript(table, labelColumn));
+            break;
+        case CHART_TYPE.DOUGHNUT:
+            script = this._standardScript('doughnut', this._pieDataScript(table, labelColumn), "cutout: '62%'");
+            break;
+        case CHART_TYPE.RADAR:
+            script = this._standardScript('radar', this._xyDataScript(table, labelColumn, 'radar'), this._radarScales());
+            break;
+        default:
+            return;
+        }
+
+        const meta = chartType === CHART_TYPE.RADAR && this.hasSetRadarRange ?
+            `${this.radarChartRangeMin} – ${this.radarChartRangeMax}` :
+            '';
+        this._openChart({
+            scriptUrls: [CHART_JS_URL],
+            inlineScript: script,
+            kindLabel: msg[CHART_KIND[chartType]][this._locale()],
+            meta
+        });
+    }
+
+    // labelColumn 是 1-based。標籤取該欄，數值從下一欄開始。
+    _parseTable (raw, labelColumn) {
+        try {
+            const rows = JSON.parse(raw);
+            const keys = Object.keys(rows[0]);
+            if (labelColumn > keys.length - 1) {
+                alert(msg.alertOutOfRange[this._locale()]);
                 return null;
             }
-
             return {
-                dataSet,
+                rows,
                 keys,
-                dataLength: dataSet.length,
-                column: dataSet.map(item => item[keys[n - 1]])
+                labels: rows.map(row => row[keys[labelColumn - 1]])
             };
         } catch (e) {
-            alert("資料格式錯誤");
+            alert(msg.alertBadFormat[this._locale()]);
             return null;
         }
     }
 
-    _formatDate(date) {
-        return `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
-    }
-
-    _sanitizeData(data) {
-        return data.replace(/([,*=!:${}()|[\]/\\])/g, '');
-    }
-
-    _createChartWindow(width = screen.width / 2, height = screen.height / 2) {
-        return window.open('', '圖表擴充功能',
-            `width=${width}, height=${height}, toolbar=no, scrollbars=no, menubar=no, location=no, status=no`);
-    }
-
-    _writeHtmlHeader(win) {
-        win.document.write(`
-            <head>
-                <title>圖表擴充功能</title>
-                <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-            </head>
-            <body>
-                <canvas id="myChart" style="width:100%;"></canvas>
-                <script>
-        `);
-    }
-
-    _writeCommonChartConfig(win, type, data, additionalOptions = {}) {
-        win.document.write(`
-            var config = { 
-                type: "${type}", 
-                data: data, 
-                options: { 
-                    responsive: true,
-                    plugins: { 
-                        title: { 
-                            display: true, 
-                            text: '${this.chartTitle}', 
-                            font: { size: 16, weight: "bold" }
-                        }, 
-                        legend: { 
-                            labels: { font: { size: 16, weight: "bold" } },
-                        },
-                    },
-        `);
-
-        if (type === 'line' || type === 'bar') {
-            win.document.write(`
-                    scales: { 
-                        x: { 
-                            display: true, 
-                            title: { display: true, text: '${this.X_axisTitle}', font: { size: 14, weight: "bold" } }, 
-                            ticks: { font: { size: 14 } }
-                        },
-                        y: { 
-                            display: true, 
-                            title: { display: true, text: '${this.Y_axisTitle}', font: { size: 14, weight: "bold" } }, 
-                            ticks: { font: { size: 14 } }
-                        }
-                    },
-            `);
+    _series (table, labelColumn) {
+        const series = [];
+        for (let column = labelColumn; column < table.keys.length; column++) {
+            const key = table.keys[column];
+            series.push({
+                label: key,
+                values: table.rows.map(row => row[key]),
+                index: column
+            });
         }
+        return series;
+    }
 
-        Object.entries(additionalOptions).forEach(([key, value]) => {
-            win.document.write(`${key}: ${value},`);
+    _xyDataScript (table, labelColumn, kind) {
+        const datasets = this._series(table, labelColumn).map(series => {
+            const color = seriesColor(series.index - 1);
+            const fillAlpha = kind === 'radar' ? 0.22 : 0.9;
+            return `{
+                label: ${quote(series.label)},
+                backgroundColor: ${quote(hexToRgba(color, fillAlpha))},
+                borderColor: ${quote(color)},
+                borderWidth: 2,
+                pointRadius: ${kind === 'bar' ? 0 : 4},
+                pointHoverRadius: 6,
+                pointBackgroundColor: ${quote(color)},
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2,
+                fill: ${kind === 'radar' ? 'true' : 'false'},
+                borderRadius: ${kind === 'bar' ? 8 : 0},
+                data: [${quoteList(series.values.map(sanitizeData))}]
+            }`;
         });
 
-        win.document.write(`
-                    animation: { duration: 0 }
+        return `
+            var labels = [${quoteList(table.labels)}];
+            var data = {
+                labels: labels,
+                datasets: [${datasets.join(',')}]
+            };
+        `;
+    }
+
+    _pieDataScript (table, labelColumn) {
+        const datasets = this._series(table, labelColumn).map(series => `{
+            label: ${quote(series.label)},
+            data: [${quoteList(series.values.map(sanitizeData))}],
+            backgroundColor: color,
+            borderColor: '#ffffff',
+            borderWidth: 2,
+            hoverOffset: 8
+        }`);
+        const fills = table.labels.map((_, index) => hexToRgba(seriesColor(index), 0.92));
+
+        return `
+            var label = [${quoteList(table.labels)}];
+            var color = [${quoteList(fills)}];
+            var data = {
+                labels: label,
+                datasets: [${datasets.join(',')}]
+            };
+        `;
+    }
+
+    _radarScales () {
+        const range = this.hasSetRadarRange ? `
+            suggestedMin: ${quote(this.radarChartRangeMin)},
+            suggestedMax: ${quote(this.radarChartRangeMax)},` : '';
+        return `scales: {
+            r: {
+                ${range}
+                angleLines: {color: 'rgba(131, 37, 27, 0.16)'},
+                grid: {color: 'rgba(90, 72, 64, 0.12)'},
+                pointLabels: {color: '#3a322e', font: {size: 16, weight: '600'}},
+                ticks: {
+                    backdropColor: 'transparent',
+                    showLabelBackdrop: false,
+                    color: '#8a7e76',
+                    font: {size: 14}
+                }
+            }
+        }`;
+    }
+
+    _pluginOptions (showLegend) {
+        return `plugins: {
+            title: {display: false},
+            legend: {
+                display: ${showLegend ? 'true' : 'false'},
+                position: 'bottom',
+                labels: {
+                    padding: 18,
+                    usePointStyle: true,
+                    pointStyle: 'circle',
+                    color: '#3a322e',
+                    font: {size: 13, weight: '600'}
+                }
+            },
+            tooltip: {
+                backgroundColor: '#2c2422',
+                titleColor: '#ffffff',
+                bodyColor: '#f6f1ee',
+                padding: 12,
+                cornerRadius: 10,
+                displayColors: true,
+                titleFont: {size: 13, weight: '700'},
+                bodyFont: {size: 13}
+            }
+        }`;
+    }
+
+    _axisTitle (text, hidden) {
+        return `{
+            display: true,
+            text: ${quote(text)},
+            color: '${hidden ? 'transparent' : '#83251B'}',
+            font: {size: 18, weight: '700'},
+            padding: {top: 4, bottom: 4, left: 6, right: 6}
+        }`;
+    }
+
+    // Chart.js 會把 Y 軸標題整段旋轉，中文會倒著。改成逐字直排。
+    _verticalYTitlePlugin () {
+        return `
+            var verticalYTitle = {
+                id: 'verticalYTitle',
+                afterDraw: function (chart) {
+                    var scale = chart.scales && chart.scales.y;
+                    var text = ${quote(this.yAxisTitle)};
+                    if (!scale || !text) return;
+                    var ctx = chart.ctx;
+                    var fontSize = 18;
+                    var gap = 24;
+                    var chars = Array.from(text);
+                    var blockHeight = chars.length * gap;
+                    var x = scale.left + fontSize / 2 + 2;
+                    var y = (scale.top + scale.bottom) / 2 - blockHeight / 2 + gap / 2;
+                    ctx.save();
+                    ctx.fillStyle = '#83251B';
+                    ctx.font = '700 ' + fontSize + 'px ' + ${quote(CHART_FONT)};
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    chars.forEach(function (ch) {
+                        ctx.fillText(ch, x, y);
+                        y += gap;
+                    });
+                    ctx.restore();
                 }
             };
-            var myChart = new Chart(document.getElementById("myChart"), config);
-            </script></body>
-        `);
+        `;
     }
 
-    _writeXyChartData(win, chartData, n) {
-        const { column, dataSet, keys, dataLength } = chartData;
-
-        win.document.write(`
-            var labels = [${column.map(item => `'${item}'`).join(', ')}];
-            var data = { 
-                labels: labels, 
-                datasets: [
-        `);
-
-        for (let i = n; i < keys.length; i++) {
-            const label = keys[i];
-            const data = [];
-
-            for (let j = 0; j < dataLength; j++) {
-                data.push(dataSet[j][keys[i]]);
+    _cartesianScales () {
+        return `scales: {
+            x: {
+                grid: {display: false},
+                border: {display: false},
+                ticks: {color: '#6b615b', font: {size: 16}, maxRotation: 0, autoSkipPadding: 8},
+                title: ${this._axisTitle(this.xAxisTitle)}
+            },
+            y: {
+                beginAtZero: true,
+                grid: {color: 'rgba(90, 72, 64, 0.1)'},
+                border: {display: false},
+                ticks: {color: '#6b615b', font: {size: 16}, padding: 6},
+                title: ${this._axisTitle(this.yAxisTitle, true)}
             }
-
-            win.document.write(`
-                    { 
-                        label: '${label}',
-                        backgroundColor: '${this.colorTable[(i - 1) % 7][0]}',
-                        borderColor: '${this.colorTable[(i - 1) % 7][1]}',
-                        data: [${data.map(item => `'${this._sanitizeData(item)}'`).join(', ')}]
-                    },
-            `);
-        }
-
-        win.document.write(`
-                ]
-            };
-        `);
+        }`;
     }
 
-    _writePieChartData(win, chartData, n) {
-        const { column, dataSet, keys, dataLength } = chartData;
+    _themeScript () {
+        return `
+            Chart.defaults.font.family = ${quote(CHART_FONT)};
+            Chart.defaults.color = '#5e564f';
+            Chart.defaults.borderColor = 'rgba(90, 72, 64, 0.12)';
+        `;
+    }
 
-        win.document.write(`
-            var label = [${column.map(item => `'${item}'`).join(', ')}];
-            var color = [${column.map((_, i) => `'${this.colorTable[i % 7][0]}'`).join(', ')}];
-            var data = { 
-                labels: label, 
-                datasets: [
-        `);
+    _standardScript (type, dataScript, extra = '') {
+        const scales = type === 'line' || type === 'bar' ? `${this._cartesianScales()},` : '';
+        const interaction = type === 'pie' || type === 'doughnut' || type === 'radar' ?
+            "interaction: {mode: 'nearest', intersect: true}," :
+            "interaction: {mode: 'index', intersect: false},";
 
-        for (let i = n; i < keys.length; i++) {
-            const label = keys[i];
-            const data = [];
-
-            for (let j = 0; j < dataLength; j++) {
-                data.push(dataSet[j][keys[i]]);
-            }
-
-            win.document.write(`
-                    { 
-                        label: '${label}',
-                        data: [${data.map(item => `'${this._sanitizeData(item)}'`).join(', ')}],
-                        backgroundColor: color
-                    },
-            `);
-        }
-
-        win.document.write(`
-                ]
+        const verticalTitle = type === 'line' || type === 'bar';
+        return `
+            ${dataScript}
+            ${this._themeScript()}
+            ${verticalTitle ? this._verticalYTitlePlugin() : ''}
+            var config = {
+                type: ${quote(type)},
+                data: data,
+                ${verticalTitle ? 'plugins: [verticalYTitle],' : ''}
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    ${interaction}
+                    layout: {padding: {top: 8, right: 12, bottom: 0, left: 8}},
+                    ${this._pluginOptions(true)},
+                    ${scales}
+                    ${extra ? `${extra},` : ''}
+                    animation: {duration: 600, easing: 'easeOutQuart'}
+                }
             };
-        `);
+            var myChart = new Chart(document.getElementById('myChart'), config);
+        `;
+    }
+
+    _ganttScript (rows) {
+        const points = rows.map(row => {
+            const start = ganttField(row, GANTT_START_KEYS);
+            const end = ganttField(row, GANTT_END_KEYS);
+            const name = ganttField(row, GANTT_NAME_KEYS);
+            return `{x: [${quote(start)}, ${quote(end)}], y: ${quote(name)}}`;
+        });
+        const backgroundColor = rows.map((_, index) => quote(hexToRgba(seriesColor(index), 0.9)));
+        const borderColor = rows.map((_, index) => quote(seriesColor(index)));
+        const dateAxis = msg.dateAxis[this._locale()];
+
+        return `
+            var data = {
+                datasets: [{
+                    label: '',
+                    data: [${points.join(', ')}],
+                    backgroundColor: [${backgroundColor.join(', ')}],
+                    borderColor: [${borderColor.join(', ')}],
+                    borderWidth: 0,
+                    borderSkipped: false,
+                    borderRadius: 8,
+                    barPercentage: 0.72,
+                    categoryPercentage: 0.78
+                }]
+            };
+            ${this._themeScript()}
+            var config = {
+                type: 'bar',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    indexAxis: 'y',
+                    layout: {padding: {top: 8, right: 16, bottom: 8, left: 8}},
+                    ${this._pluginOptions(false)},
+                    scales: {
+                        x: {
+                            type: 'time',
+                            min: ${quote(this.startDate)},
+                            max: ${quote(this.endDate)},
+                            time: {unit: 'day', displayFormats: {day: 'MM-dd'}},
+                            grid: {color: 'rgba(90, 72, 64, 0.1)'},
+                            border: {display: false},
+                        ticks: {
+                            color: '#6b615b',
+                            font: {size: 16},
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 8
+                        },
+                        title: ${this._axisTitle(dateAxis)}
+                    },
+                    y: {
+                        grid: {display: false},
+                        border: {display: false},
+                        ticks: {color: '#3a322e', font: {size: 16, weight: '600'}, padding: 10}
+                    }
+                    },
+                    animation: {duration: 600, easing: 'easeOutQuart'}
+                }
+            };
+            var myChart = new Chart(document.getElementById('myChart'), config);
+        `;
+    }
+
+    _downloadScript () {
+        const locale = this._locale();
+        const label = msg.downloadImage[locale];
+        const busy = msg.downloading[locale];
+        const failed = msg.downloadFailed[locale];
+        return `
+            document.getElementById('downloadImage').addEventListener('click', function () {
+                var button = document.getElementById('downloadImage');
+                var main = document.querySelector('main');
+                if (!button || typeof html2canvas !== 'function') {
+                    alert(${quote(failed)});
+                    return;
+                }
+                var fullHeight = main.scrollHeight > main.clientHeight + 1;
+                var previous = {
+                    docHeight: document.documentElement.style.height,
+                    docOverflow: document.documentElement.style.overflow,
+                    bodyHeight: document.body.style.height,
+                    bodyOverflow: document.body.style.overflow,
+                    mainOverflow: main.style.overflow,
+                    mainFlex: main.style.flex,
+                    mainHeight: main.style.height,
+                    scrollTop: main.scrollTop
+                };
+                if (fullHeight) {
+                    document.documentElement.style.height = 'auto';
+                    document.documentElement.style.overflow = 'visible';
+                    document.body.style.height = 'auto';
+                    document.body.style.overflow = 'visible';
+                    main.style.overflow = 'visible';
+                    main.style.flex = 'none';
+                    main.style.height = 'auto';
+                }
+                button.disabled = true;
+                button.textContent = ${quote(busy)};
+                var cssWidth = document.documentElement.clientWidth;
+                var cssHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+                var exportScale = Math.min(4, 8192 / cssWidth, 8192 / cssHeight);
+                var previousRatio = null;
+                if (typeof myChart !== 'undefined' && myChart) {
+                    previousRatio = myChart.options.devicePixelRatio;
+                    myChart.options.devicePixelRatio = exportScale;
+                    myChart.resize();
+                    myChart.update('none');
+                }
+                html2canvas(document.body, {
+                    backgroundColor: '#f6f3f0',
+                    scale: exportScale,
+                    useCORS: true,
+                    scrollX: 0,
+                    scrollY: 0,
+                    windowWidth: cssWidth,
+                    width: cssWidth,
+                    height: cssHeight,
+                    onclone: function (doc) {
+                        var cloned = doc.getElementById('downloadImage');
+                        if (cloned) cloned.remove();
+                    }
+                }).then(function (canvas) {
+                    var heading = (document.querySelector('h1').textContent || 'chart')
+                        .replace(/[\\\\/:*?"<>|]/g, '')
+                        .trim() || 'chart';
+                    var link = document.createElement('a');
+                    link.download = heading + '.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                }).catch(function () {
+                    alert(${quote(failed)});
+                }).then(function () {
+                    document.documentElement.style.height = previous.docHeight;
+                    document.documentElement.style.overflow = previous.docOverflow;
+                    document.body.style.height = previous.bodyHeight;
+                    document.body.style.overflow = previous.bodyOverflow;
+                    main.style.overflow = previous.mainOverflow;
+                    main.style.flex = previous.mainFlex;
+                    main.style.height = previous.mainHeight;
+                    main.scrollTop = previous.scrollTop;
+                    if (typeof myChart !== 'undefined' && myChart) {
+                        myChart.options.devicePixelRatio = previousRatio;
+                        myChart.resize();
+                        myChart.update('none');
+                    }
+                    button.disabled = false;
+                    button.textContent = ${quote(label)};
+                });
+            });
+        `;
+    }
+
+    _openChart ({scriptUrls, inlineScript, kindLabel, meta, scrollHeight}) {
+        const locale = this._locale();
+        const windowName = msg.windowName[locale];
+        const win = window.open('', windowName, chartWindowFeatures());
+        if (!win) return;
+
+        const heading = this.chartTitle || windowName;
+        const downloadLabel = msg.downloadImage[locale];
+        const scriptTags = scriptUrls.concat(HTML2CANVAS_URL)
+            .map(url => `<script src="${url}"></script>`)
+            .join('\n');
+        const safeScript = inlineScript.replace(/<\/script/gi, '<\\/script');
+        const metaHtml = meta ? `<p class="meta">${escapeHtml(meta)}</p>` : '';
+        const mainClass = scrollHeight ? ' class="grow"' : '';
+        const mainStyle = scrollHeight ? ` style="--chart-height:${scrollHeight}px"` : '';
+
+        win.document.write(`<!DOCTYPE html>
+            <html lang="${locale}">
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>${escapeHtml(heading)}</title>
+                <style>${PAGE_STYLE}</style>
+                ${scriptTags}
+            </head>
+            <body>
+                <header>
+                    <p class="kind">${escapeHtml(kindLabel)}</p>
+                    <h1>${escapeHtml(heading)}</h1>
+                    ${metaHtml}
+                    <button id="downloadImage" class="download" type="button">${escapeHtml(downloadLabel)}</button>
+                </header>
+                <main${mainClass}${mainStyle}>
+                    <section class="card">
+                        <div class="chart-wrap">
+                            <canvas id="myChart"></canvas>
+                        </div>
+                    </section>
+                </main>
+                <script>${safeScript}</script>
+                <script>${this._downloadScript()}</script>
+            </body>
+            </html>`);
+        win.document.close();
     }
 }
 

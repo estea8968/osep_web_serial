@@ -1,23 +1,22 @@
-import GoogleAnalytics from 'react-ga';
+// This was originally a thin wrapper around `react-ga`, which only supports UA.
+// We now use GTM, so we could use `react-gtm-module`, but it doesn't support GTM environments (GTM_ENV_AUTH).
+// So we use the GTM snippets directly.
 
-import log from './log';
 
-const GA_ID = (process.env.GA_ID || window.GA_ID);
-if (GA_ID) {
-    GoogleAnalytics.initialize(GA_ID, {
-        debug: (process.env.NODE_ENV !== 'production'),
-        titleCase: true,
-        sampleRate: (process.env.NODE_ENV === 'production') ? 100 : 0,
-        forceSSL: true
-    });
-} else {
-    log.info('Disabling GA because GA_ID is not set.');
-    window.ga = () => {
-        // The `react-ga` module calls this function to implement all Google Analytics calls. Providing an empty
-        // function effectively disables `react-ga`. This is similar to the `testModeAPI` feature of `react-ga` except
-        // that `testModeAPI` logs the arguments of every call into an array. That's nice for testing purposes but
-        // would look like a memory leak in a live program.
-    };
-}
+/**
+ * Report analytics to GA4 using an interface similar to the 'react-ga' module we were using for UA.
+ */
+const GA4 = {
+    event: ({category, action, label}) => {
+        window.dataLayer = window.dataLayer || [];
+        // There is no perfect mapping from UA to GA4
+        // See https://support.google.com/analytics/answer/11091025
+        window.dataLayer.push({
+            event: category,
+            action,
+            label
+        });
+    }
+};
 
-export default GoogleAnalytics;
+export default GA4;

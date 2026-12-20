@@ -5,7 +5,7 @@ export const setapikey = {
 
 export const settitle = {
     'en': 'Set title text [TITLE]',
-    'zh-tw': '設定抬頭[TITLE]',
+    'zh-tw': '設定標題[TITLE]',
 };
 
 export const TokenNull ={

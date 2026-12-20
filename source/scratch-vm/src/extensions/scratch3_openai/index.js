@@ -10,6 +10,7 @@ const ml5 = require('ml5');
 //const { Configuration, OpenAIApi } = require('openai');
 const OpenAIApi  = require('openai');
 //OpenAIApi.api_key ='';
+
 const menuIconURI = 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB3aWR0aD0iMjU2cHgi\
 IGhlaWdodD0iMjYwcHgiIHZpZXdCb3g9IjAgMCAyNTYgMjYwIiB2ZXJzaW9uPSIxLjEiIHhtbG5z\
 PSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMu\
@@ -133,36 +134,14 @@ class openai {
                         },
                     },
                     text: msg.openai_apikey[theLocale]
-                },
-                /*
-                {
-                    opcode: 'drawimage_d2',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        TEXT: {
-                            type: ArgumentType.STRING,
-                            defaultValue: ' '
-                        },
-                        NUM: {
-                            type: ArgumentType.STRING,
-                            menu:'num13',
-                            defaultValue: '1'
-                        },
-                        SIZE: {
-                            type: ArgumentType.STRING,
-                            defaultValue: msg.size_d2[theLocale][1],
-                            menu:'sized2Item'
-                        },
-                    },
-                    text: msg.drawimage_d2[theLocale]
-                },*/
+                },                
                 {
                     opcode: 'drawimage_d3',
                     blockType: BlockType.COMMAND,
                     arguments: {
                         MODEL: {
                             type: ArgumentType.STRING,
-                            defaultValue: 'gpt-image-1-mini',
+                            defaultValue: 'gpt-image-2.6-flare',
                             menu:'drawmodelItem'
                         },
                         TEXT: {
@@ -181,24 +160,7 @@ class openai {
                         },
                     },
                     text: msg.drawimage_d3[theLocale]
-                },
-                
-                /*
-                {
-                    opcode: 'talktext',
-                    blockType: BlockType.COMMAND,
-                    arguments: {
-                        TEXT: {
-                            type: ArgumentType.STRING,
-                            defaultValue: ' '
-                        },
-                        MAX_tokens:{
-                            type: ArgumentType.NUMBER,
-                            defaultValue: 1000
-                        }
-                    },
-                    text: msg.talktext[theLocale]
-                },*/
+                },                
                 '---',
                 {
                     opcode: 'set_ai_modle',
@@ -207,12 +169,12 @@ class openai {
                         MODLE: {
                             type: ArgumentType.STRING,
                             menu:'modleItem',
-                            defaultValue: 'gpt-4o'
+                            defaultValue: 'gpt-6-luna'
                         },
                     },
                     text: msg.set_ai_modle[theLocale]
                 },
-                {
+                /*{
                     opcode: 'set_ai_user',
                     blockType: BlockType.COMMAND,
                     arguments: {
@@ -245,7 +207,7 @@ class openai {
                         },
                     },
                     text: msg.set_temperature[theLocale]
-                },
+                },*/
                 {
                     opcode: 'set_assistant',
                     blockType: BlockType.COMMAND,
@@ -301,7 +263,7 @@ class openai {
 
                 drawmodelItem:{
                     acceptReporters: true,
-                    items:['gpt-image-1-mini','gpt-image-1','gpt-image-2'],
+                    items:['gpt-image-2.6-flare','gpt-image-2.6-sunburst','gpt-image-2.5-flare'],
                 },
                 sized3Item: {
                     acceptReporters: true,
@@ -313,7 +275,7 @@ class openai {
                 },
                 modleItem:{
                     acceptReporters: true,
-                    items: ['gpt-3.5-turbo','gpt-4o'],
+                    items: ['gpt-6-luna','gpt-3.5-turbo','gpt-4o'],
                 },
             }
         };
@@ -372,7 +334,8 @@ class openai {
             apiKey: this.api_key, // This is the default and can be omitted
             dangerouslyAllowBrowser: true,
           });
-        //console.log('openai_draw=',openai_draw);
+          
+
         console.log('prompt_text=',prompt_text,image_size);
         //size "1024x1024" | "1536x1024" | "1024x1536" | "auto"
         try{
@@ -477,45 +440,7 @@ class openai {
               alert(error.message);
             }
         }  
-    }
-    /*async talktext(args){
-        const input_text = args.TEXT;
-        const max_tokens = parseInt(args.MAX_tokens,10);
-        if(this.api_key=='' || this.api_key=='api key'){
-            this.ai_answer= 'api_key is null';
-            return this.ai_answer;
-        }else{
-        const configuration = new Configuration({
-            apiKey: this.api_key,
-            //apiKey: process.env.OPENAI_API_KEY,
-          });
-        let openai_talk = new OpenAIApi(configuration);
-        try {
-            const completion = await openai_talk.createCompletion({
-              model: "text-davinci-003",
-              prompt: input_text,
-              temperature:0.5,
-              max_tokens:max_tokens,
-              top_p:1.0,
-              frequency_penalty:0.0,
-              presence_penalty:0.6,
-              //stop:["\n"]
-            });
-            //await new Promise(resolve => setTimeout(resolve, wait_time));
-            this.ai_answer = completion.data.choices[0].text;
-            console.log('return text=',completion.data.choices[0].text);
-          } catch (error) {
-            if (error.response) {                
-              console.log('error status=',error.response.status);
-              console.log('error data=',error.response.data);
-              this.ai_answer = error.response.data.error.message;              
-            } else {
-              this.ai_answer =  error.message;   
-              console.log(error.message);
-            }
-          }
-        }
-    }*/
+    }    
 
     set_ai_user(args){
         ai_user = args.USER;
@@ -527,7 +452,19 @@ class openai {
 
     async do_question(args){
         ai_question = args.QUESTION;
+        //列出支援的models
+        /*
+        const client = new OpenAIApi({
+        apiKey: this.api_key,
+        dangerouslyAllowBrowser: true,
+        });
+                  const list = await client.models.list();
+		  for await (const model of list) {
+		    console.log('list mode=',model.id);
+		  } */
+		  
         console.log('ai_question=',ai_question+ai_assistant);
+                  
         if(this.api_key=='' || this.api_key=='api key' || ai_question==''){
             this.ai_answer= msg.error_ai35[theLocale];//'api_key system assistant user can not empty';
         }else{
@@ -541,12 +478,28 @@ class openai {
             apiKey: this.api_key,
             dangerouslyAllowBrowser: true,
         });*/
+       
         const openai_question = new OpenAIApi({
             //baseURL:'https://api.openai.com/v1',
             apiKey: this.api_key, // This is the default and can be omitted
             dangerouslyAllowBrowser: true,
-          });      
-        try {
+          });
+        const response = await openai_question.responses.create({
+		  model: ai_model,
+		  instructions: ai_assistant,
+		  input: ai_question,
+		  /*temperature: ai_temperature,
+		  max_completion_tokens: max_tokens,
+		  top_p: ai_top_p,
+		  frequency_penalty: ai_frequency_penalty,
+		  presence_penalty: ai_presence_penalty,
+		  n: 1,
+		  stop: "",*/
+		});
+		this.ai_answer = response.output_text;
+		console.log(response.output_text);    
+		
+        /*try {
             const completion = await openai_question.chat.completions.create({
             model: ai_model,
             messages: [
@@ -555,7 +508,7 @@ class openai {
                 { role: "user", content: ai_question },
                 ],
             temperature: ai_temperature,
-            max_tokens: max_tokens,
+            max_completion_tokens: max_tokens,
             top_p: ai_top_p,
             frequency_penalty: ai_frequency_penalty,
             presence_penalty: ai_presence_penalty,
@@ -566,7 +519,7 @@ class openai {
             this.ai_answer = completion.choices[0].message.content;
         } catch (error) {
             console.error(error); 
-        };
+        };*/
         
         }
     }

@@ -22,6 +22,11 @@ export const analogWrite ={
     'zh-tw': 'PWM腳位[PIN]輸出[VALUE]',
 };
 
+export const browser_not_support ={
+    'en': ['Browser not support web serial api!'],
+    'zh-tw': ['瀏覽器不支援web serial api']
+};
+
 export const digitalWrite ={
     'en': 'digital pin [PIN] output [VALUE]',
     'zh-tw': '數位腳位[PIN]輸出[VALUE]',
@@ -30,6 +35,10 @@ export const digitalWrite ={
 export const lightRead = {
     'en': 'v2_temperature valume',
     'zh-tw': 'v2_光線值',
+};
+export const radioGroupid ={
+    'en': 'v2_radio group id[TEXT]',
+    'zh-tw': 'v2_設定廣群組ID[TEXT]',
 };
 
 export const radioRead = {
@@ -78,10 +87,7 @@ export const ledDisplayLine ={
     'en': 'LED line on x:[BX] y:[BY] ,to x:[EX] y:[EY]',
     'zh-tw': 'x:[BX] y:[BY],到點x:[EX] y:[EY]亮燈'
 };
-export const ledDisplayOne ={
-    'en': 'LED  x:[X] y:[Y] on or off[OF]',
-    'zh-tw': 'x:[X] y:[Y],亮息:[OF]'
-}
+
 export const displaydrawPixel = {
     'en': 'x:[X] y:[Y] LED [ONOFF]',
     'zh-tw': 'x:[X] y:[Y]亮熄[ONOFF]'

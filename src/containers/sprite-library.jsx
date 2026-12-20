@@ -25,11 +25,34 @@ class SpriteLibrary extends React.PureComponent {
             'handleItemSelect'
         ]);
     }
-    handleItemSelect (item) {
+    /*handleItemSelect (item) {
         // Randomize position of library sprite
         randomizeSpritePosition(item);
         this.props.vm.addSprite(JSON.stringify(item)).then(() => {
             this.props.onActivateBlocksTab();
+        });
+    }*/
+    handleItemSelect (item) {
+    //console.log('1. 點選的角色資料:', item);
+    const storage = this.props.vm.runtime.storage;
+    //console.log('2. storage 狀態:', storage, 'webStores數量:', storage && storage.webHelper && storage.webHelper.stores.length);
+
+    if (item.costumes && item.costumes[0]) {
+        const c = item.costumes[0];
+        //console.log('3. 開始測試 storage.load:', c.assetId, c.dataFormat);
+        /*storage.load(storage.AssetType.ImageVector, c.assetId, c.dataFormat)
+            .then(asset => console.log('4. storage.load 成功:', asset))
+            .catch(err => console.error('4. storage.load 失敗:', err));*/
+    }
+
+    randomizeSpritePosition(item);
+    this.props.vm.addSprite(JSON.stringify(item))
+        .then(() => {
+            //console.log('5. 新增角色成功');
+            this.props.onActivateBlocksTab();
+        })
+        .catch(err => {
+            //console.error('5. 新增角色失敗:', err);
         });
     }
     render () {

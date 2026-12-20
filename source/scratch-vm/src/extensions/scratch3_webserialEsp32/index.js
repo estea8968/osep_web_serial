@@ -119,9 +119,9 @@ const FormOledQrcode ={
 };
 
 const FormLcdShow = {
-    'en': 'LCD show text [VALUE] at [ROW] row',
-    'zh-tw': 'LCD顯示文字[VALUE]在第[ROW]列',
-    'zh-cn': 'LCD显示文字[VALUE]在第[ROW]行',
+    'en': 'LCD SDA:4 SCL:5 show text [VALUE] at [ROW] row',
+    'zh-tw': 'LCD SDA:4 SCL:5 顯示文字[VALUE]在第[ROW]列',
+    'zh-cn': 'LCD SDA:4 SCL:5 显示文字[VALUE]在第[ROW]行',
 };
 
 const FormLcdClear = {
@@ -521,7 +521,7 @@ class Scratch3Esp32WebSerial {
                             menu: 'digital_out_pins'
                         },
                         NUM: {
-                            type: ArgumentType.NUMBER,
+                            type: ArgumentType.STRING,
                             defaultValue: '1',
                         },
                         RED: {
@@ -839,7 +839,7 @@ class Scratch3Esp32WebSerial {
                 },
                 lednum: {
                     acceptReporters: true,
-                    items: ['1', '2', '3', '4', '5', '6', '7', '8']
+                    items: ['0','1', '2', '3', '4', '5', '6', '7', '8','9','a','b']
                 }
             },
             
@@ -861,9 +861,14 @@ class Scratch3Esp32WebSerial {
     }
     
     async ws2812_write(args){
-        let input_pin = args['PIN'];
-        let num = args['NUM'];
-        num = parseInt(num, 10)-1;
+        let input_pin = parseInt(args['PIN'],10);
+        //計算字串        
+        let num = args['NUM'].trim();
+        //if(num == ''){ alert( 'Can not null, try * ');}
+        if ( num =='*'){
+            num = '0123456789ab';
+        } 
+        //
         let red = args['RED'];
         red = parseInt(red, 10);
         let green = args['GREEN'];
@@ -963,7 +968,9 @@ class Scratch3Esp32WebSerial {
         this.serialSend(sendData);
         console.log(sendData);
         //const serial_request = this.serialRead();
-        return this.serialRead();
+        let return_data= await this.serialRead();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        return return_data;
     }
     async touch_read(args){
         let pin = args['PIN'];
@@ -1177,10 +1184,18 @@ class Scratch3Esp32WebSerial {
         if(esp32_port){
            await esp32_port.close();
          }
-         esp32_port = await navigator.serial.requestPort({});
-         await esp32_port.open({ baudRate: 115200 });
-    	 console.log('esp32_port:',esp32_port);
-         this.listener();
+         try {
+                esp32_port = await navigator.serial.requestPort({});
+                await esp32_port.open({ baudRate: 115200 });
+                console.log('esp32_port:',esp32_port);                
+                this.listener();
+            } catch (error) {
+                if (error.name === 'NotFoundError') {
+                    console.log('使用者取消選擇序列埠');
+                } else {
+                    console.error('序列埠連線失敗:', error);
+                }
+            } 
     }
     //ws2812 sh
     ws2812_set_clear() {
