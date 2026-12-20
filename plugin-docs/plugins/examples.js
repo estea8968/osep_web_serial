@@ -255,5 +255,21 @@ window.OSEP_EXAMPLE_FILES = {
       "examples/hierarchicalClustering/en-3.sb3",
       "examples/hierarchicalClustering/en-4.sb3"
     ]
+  },
+  "linearRegression": {
+    "zh": [
+      "examples/linearRegression/zh-1.sb3",
+      "examples/linearRegression/zh-2.sb3",
+      "examples/linearRegression/zh-3.sb3",
+      "examples/linearRegression/zh-4.sb3",
+      "examples/linearRegression/zh-5.sb3"
+    ],
+    "en": [
+      "examples/linearRegression/en-1.sb3",
+      "examples/linearRegression/en-2.sb3",
+      "examples/linearRegression/en-3.sb3",
+      "examples/linearRegression/en-4.sb3",
+      "examples/linearRegression/en-5.sb3"
+    ]
   }
 };

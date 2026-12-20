@@ -7,6 +7,7 @@ OSEP_PLUGIN_LIST = [
     'textBayes',
     'hierarchicalClustering',
     'textKNN',
+    'linearRegression',
     'gasoIFTTT',
     'gasoThingSpeak',
     'gasoLASS',
