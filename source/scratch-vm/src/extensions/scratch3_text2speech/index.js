@@ -32,7 +32,8 @@ const IS_NEW = false;
 const STATE_KEY = 'osep.' + EXT_ID;
 
 const getLocale = function () {
-    return formatMessage.setup().locale === 'zh-tw' ? 'zh-tw' : 'en';
+    const locale = formatMessage.setup().locale;
+    return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
 };
 
 /**

@@ -39,6 +39,7 @@ const blockIconURI = menuIconURI;
 const WINDOW_NAME = 'osepKeywordRisk';
 const OVERLAY_ID = 'osep-keyword-risk-overlay';
 const DEFAULT_IDS = ['F1', 'F2', 'F3', 'F4'];
+const MAX_MENU_IDS = 8;
 
 let theLocale = 'en';
 
@@ -56,6 +57,7 @@ class Scratch3KeywordRisk {
         this._riskLabel = this._t('defRisk');
         this._safeLabel = this._t('defSafe');
         this._threshold = 0.5;
+        this._method = 'average'; // 計算方式：average、noisyOr、bayes（core.METHODS）
         this._stats = null; // 風險值快取；null = 要重算
         this._last = null; // 最後判斷的訊息
         this._win = null;
@@ -64,7 +66,7 @@ class Scratch3KeywordRisk {
 
     _setLocale () {
         const locale = formatMessage.setup().locale;
-        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
     }
 
     /** 文字（{risk}、{safe} 換成目前的標記名稱） */
@@ -112,7 +114,8 @@ class Scratch3KeywordRisk {
             {
                 opcode: 'setFeature', blockType: BlockType.COMMAND, text: s('setFeature'),
                 arguments: {
-                    FEAT: feat,
+                    // 選單一律有 F1～F8，才能新增特徵（其他積木只列已存在的特徵）
+                    FEAT: {type: ArgumentType.STRING, menu: 'newFeatures', defaultValue: this._firstId()},
                     NAME: {type: ArgumentType.STRING, defaultValue: s('defName')},
                     KEYWORDS: {type: ArgumentType.STRING, defaultValue: s('defKeywords')}
                 }
@@ -132,6 +135,10 @@ class Scratch3KeywordRisk {
             {
                 opcode: 'setThreshold', blockType: BlockType.COMMAND, text: s('setThreshold'),
                 arguments: {T: {type: ArgumentType.NUMBER, defaultValue: 0.5}}
+            },
+            {
+                opcode: 'setMethod', blockType: BlockType.COMMAND, text: s('setMethod'),
+                arguments: {METHOD: {type: ArgumentType.STRING, menu: 'methods', defaultValue: 'average'}}
             }
         ];
         const data = [
@@ -141,6 +148,14 @@ class Scratch3KeywordRisk {
                 arguments: {
                     TEXT: text,
                     LABEL: {type: ArgumentType.STRING, menu: 'labels', defaultValue: this._riskLabel}
+                }
+            },
+            {
+                opcode: 'loadFromSheet', blockType: BlockType.COMMAND, text: s('loadFromSheet'),
+                arguments: {
+                    DATA: {type: ArgumentType.STRING, defaultValue: ' '},
+                    TEXTCOL: {type: ArgumentType.STRING, defaultValue: s('colText')},
+                    LABELCOL: {type: ArgumentType.STRING, defaultValue: s('colLabel')}
                 }
             },
             {
@@ -206,9 +221,14 @@ class Scratch3KeywordRisk {
             blocks: setup.concat(['---'], data, ['---'], judge, ['---'], tools, ['---'], show),
             menus: {
                 features: {acceptReporters: true, items: 'featureMenu'},
+                newFeatures: {acceptReporters: true, items: 'newFeatureMenu'},
                 labels: {acceptReporters: true, items: 'labelMenu'},
                 lists: {acceptReporters: true, items: 'listMenu'},
                 dataProps: {acceptReporters: true, items: 'dataPropMenu'},
+                methods: {
+                    acceptReporters: true,
+                    items: core.METHODS.map(v => ({text: s(`method_${v}`), value: v}))
+                },
                 infos: {
                     acceptReporters: false,
                     items: ['name', 'keywords', 'reminder', 'hit', 'risky']
@@ -226,6 +246,16 @@ class Scratch3KeywordRisk {
 
     featureMenu () {
         return this._features.length ? this._features.map(f => f.id) : DEFAULT_IDS.slice();
+    }
+
+    /** 設定特徵用：F1～F8，加上已存在的其他編號 */
+    newFeatureMenu () {
+        const ids = [];
+        for (let i = 1; i <= MAX_MENU_IDS; i++) ids.push(`F${i}`);
+        this._features.forEach(f => {
+            if (ids.indexOf(f.id) < 0) ids.push(f.id);
+        });
+        return ids;
     }
 
     labelMenu () {
@@ -275,7 +305,8 @@ class Scratch3KeywordRisk {
 
     _judge (text) {
         const t = String(text === undefined || text === null ? '' : text);
-        const r = core.judge(t, this._features, this._getStats(), this._threshold);
+        const r = core.judge(t, this._features, this._getStats(), this._threshold, this._method,
+            core.totals(this._data, this._riskLabel));
         r.text = t;
         r.verdict = r.risky ? this._t('verdictRisk') : String(this._safeLabel);
         const same = this._last && this._last.text === t;
@@ -292,12 +323,13 @@ class Scratch3KeywordRisk {
     /* ---------- 特徵設定 ---------- */
 
     loadSample () {
-        const s = samples.scam();
+        const s = samples.scam(theLocale);
         this._features = s.features;
         this._data = s.data;
         this._riskLabel = s.riskLabel;
         this._safeLabel = s.safeLabel;
-        this._threshold = s.threshold;
+        // 範例的門檻是講義的 0.5；換了計算方式時用該方式建議的門檻
+        this._threshold = this._method === 'average' ? s.threshold : core.SUGGESTED_THRESHOLD[this._method];
         this._changed();
         this._setStatus('st_sample', {f: this._features.length, n: this._data.length});
         this._refreshToolbox();
@@ -351,6 +383,22 @@ class Scratch3KeywordRisk {
         this._render();
     }
 
+    /** 計算方式；同時把門檻改成該方式建議的值（之後可再用「判斷門檻設為」改） */
+    setMethod (args) {
+        const key = String(args.METHOD === undefined ? '' : args.METHOD).trim();
+        // 也接受選單上的文字（例：放「累加」文字進來）
+        const m = core.METHODS.filter(v => v === key || this._t(`method_${v}`) === key)[0];
+        if (!m) {
+            this._setStatus('st_badMethod', {name: key});
+            return;
+        }
+        this._method = m;
+        this._threshold = core.SUGGESTED_THRESHOLD[m];
+        this._last = null;
+        this._render();
+        this._setStatus('st_method', {name: this._t(`method_${m}`), t: this._threshold});
+    }
+
     /* ---------- 訓練資料 ---------- */
 
     clearData () {
@@ -398,6 +446,21 @@ class Scratch3KeywordRisk {
         this._data = data;
         this._changed();
         this._setStatus('st_loaded', {n: data.length});
+    }
+
+    loadFromSheet (args) {
+        const r = core.parseSheetData(args.DATA === undefined ? '' : args.DATA, args.TEXTCOL || '', args.LABELCOL || '');
+        if (r.error === 'noColumn') {
+            this._setStatus('st_noColumn', {name: r.name, cols: r.columns.join('、')});
+            return;
+        }
+        if (r.error) {
+            this._setStatus('st_badData');
+            return;
+        }
+        this._data = r.rows;
+        this._changed();
+        this._setStatus('st_sheet', {n: r.rows.length});
     }
 
     train () {
@@ -515,6 +578,9 @@ class Scratch3KeywordRisk {
             stats,
             rows,
             threshold: this._threshold,
+            method: this._method,
+            bayes: this._method === 'bayes' ?
+                core.bayesTable(this._features, stats, core.totals(this._data, this._riskLabel)) : null,
             riskLabel: this._riskLabel,
             last: this._last
         });

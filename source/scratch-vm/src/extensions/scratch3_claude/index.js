@@ -13,6 +13,7 @@ const formatMessage = require('format-message');
 const msg = require('./translation');
 const {ClaudeClient, MODELS, DEFAULT_MODEL, DEFAULT_MAX_TOKENS, KEY_PLACEHOLDER} = require('./claude-core');
 const config = require('./claude-config');
+const {CodeToText} = require('./code-to-text');
 
 // 簡單的對話泡泡 + 星芒圖示（原創，非官方商標）
 const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">' +
@@ -41,6 +42,7 @@ class Scratch3Claude {
         try {
             const l = String(formatMessage.setup().locale || '').toLowerCase();
             if (l === 'zh-tw' || l === 'zh-hant' || l === 'zh-hk') locale = 'zh-tw';
+            else if (l === 'zh-cn' || l === 'zh-hans' || l === 'zh') locale = 'zh-cn';
         } catch (e) {
             locale = 'en';
         }
@@ -153,6 +155,24 @@ class Scratch3Claude {
                         QUESTION: {type: ArgumentType.STRING, defaultValue: msg.default_stage_question[L]}
                     }
                 },
+                {
+                    opcode: 'askCode',
+                    blockType: BlockType.COMMAND,
+                    text: msg.ask_code[L],
+                    arguments: {
+                        TARGET: {type: ArgumentType.STRING, menu: 'targetMenu', defaultValue: '_myself_'},
+                        QUESTION: {type: ArgumentType.STRING, defaultValue: msg.default_code_question[L]}
+                    }
+                },
+                {
+                    opcode: 'getCode',
+                    blockType: BlockType.REPORTER,
+                    text: msg.get_code[L],
+                    disableMonitor: true,
+                    arguments: {
+                        TARGET: {type: ArgumentType.STRING, menu: 'targetMenu', defaultValue: '_myself_'}
+                    }
+                },
                 '---',
                 {
                     opcode: 'getAnswer',
@@ -184,6 +204,10 @@ class Scratch3Claude {
                 }
             ],
             menus: {
+                targetMenu: {
+                    acceptReporters: true,
+                    items: '_targetMenu'
+                },
                 modelMenu: {
                     acceptReporters: true,
                     items: MODELS.slice()
@@ -235,7 +259,7 @@ class Scratch3Claude {
 
     setMemory (args) {
         const v = String(args.ONOFF).trim().toLowerCase();
-        const on = v === 'on' || v === 'true' || v === '1' || v === msg.onoff['zh-tw'][0];
+        const on = v === 'on' || v === 'true' || v === '1' || v === msg.onoff['zh-tw'][0] || v === msg.onoff['zh-cn'][0];
         this.client.setMemory(on);
     }
 
@@ -286,6 +310,91 @@ class Scratch3Claude {
     askStage (args) {
         return this._snapshot().then(url => this._ask(args.QUESTION, url || ''))
             .then(() => {});
+    }
+
+    /* ---------- 看程式 ---------- */
+
+    /** 角色選單：這個角色、舞台、全部角色、各角色名稱 */
+    _targetMenu () {
+        const L = this.locale;
+        const names = msg.target_menu[L] || msg.target_menu.en;
+        const items = [
+            {text: names[0], value: '_myself_'},
+            {text: names[1], value: '_stage_'},
+            {text: names[2], value: '_all_'}
+        ];
+        const targets = (this.runtime && this.runtime.targets) || [];
+        targets.forEach(t => {
+            if (t && t.isOriginal && !t.isStage) {
+                const name = t.getName();
+                items.push({text: name, value: name});
+            }
+        });
+        return items;
+    }
+
+    /** 依選單值找出要看的角色（clone 用自己的程式，和原角色相同） */
+    _codeTargets (which, util) {
+        const rt = this.runtime;
+        const targets = (rt && rt.targets) || [];
+        const stage = targets.find(t => t && t.isStage);
+        const v = String(which === null || typeof which === 'undefined' ? '' : which).trim();
+        const L = this.locale;
+        const names = msg.target_menu[L] || msg.target_menu.en;
+        if (v === '_myself_' || v === '' || v === names[0]) return util && util.target ? [util.target] : [];
+        if (v === '_stage_' || v === names[1]) return stage ? [stage] : [];
+        if (v === '_all_' || v === names[2]) {
+            return (stage ? [stage] : []).concat(targets.filter(t => t && t.isOriginal && !t.isStage));
+        }
+        const hit = targets.find(t => t && t.isOriginal && !t.isStage && t.getName() === v);
+        return hit ? [hit] : [];
+    }
+
+    /** 程式轉文字；找不到角色時回傳 null */
+    _codeText (which, util) {
+        const list = this._codeTargets(which, util);
+        if (!list.length) return null;
+        const rt = this.runtime;
+        const stage = (rt.targets || []).find(t => t && t.isStage);
+        const single = list.length === 1 && !list[0].isStage;
+        const data = list.map(t => ({
+            name: t.getName(),
+            isStage: !!t.isStage,
+            blocks: (t.blocks && t.blocks._blocks) || {},
+            topIds: t.blocks && typeof t.blocks.getScripts === 'function' ? t.blocks.getScripts() : null,
+            variables: t.variables || {},
+            // 只看一個角色時，也附上全域變數（存在舞台上）
+            globalVariables: single && stage ? stage.variables : null
+        }));
+        const conv = new CodeToText({
+            lang: this.locale,
+            blockInfo: rt._blockInfo,
+            isHat: op => (typeof rt.getIsHat === 'function' ? rt.getIsHat(op) : false)
+        });
+        const askingTop = util && util.thread ? util.thread.topBlock : null;
+        return conv.toText(data, askingTop);
+    }
+
+    askCode (args, util) {
+        const L = this.locale;
+        const question = String(args.QUESTION === null || typeof args.QUESTION === 'undefined' ? '' : args.QUESTION).trim();
+        if (!question) return this._ask('').then(() => {});
+        const code = this._codeText(args.TARGET, util);
+        if (code === null) {
+            const text = this._errorText({code: 'NO_TARGET'});
+            this.answerText = text;
+            this.statusText = text;
+            return Promise.resolve();
+        }
+        const prompt = (msg.code_prompt[L] || msg.code_prompt.en)
+            .replace('{CODE}', () => code)
+            .replace('{QUESTION}', () => question);
+        return this._ask(prompt).then(() => {});
+    }
+
+    getCode (args, util) {
+        const code = this._codeText(args.TARGET, util);
+        return code === null ? '' : code;
     }
 
     /** 取得舞台截圖（data URL）；失敗回傳 '' */

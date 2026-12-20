@@ -16,6 +16,20 @@ const AIRBOX_FINDER_URL = 'https://andrewyang92.github.io/osep_web_serial/airbox
 const AQI_URI = 'https://data.moenv.gov.tw/api/v2/aqx_p_432?api_key=0ef90d4c-45c1-4b11-b8cc-b9a28b142096';
 const WERTHER_URL = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/F-C0032-001?format=JSON&Authorization=';
 
+/** 選單的值是顯示文字：英文、繁中、簡中都認得（不同語言介面存的專案也能用） */
+const isText = function (value, entry) {
+    const v = String(value);
+    return Object.keys(entry).some(lang => entry[lang] === v);
+};
+/** [[文字條目, 值], …] → {任一語言的文字: 值} */
+const byText = function (pairs) {
+    const map = {};
+    pairs.forEach(([entry, value]) => Object.keys(entry).forEach(lang => {
+        map[entry[lang]] = value;
+    }));
+    return map;
+};
+
 let theLocale = null;
 
 // 比對地點名稱用：去掉空白、英文不分大小寫、「臺」「台」視為相同
@@ -93,6 +107,9 @@ class gasoLASS {
         switch (formatMessage.setup().locale) {
             case 'zh-tw':
                 nowLocale = 'zh-tw';
+                break;
+            case 'zh-cn':
+                nowLocale = 'zh-cn';
                 break;
             default:
                 nowLocale = 'en';
@@ -360,11 +377,11 @@ class gasoLASS {
         if (this.fetched) {
             if (attr == "PM2.5")
                 return this.LASSData["s_d0"];
-            if (attr == msg.tempc[theLocale])
+            if (isText(attr, msg.tempc))
                 return this.LASSData["s_t0"];
-            if (attr == msg.humidity[theLocale])
+            if (isText(attr, msg.humidity))
                 return this.LASSData["s_h0"];
-            if (attr == msg.time[theLocale]) {
+            if (isText(attr, msg.time)) {
                 var date = this.LASSData["timestamp"].substring(0, 10);
                 var dateTime = date + " " + this.LASSData["time"];
                 return dateTime;
@@ -444,30 +461,30 @@ class gasoLASS {
         var forecastTime = args.forecastTime;
         var weatherAttrs = args.weatherAttrs;
 
-        var locationMap = {
-            [msg.taipeiCity[theLocale]]: 5,
-            [msg.newTaipeiCity[theLocale]]: 1,
-            [msg.taoyuanCity[theLocale]]: 13,
-            [msg.taichungCity[theLocale]]: 11,
-            [msg.tainanCity[theLocale]]: 6,
-            [msg.kaohsiungCity[theLocale]]: 15,
-            [msg.keelungCity[theLocale]]: 18,
-            [msg.hsinchuCounty[theLocale]]: 3,
-            [msg.hsinchuCity[theLocale]]: 4,
-            [msg.miaoliCounty[theLocale]]: 8,
-            [msg.changhuaCounty[theLocale]]: 20,
-            [msg.nantouCounty[theLocale]]: 14,
-            [msg.yunlinCounty[theLocale]]: 9,
-            [msg.chiayiCounty[theLocale]]: 0,
-            [msg.chiayiCity[theLocale]]: 2,
-            [msg.pingtungCounty[theLocale]]: 17,
-            [msg.yilanCounty[theLocale]]: 7,
-            [msg.hualienCounty[theLocale]]: 10,
-            [msg.taitungCounty[theLocale]]: 12,
-            [msg.penghuCounty[theLocale]]: 19,
-            [msg.kinmenCounty[theLocale]]: 16,
-            [msg.lienchiangCounty[theLocale]]: 21
-        };
+        var locationMap = byText([
+            [msg.taipeiCity, 5],
+            [msg.newTaipeiCity, 1],
+            [msg.taoyuanCity, 13],
+            [msg.taichungCity, 11],
+            [msg.tainanCity, 6],
+            [msg.kaohsiungCity, 15],
+            [msg.keelungCity, 18],
+            [msg.hsinchuCounty, 3],
+            [msg.hsinchuCity, 4],
+            [msg.miaoliCounty, 8],
+            [msg.changhuaCounty, 20],
+            [msg.nantouCounty, 14],
+            [msg.yunlinCounty, 9],
+            [msg.chiayiCounty, 0],
+            [msg.chiayiCity, 2],
+            [msg.pingtungCounty, 17],
+            [msg.yilanCounty, 7],
+            [msg.hualienCounty, 10],
+            [msg.taitungCounty, 12],
+            [msg.penghuCounty, 19],
+            [msg.kinmenCounty, 16],
+            [msg.lienchiangCounty, 21]
+        ]);
 
         locationName = locationMap[locationName];
 
@@ -479,13 +496,13 @@ class gasoLASS {
 
         forecastTime = forecastTimeMap[forecastTime];
 
-        var weatherAttrsMap = {
-            [msg.Wx[theLocale]]: 0,
-            [msg.MaxT[theLocale]]: 4,
-            [msg.MinT[theLocale]]: 2,
-            [msg.CI[theLocale]]: 3,
-            [msg.PoP[theLocale]]: 1
-        };
+        var weatherAttrsMap = byText([
+            [msg.Wx, 0],
+            [msg.MaxT, 4],
+            [msg.MinT, 2],
+            [msg.CI, 3],
+            [msg.PoP, 1]
+        ]);
 
         weatherAttrs = weatherAttrsMap[weatherAttrs];
 

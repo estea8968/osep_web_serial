@@ -135,7 +135,10 @@ const ExtClass = require(indexFile);
 const getInfo = locale => {
     formatMessage.setup({locale});
     const inst = new ExtClass(makeStub());
-    return inst.getInfo();
+    const info = inst.getInfo();
+    // 動態選單要呼叫擴充功能的方法才拿得到選項（只用來把預設值換成選項文字）
+    Object.defineProperty(info, '__inst', {value: inst});
+    return info;
 };
 const infoZh = getInfo('zh-tw');
 const infoEn = getInfo('en');
@@ -159,7 +162,20 @@ const menuItems = (info, menuName) => {
     const m = info.menus && info.menus[menuName];
     if (!m) return null;
     const items = Array.isArray(m) ? m : m.items;
-    if (!Array.isArray(items)) return {dynamic: true, acceptReporters: !Array.isArray(m) && !!m.acceptReporters};
+    if (!Array.isArray(items)) {
+        const out = {dynamic: true, acceptReporters: !Array.isArray(m) && !!m.acceptReporters};
+        try {
+            const r = typeof items === 'string' && info.__inst && typeof info.__inst[items] === 'function' ?
+                info.__inst[items]() : null;
+            if (Array.isArray(r)) {
+                out.items = r.map(it => (typeof it === 'object' ? {text: String(it.text), value: String(it.value)} :
+                    {text: String(it), value: String(it)}));
+            }
+        } catch (e) {
+            // 動態選單需要執行環境時就算了，照舊用預設值
+        }
+        return out;
+    }
     return {
         acceptReporters: !Array.isArray(m) && !!m.acceptReporters,
         items: items.map(it => (typeof it === 'object' ? {text: String(it.text), value: String(it.value)} : {text: String(it), value: String(it)}))
@@ -189,8 +205,10 @@ const convertArgs = (blockZh, blockEn) => {
                 }
                 if (mz.acceptReporters) arg.acceptReporters = true;
             } else {
-                arg.value = str(a.defaultValue);
-                arg.valueEn = str(aEn.defaultValue);
+                const dz = mz && mz.items && mz.items.find(i => i.value === str(a.defaultValue));
+                const de = me && me.items && me.items.find(i => i.value === str(aEn.defaultValue));
+                arg.value = dz ? dz.text : str(a.defaultValue);
+                arg.valueEn = de ? de.text : str(aEn.defaultValue);
                 arg.dynamic = true;
                 if (mz && mz.acceptReporters) arg.acceptReporters = true;
             }

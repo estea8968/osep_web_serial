@@ -11,6 +11,8 @@ OSEP.addText('claude', 'en', {
 
 Claude can also "see" the stage: [[askStage]] sends the current stage image along with the question, so Claude can describe the scene, guess what you drew, or give feedback on your project.
 
+Claude can also read your code: [[askCode]] turns the blocks in the code area into text and sends it with the question, so Claude can explain the program, help find bugs, or suggest changes.
+
 > You need **your own Anthropic API key**. Enter it with [[setApiKey]]. The plugin connects to Anthropic directly, and usage is billed to the key's account.
 
 ### Getting started
@@ -21,6 +23,7 @@ Claude can also "see" the stage: [[askStage]] sends the current stage image alon
   highlights: [
     {icon: '💬', title: 'Ask with one block', text: '"talk text of" sends a question and "Claude answer" gives the reply. The block waits for Claude automatically.'},
     {icon: '🖼️', title: 'Understands the stage', text: 'Send a picture of the stage to Claude to describe, grade, or guess.'},
+    {icon: '🧩', title: 'Understands your code', text: 'Send a sprite\'s blocks to Claude as text and ask it to explain, find bugs or give suggestions.'},
     {icon: '🧠', title: 'Remembers the conversation', text: 'With memory on, Claude remembers the last 10 rounds and can carry on the conversation.'},
     {icon: '🎭', title: 'Custom AI role', text: 'Use "configure system of" to make Claude a teacher, a story character or a game host.'}
   ],
@@ -29,7 +32,7 @@ Claude can also "see" the stage: [[askStage]] sends the current stage image alon
     {name: 'Connection', intro: 'Before using this plugin, you must enter your own Anthropic API key with [[setApiKey]].'},
     {name: 'Setup', intro: "Set Claude's role, the model, and whether it remembers the conversation. Usually placed at the start of the green flag script."},
     {name: 'Fine-tuning', intro: 'Adjust the style and length of answers. Optional: defaults are used if you skip them.'},
-    {name: 'Asking', intro: 'Three ways to ask. All three blocks **wait for Claude to finish answering** before the next block runs.'},
+    {name: 'Asking', intro: 'Four ways to ask. All four blocks **wait for Claude to finish answering** before the next block runs. [[getCode]] does not ask anything; it only turns code into text.'},
     {name: 'Results', intro: 'Read the answer and status, and copy or clear when you are done.'}
   ],
 
@@ -137,6 +140,37 @@ The answer is also kept in [[getAnswer]].`,
 The answer is kept in [[getAnswer]] as usual.`,
       tips: 'The video image is captured too, so with "turn video on" Claude can look at the camera.'
     },
+    askCode: {
+      args: {TARGET: 'Whose code to use: **this sprite** (the sprite running the block), **Stage**, **all sprites** (the stage and every sprite), or a sprite name from the menu. You can also put a variable whose value is a sprite name.', QUESTION: 'A question about the code.'},
+      summary: 'Turn the blocks in the code area into text and send it to Claude with a question.',
+      detail: `When the block runs, the plugin turns the chosen sprite's blocks into text (with the same block words you see in the editor) and sends it with the question. You can use it to:
+
+- Explain the program: "What does this program do?"
+- Find bugs: "Why doesn't the sprite turn when it touches the edge?"
+- Get ideas: "What could I add to this game? Which blocks should I use?"
+
+What is sent:
+
+- Every script (ordered from top to bottom; blocks inside loops and ifs are indented)
+- The sprite's variables and lists with their current values; for a single sprite, the global variables too
+- The script that asked is marked "<- the question was asked from this script"; blocks not under a hat block are marked as not running by themselves
+
+The answer is stored in [[getAnswer]] as usual. To see what will be sent, use [[getCode]].`,
+      tips: `> ! Only the first 20,000 characters are sent. "all sprites" goes over most easily; choose a single sprite instead.
+
+The key in the "Claude API key" block (or any text that looks like an API key) is replaced with \`***\` and never sent to Claude.`
+    },
+    getCode: {
+      args: {TARGET: 'Whose code to use: **this sprite** (the sprite running the block), **Stage**, **all sprites** (the stage and every sprite), or a sprite name from the menu. You can also put a variable whose value is a sprite name.'},
+      summary: 'Turn the blocks in the code area into text.',
+      detail: `The text is exactly the code that [[askCode]] sends to Claude. You can use it to:
+
+- Show it with "say" to see what your code looks like as text
+- Build your own question and ask with [[ask]] or [[askReporter]] (for example, the code of two sprites together)
+
+This block does not connect to Claude and needs no key.`,
+      returns: 'The code as text (in a style like scratchblocks). Empty if the sprite cannot be found.'
+    },
     getAnswer: {
       summary: "Claude's most recent answer.",
       detail: 'Tick the checkbox next to the block to show the answer on the stage.',
@@ -221,10 +255,22 @@ The answer is kept in [[getAnswer]] as usual.`,
         {t: 'say [M]', cat: 'looks', args: {M: {use: 'getAnswer'}}}
       ],
       explain: 'The more specific the question (for example "answer with one word"), the easier it is to use the answer in a game.'
+    },
+    {
+      title: 'Code helper',
+      intro: 'Click the sprite and Claude reads its code, then tells you what it does and what could be better. (Set your key with [[setApiKey]] in the green flag script first.)',
+      script: [
+        {t: 'when this sprite clicked', cat: 'events', type: 'hat'},
+        {t: 'say [M]', cat: 'looks', args: {M: 'Let me look at your code…'}},
+        {use: 'askCode', args: {TARGET: {v: 'this sprite', menu: true}, QUESTION: 'What does my code do? What could be better? Answer in 100 words or fewer, for a primary school student.'}},
+        {t: 'say [M]', cat: 'looks', args: {M: {use: 'getAnswer'}}}
+      ],
+      explain: 'Say who the answer is for and how long it should be, and the answer will be easier to read. To hunt a specific bug, describe what goes wrong, for example "Why doesn\'t the sprite jump when I press space?"'
     }
   ],
 
   faq: [
+    {q: 'What does "show code to Claude" send?', a: 'Only the blocks turned into text, plus the names and current values of variables and lists. Costumes and sounds are not sent. Keys are replaced with `***`. Use [[getCode]] to see exactly what will be sent.'},
     {q: 'Claude answers in the wrong language?', a: 'Use [[setSystem]] and add "Answer in English" (or the language you want) to the role.'},
     {q: 'I see "Error: Too many requests or out of credit"?', a: 'Wait and try again. If it keeps happening, check the credit and usage limits of the key\'s account in the Claude Console.'},
     {q: 'What do the error messages mean?', a: `| Message | Cause and fix |
@@ -246,6 +292,7 @@ The answer is kept in [[getAnswer]] as usual.`,
     {date: '2026-11-11', text: 'Plugin created, with the OSEP relay and your own key as connection options'},
     {date: '2026-11-14', text: 'Block text changed to match the OpenAI plugin'},
     {date: '2026-11-17', text: 'Blocks regrouped into five groups; card changed to the purple starry style'},
-    {date: '2026-11-21', text: 'Your own API key is now required: the built-in relay address was removed, and the "set class access code" and "set relay (GAS) URL" blocks are hidden (they still run in old projects)'}
+    {date: '2026-11-21', text: 'Your own API key is now required: the built-in relay address was removed, and the "set class access code" and "set relay (GAS) URL" blocks are hidden (they still run in old projects)'},
+    {date: '2026-12-10', text: 'New blocks "show code of [sprite] to Claude and ask" and "code of [sprite]": send the blocks in the code area to Claude as text'}
   ]
 });

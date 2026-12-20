@@ -66,6 +66,31 @@ const TEXTS = {
         customOrder: '（自訂順序：',
         customEnd: '）',
         close: '關閉'
+    },
+    'zh-cn': {
+        title: '决策树',
+        predicting: '预测',
+        rows: '条',
+        train: '训练',
+        test: '测试',
+        accuracyTest: '测试准确率',
+        accuracyTrain: '训练数据准确率',
+        depth: '深度',
+        leaves: '叶子节点',
+        fit: '适应窗口',
+        zoomIn: '放大',
+        zoomOut: '缩小',
+        png: '下载图片',
+        result: '预测结果',
+        confidence: '置信度',
+        via: '路径',
+        unknownValue: '训练数据里没有这个值',
+        missing: '缺少',
+        hint: '滚轮缩放、拖动移动',
+        stopHere: '停在这里',
+        customOrder: '（自定义顺序：',
+        customEnd: '）',
+        close: '关闭'
     }
 };
 
@@ -234,7 +259,7 @@ function safeJson (obj) {
  */
 function buildHtml (model, opts) {
     opts = opts || {};
-    const locale = opts.locale === 'zh-tw' ? 'zh-tw' : 'en';
+    const locale = TEXTS[opts.locale] ? opts.locale : 'en';
     const texts = TEXTS[locale];
     const highlight = opts.highlight ? {
         nodeIds: opts.highlight.nodeIds,
@@ -258,7 +283,7 @@ function buildHtml (model, opts) {
     const title = `${texts.title} - ${model.target}`;
     return [
         '<!DOCTYPE html>',
-        `<html lang="${locale === 'zh-tw' ? 'zh-Hant-TW' : 'en'}"><head><meta charset="UTF-8">`,
+        `<html lang="${{'zh-tw': 'zh-Hant-TW', 'zh-cn': 'zh-Hans-CN'}[locale] || 'en'}"><head><meta charset="UTF-8">`,
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         `<title>${escapeHtml(title)}</title><style>${PAGE_CSS}</style></head><body>`,
         '<header><h1 id="ttl"></h1><span class="stats" id="stats"></span><span class="tools">',

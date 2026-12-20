@@ -62,7 +62,20 @@ class Scratch3DecisionTree {
         this.runtime = runtime;
         this._deps = deps;
         this._trainingEnabled = typeof deps.trainingEnabled === 'boolean' ? deps.trainingEnabled : TRAINING_ENABLED;
+        theLocale = this._setLocale();
+        this._win = null;
+        this._init();
+        this._useValueField = false;
+        this._waitValueField();
+        if (runtime && typeof runtime.on === 'function') {
+            // 開另一個專案時：清掉資料與設定，不然新專案會沿用上一個專案的
+            runtime.on('RUNTIME_DISPOSED', () => this._reset());
+            runtime.on('PROJECT_LOADED', () => this._refreshToolbox());
+        }
+    }
 
+    /** 資料與設定的初始值 */
+    _init () {
         this._data = null; // {rows, columns}
         this._target = '';
         this._targetFromSample = false; // _target 是「使用範例資料」設的
@@ -75,12 +88,13 @@ class Scratch3DecisionTree {
         this._input = {};
         this._last = null; // 最後一次預測
         this._shownKey = null; // 視窗目前顯示的內容（避免重複刷新）
-        this._win = null;
 
         this._status = {key: 'st_noData'};
-        theLocale = this._setLocale();
-        this._useValueField = false;
-        this._waitValueField();
+    }
+
+    _reset () {
+        this._init();
+        this.closeTree();
     }
 
     /**
@@ -109,7 +123,7 @@ class Scratch3DecisionTree {
 
     _setLocale () {
         const locale = formatMessage.setup().locale;
-        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
     }
 
     _t (key) {
@@ -288,10 +302,13 @@ class Scratch3DecisionTree {
         // 訓練關閉（用全部資料建樹）：訓練設定、正確率、規則等積木隱藏（opcode 不變，舊專案仍可載入）
         // 2026-11-29 使用者要求再隱藏：決策樹狀態、分層順序設為、用 [] 預測、預測信心（舊專案照常執行）
         const hide = b => Object.assign({}, b, {hideFromPalette: true});
-        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence'];
+        // 2026-12-13 再隱藏：[欄位] 為 [值]、[ ] 且 [ ]、機率、預測路徑
+        const hidden = ['setTarget', 'setFeatures', 'getStatus', 'setLayerOrder', 'predictText', 'getConfidence',
+            'condition', 'condAnd', 'probability', 'getPath'];
         const pick = b => (hidden.indexOf(b.opcode) >= 0 ? hide(b) : b);
-        return data.concat([status], ['---'], order, ['---'], show, ['---'], ask, ['---'], oneByOne).map(pick)
-            .concat(train.filter(b => b !== status).map(hide));
+        // 「條件與機率」整組都隱藏了，放到最後（不留空的分隔）
+        return data.concat([status], ['---'], order, ['---'], show, ['---'], oneByOne).map(pick)
+            .concat(ask.map(hide), train.filter(b => b !== status).map(hide));
     }
 
     /* ---------- 資料 ---------- */
@@ -652,7 +669,7 @@ class Scratch3DecisionTree {
             const bar = doc.createElement('div');
             bar.style.cssText = 'display:flex;justify-content:flex-end;padding:4px 8px;background:#2E1A78;';
             const btn = doc.createElement('button');
-            btn.textContent = `✕ ${theLocale === 'zh-tw' ? '關閉' : 'Close'}`;
+            btn.textContent = `✕ ${(view.TEXTS[theLocale] || view.TEXTS.en).close}`;
             btn.style.cssText = 'border:0;border-radius:14px;padding:4px 12px;cursor:pointer;' +
                 'background:rgba(255,255,255,.2);color:#fff;font-size:13px;';
             btn.onclick = () => this._removeOverlay();
@@ -825,7 +842,7 @@ class Scratch3DecisionTree {
         if (!conds) return '';
         const r = core.probability(this._data.rows, conds, target, ans);
         const cond = conds.map(c => `${c.col}${c.op}${c.value}`)
-            .join(theLocale === 'zh-tw' ? '、' : ', ');
+            .join(theLocale === 'en' ? ', ' : '、');
         if (!r.n) {
             this._setStatus('st_probNone', {cond});
             return '';

@@ -76,7 +76,7 @@ class Scratch3FaceExpressionMediapipe {
 
     _setLocale () {
         const locale = formatMessage.setup().locale;
-        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
     }
 
     _t (key) {
@@ -384,7 +384,7 @@ class Scratch3FaceExpressionMediapipe {
         if (core.EMOTIONS.indexOf(lower) >= 0) return lower;
         for (const k of core.EMOTIONS) {
             const e = msg[`emotion_${k}`];
-            if (e['zh-tw'] === s || e.en === lower) return k;
+            if (e['zh-tw'] === s || e['zh-cn'] === s || e.en === lower) return k;
         }
         return null;
     }
@@ -394,7 +394,7 @@ class Scratch3FaceExpressionMediapipe {
         if (core.ACTION_KEYS.indexOf(s) >= 0) return s;
         for (const k of core.ACTION_KEYS) {
             const e = msg[`action_${k}`];
-            if (e['zh-tw'] === s || e.en === s.toLowerCase()) return k;
+            if (e['zh-tw'] === s || e['zh-cn'] === s || e.en === s.toLowerCase()) return k;
         }
         return null;
     }

@@ -86,6 +86,16 @@ for(var i=24;i<84;i++){
 }
 
 let the_locale = null;
+// 選單的值就是畫面上的文字；舊專案可能是用別的語言存的，先換成目前語言的文字再比對
+const toLocaleItem = (table, value) => {
+    const cur = table[the_locale] || table.en;
+    if (cur.indexOf(value) >= 0) return value;
+    for (const l in table) {
+        const i = table[l].indexOf(value);
+        if (i >= 0 && i < cur.length) return cur[i];
+    }
+    return value;
+};
 //dht11
 let theDHTSensorMap =
     //
@@ -94,68 +104,82 @@ let theDHTSensorMap =
 const ContentPort = {
     'en': 'Content to ESP-32c3',
     'zh-tw': '連線到 ESP-32c3',
+    'zh-cn': '连接到 ESP-32c3',
 };
 
 const FormOledShow ={
     'en': 'OLED at x:[ROWX] y:[ROWY] show text [VALUE]',
     'zh-tw': 'OLED x:[ROWX],y:[ROWY],顯示文字[VALUE]',
+    'zh-cn': 'OLED x:[ROWX],y:[ROWY],显示文字[VALUE]',
 };
 
 const FormOledQrcode ={
     'en': 'OLED Qrcode text [VALUE] ',
     'zh-tw': 'OLED顯示Qrcode內容[VALUE]',
+    'zh-cn': 'OLED显示二维码内容[VALUE]',
 };
 
 const FormLcdShow = {
     'en': 'LCD show text [VALUE] at [ROW] row',
     'zh-tw': 'LCD顯示文字[VALUE]在第[ROW]列',
+    'zh-cn': 'LCD显示文字[VALUE]在第[ROW]行',
 };
 
 const FormLcdClear = {
     'en': 'Clear LCD text',
     'zh-tw': '清除LCD文字',
+    'zh-cn': '清除LCD文字',
 };
 
 //dht11
 const FormDht11Set = {
     'en': ' DHT11 at Pin [PIN] ',
     'zh-tw': 'DHT11在腳位 [PIN]',
+    'zh-cn': 'DHT11在引脚 [PIN]',
 };
 
 const FormDht11Read = {
     'en': 'DHT11 [TH] ',
     'zh-tw': 'DHT11 [TH]的值',
+    'zh-cn': 'DHT11 [TH]的值',
 };
 
 //dht11
 const MENU_DHT_SENSORS = {
     'en': ['Temperature','Humidity'],
     'zh-tw': ['溫度','溼度'],
+    'zh-cn': ['温度','湿度'],
 };
 const browser_not_support = {
     'en': 'Browser not support web serial api!',
-    'zh-tw': ['瀏覽器不支援web serial api']
+    'zh-tw': ['瀏覽器不支援web serial api'],
+    'zh-cn': ['浏览器不支持web serial api'],
 };
 const Form7219_max ={
     'en': ['max7219  DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] devices:[DEVICES] show:[TEXT]'],
-    'zh-tw': ['max7219 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]個 顯示:[TEXT]']
+    'zh-tw': ['max7219 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]個 顯示:[TEXT]'],
+    'zh-cn': ['max7219 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]个 显示:[TEXT]'],
 };
 const Form7219_set ={
     'en': ['max7219 set DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] devices:[DEVICES]'],
-    'zh-tw': ['max7219 設定 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]個']
+    'zh-tw': ['max7219 設定 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]個'],
+    'zh-cn': ['max7219 设置 DATA pin:[DATA_PIN] CS pin:[CS_PIN] CLK pin:[CLK_PIN] 有[DEVICES]个'],
 };
 
 const Form7219_show ={
     'en': ['max7219 devices:[DEVICES] row:[ROW] col:[COL] value:[VALUE] show'],
-    'zh-tw': ['max7219 第[DEVICES]個 列:[ROW] 行:[COL] 值:[VALUE] ']
+    'zh-tw': ['max7219 第[DEVICES]個 列:[ROW] 行:[COL] 值:[VALUE] '],
+    'zh-cn': ['max7219 第[DEVICES]个 行:[ROW] 列:[COL] 值:[VALUE] '],
 };
 const Form7219_row ={
     'en': ['max7219 devices:[DEVICES] row:[ROW] value:[VALUE] show'],
-    'zh-tw': ['max7219 亮燈 第[DEVICES]個 列:[ROW] 值:[VALUE] ']
+    'zh-tw': ['max7219 亮燈 第[DEVICES]個 列:[ROW] 值:[VALUE] '],
+    'zh-cn': ['max7219 点亮 第[DEVICES]个 行:[ROW] 值:[VALUE] '],
 }
 const Form7219_clear ={
     'en': ['max7219 leds all off'],
-    'zh-tw': ['max7219 led全關閉 ']
+    'zh-tw': ['max7219 led全關閉 '],
+    'zh-cn': ['max7219 led全部关闭 '],
 }
 // common
 const FormDigitalWrite = {
@@ -245,40 +269,48 @@ const FormSonarRead = {
 const FormContentAP = {
     'en': 'Content AP, ssid:[SSID],password:[PASSWORD]',
     'zh-tw': '連線AP，ssid:[SSID]， password:[PASSWORD]]',
+    'zh-cn': '连接AP，ssid:[SSID]， password:[PASSWORD]]',
 };
 
 const FormTouchRead = {
     'en': 'Touch Pin: [PIN] value',
     'zh-tw': '觸控腳位：[PIN] 的值',
+    'zh-cn': '触摸引脚：[PIN] 的值',
 };
 
 const FormWs2812Write ={
     'en': 'Led array pin:[PIN],light[NUM],red[RED]green[GREEN]blue[BLUE]',
     'zh-tw': 'led陣列，腳位[PIN]，亮第[NUM]顆，紅[RED]綠[GREEN]藍[BLUE]',
+    'zh-cn': 'led灯带，引脚[PIN]，点亮第[NUM]颗，红[RED]绿[GREEN]蓝[BLUE]',
 };
 
 //ws2812
 const FormWs2812SetNum = {
     'en': 'WS2812 light #[NUM] color [RGB] value [VALUE]',
     'zh-tw': 'LED 陣列，亮第[NUM]顆，顏色:[RGB]，值:[VALUE]',
+    'zh-cn': 'LED 灯带，点亮第[NUM]颗，颜色:[RGB]，值:[VALUE]',
 };
 
 const FormWs2812SetPin = {
     'en': "WS2812 pin [PIN] ",
     'zh-tw': "設定LED陣列在腳位[PIN]",
+    'zh-cn': "设置LED灯带在引脚[PIN]",
 };
 const FormWs2812Show = {
     'en': "WS2812 show",
     'zh-tw': "LED陣列顯示",
+    'zh-cn': "LED灯带显示",
 };
 const FormRGB = {
     'en': ['red','oringe', 'yellow','green', 'blue',  'cyan', 'purple', 'white'],
     'zh-tw': ['紅','橙', '黃','綠', '藍',  '青', '紫', '白'],
+    'zh-cn': ['红','橙', '黄','绿', '蓝',  '青', '紫', '白'],
 };
 
 const FormWs2812SetClear = {
     'en': "clear WS2812 set",
     'zh-tw': "清除LED陣列設定",
+    'zh-cn': "清除LED灯带设置",
 };
 
 // Raspbery Pi Specific
@@ -1023,7 +1055,7 @@ class Scratch3Esp32c3WebSerial {
     }
 
     async dht11_read(args){
-        let tem_hum_text = args['TH'];
+        let tem_hum_text = toLocaleItem(MENU_DHT_SENSORS, args['TH']);
         let th_index = this.getAllDHTMenuItems().indexOf(tem_hum_text);
         let tem_hum = this.mapDHTSensors(th_index);
         //console.log(tem_hum);
@@ -1176,7 +1208,7 @@ class Scratch3Esp32c3WebSerial {
         //let max_value =85;
         let max_value =9;
         //console.log(led_num,led_value);
-        let color_set = args['RGB'];
+        let color_set = toLocaleItem(FormRGB, args['RGB']);
         let color_set_num;
         for (i = 0; i < FormRGB[the_locale].length; i++) {
             if (FormRGB[the_locale][i] == color_set) {

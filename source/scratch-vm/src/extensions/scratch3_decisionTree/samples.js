@@ -21,6 +21,11 @@ const WORDS = {
         sunny: '晴', overcast: '陰', rain: '雨',
         windy: ['無', '有'], play: ['否', '是']
     },
+    'zh-cn': {
+        cols: ['天气', '温度', '湿度', '风', '打网球'],
+        sunny: '晴', overcast: '阴', rain: '雨',
+        windy: ['无', '有'], play: ['否', '是']
+    },
     'en': {
         cols: ['Outlook', 'Temperature', 'Humidity', 'Wind', 'Play'],
         sunny: 'Sunny', overcast: 'Overcast', rain: 'Rain',
@@ -50,6 +55,7 @@ const HUMID = [1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1];
 
 const YN_WORDS = {
     'zh-tw': {cols: ['晴天', '下雨', '天氣熱', '濕度高', '有風', '打網球'], yes: '是', no: '否'},
+    'zh-cn': {cols: ['晴天', '下雨', '天气热', '湿度高', '有风', '打网球'], yes: '是', no: '否'},
     'en': {cols: ['Sunny', 'Rainy', 'Hot', 'Humid', 'Windy', 'Play'], yes: 'Yes', no: 'No'}
 };
 

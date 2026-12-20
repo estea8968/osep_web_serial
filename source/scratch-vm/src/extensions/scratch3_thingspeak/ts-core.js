@@ -10,17 +10,17 @@ const EXTRA_PARAMS = ['lat', 'long', 'elevation', 'status', 'created_at'];
 
 /**
  * 把使用者給的欄位名稱轉成 ThingSpeak 的名稱。
- * 接受「欄位1」「field1」「Field 1」「1」；時間 → created_at、編號 → entry_id。
+ * 接受「欄位1」「字段1」「field1」「Field 1」「1」；時間／时间 → created_at、編號／编号 → entry_id。
  * @param {*} column 欄位
  * @returns {string|null} 名稱；不認得時回傳 null
  */
 const fieldName = function (column) {
     const s = String(column === undefined || column === null ? '' : column).trim();
     if (!s) return null;
-    let m = s.match(/^(?:欄位|field)?\s*([1-8])$/i);
+    let m = s.match(/^(?:欄位|字段|field)?\s*([1-8])$/i);
     if (m) return 'field' + m[1];
-    if (s === '時間' || /^time$/i.test(s)) return 'created_at';
-    if (s === '編號' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
+    if (s === '時間' || s === '时间' || /^time$/i.test(s)) return 'created_at';
+    if (s === '編號' || s === '编号' || /^entry[ _]?id$/i.test(s)) return 'entry_id';
     const lower = s.toLowerCase();
     if (EXTRA_PARAMS.indexOf(lower) >= 0) return lower;
     return null;
@@ -135,20 +135,21 @@ const cleanLabel = function (s) {
  * 只放頻道有啟用的欄位（沒有頻道資訊時，放資料裡出現過的欄位）。值一律是文字，空的欄位是 ""。
  * @param {Array} feeds 資料
  * @param {object} channel feeds.json 的 channel（可以沒有）
- * @param {string} lang 'zh-tw' 或 'en'
+ * @param {string} lang 'zh-tw'、'zh-cn' 或 'en'
  * @returns {Array} 每筆一個物件
  */
 const chartRows = function (feeds, channel, lang) {
     if (!Array.isArray(feeds)) return [];
-    const zh = lang === 'zh-tw';
-    const timeKey = zh ? '時間' : 'time';
+    const cn = lang === 'zh-cn';
+    const zh = lang === 'zh-tw' || cn;
+    const timeKey = cn ? '时间' : (zh ? '時間' : 'time');
     let fields = FIELDS.filter(f => channel && channel[f]);
     if (fields.length === 0) {
         fields = FIELDS.filter(f => feeds.some(row => row[f] !== undefined && row[f] !== null));
     }
     const used = [timeKey];
     const labels = fields.map((f, i) => {
-        const fallback = (zh ? '欄位' : 'field') + f.slice(5);
+        const fallback = (cn ? '字段' : (zh ? '欄位' : 'field')) + f.slice(5);
         let label = cleanLabel((channel && channel[f]) || '') || fallback;
         // 數字名稱會被 JavaScript 排到物件最前面，加上欄位編號
         if (/^\d+$/.test(label)) label = fallback + ' ' + label;

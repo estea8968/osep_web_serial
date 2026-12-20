@@ -4,14 +4,16 @@ export const Message = {
         'ja-Hira': 'がぞうぶんるいモデル[URL]',
         'en': 'image classification model URL [URL]',
         'ko': '이미지 분류 모델 URL [URL]',
-        'zh-tw': '影像分類模型網址[URL]'
+        'zh-tw': '影像分類模型網址[URL]',
+        'zh-cn': '图像分类模型网址[URL]',
     },
     sound_classification_model_url: {
         'ja': '音声分類モデルURL[URL]',
         'ja-Hira': 'おんせいぶんるいモデル[URL]',
         'en': 'sound classification model URL [URL]',
         'ko': '소리 분류 모델 URL [URL]',
-        'zh-tw': '聲音分類模型網址[URL]'
+        'zh-tw': '聲音分類模型網址[URL]',
+        'zh-cn': '声音分类模型网址[URL]',
 
     },
     classify_image: {
@@ -19,21 +21,24 @@ export const Message = {
         'ja-Hira': 'がぞうをぶんるいする',
         'en': 'classify image',
         'ko': '이미지 분류하기',
-        'zh-tw': '影像分類'
+        'zh-tw': '影像分類',
+        'zh-cn': '图像分类',
     },
     image_label: {
         'ja': '画像ラベル',
         'ja-Hira': 'がぞうラベル',
         'en': 'image label',
         'ko': '이미지 라벨',
-        'zh-tw': '影像標籤'
+        'zh-tw': '影像標籤',
+        'zh-cn': '图像标签',
     },
     sound_label: {
         'ja': '音声ラベル',
         'ja-Hira': 'おんせいラベル',
         'en': 'sound label',
         'ko': '소리 라벨',
-        'zh-tw': '聲音標籤'
+        'zh-tw': '聲音標籤',
+        'zh-cn': '声音标签',
     },
     when_received_block: {
         'ja': '画像ラベル[LABEL]を受け取ったとき',
@@ -48,28 +53,32 @@ export const Message = {
         'ja-Hira': '[LABEL]のがぞうがみつかった',
         'en': 'image [LABEL] detected',
         'ko': '[LABEL] 이미지가 감지됨',
-        'zh-tw': '影像[LABEL]被偵測？'
+        'zh-tw': '影像[LABEL]被偵測？',
+        'zh-cn': '检测到图像[LABEL]？',
     },
     is_sound_label_detected: {
         'ja': '[LABEL]の音声が聞こえた',
         'ja-Hira': '[LABEL]のおんせいがきこえた',
         'en': 'sound [LABEL] detected',
         'ko': '[LABEL] 소리가 감지됨',
-        'zh-tw': '聲音[LABEL]被偵測？'
+        'zh-tw': '聲音[LABEL]被偵測？',
+        'zh-cn': '检测到声音[LABEL]？',
     },
     image_label_confidence: {
         'ja': '画像ラベル[LABEL]の確度',
         'ja-Hira': 'がぞうラベル[LABEL]のかくど',
         'en': 'confidence of image [LABEL]',
         'ko': '[LABEL] 이미지 신뢰도',
-        'zh-tw': '影像置信度[LABEL]'
+        'zh-tw': '影像置信度[LABEL]',
+        'zh-cn': '图像置信度[LABEL]',
     },
     sound_label_confidence: {
         'ja': '音声ラベル[LABEL]の確度',
         'ja-Hira': 'おんせいラベル[LABEL]のかくど',
         'en': 'confidence of sound [LABEL]',
         'ko': '[LABEL] 소리 신뢰도',
-        'zh-tw': '聲音置信度[LABEL]'
+        'zh-tw': '聲音置信度[LABEL]',
+        'zh-cn': '声音置信度[LABEL]',
     },
     when_received_sound_label_block: {
         'ja': '音声ラベル[LABEL]を受け取ったとき',
@@ -124,14 +133,16 @@ export const Message = {
         'ja-Hira': 'かくどのしきいちを[CONFIDENCE_THRESHOLD]にする',
         'en': 'set confidence threshold [CONFIDENCE_THRESHOLD]',
         'ko': '신뢰도 경계 설정 [CONFIDENCE_THRESHOLD]',
-        'zh-tw': '設定置信度閾值[CONFIDENCE_THRESHOLD]'
+        'zh-tw': '設定置信度閾值[CONFIDENCE_THRESHOLD]',
+        'zh-cn': '设置置信度阈值[CONFIDENCE_THRESHOLD]',
     },
     get_confidence_threshold: {
         'ja': '確度のしきい値',
         'ja-Hira': 'かくどのしきいち',
         'en': 'confidence threshold',
         'ko': '신뢰도 경계',
-        'zh-tw': '置信度閾值'
+        'zh-tw': '置信度閾值',
+        'zh-cn': '置信度阈值',
     },
     set_classification_interval: {
         'ja': 'ラベル付けを[CLASSIFICATION_INTERVAL]秒間に1回行う',
@@ -175,6 +186,7 @@ export const Message = {
     },
     confidence_level: {
         'en': 'low confidence level',
-        'zh-tw': '低於置信度閥值'
+        'zh-tw': '低於置信度閥值',
+        'zh-cn': '低于置信度阈值',
     },
 };

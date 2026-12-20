@@ -4,6 +4,10 @@ OSEP_PLUGIN_LIST = [
     'faceExpressionMediapipe',
     'decisionTree',
     'yoloDetection',
+    'textBayes',
+    'hierarchicalClustering',
+    'textKNN',
+    'linearRegression',
     'gasoIFTTT',
     'gasoThingSpeak',
     'gasoLASS',
@@ -11,4 +15,5 @@ OSEP_PLUGIN_LIST = [
     'qrcode',
     'tm2scratch',
     'tmpose2scratch',
+    'arduinoUno',
 ];

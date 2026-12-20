@@ -41,13 +41,55 @@ const MESSAGES = [
     ['銀行APP更新通知：新版介面上線，操作更方便，歡迎多加使用。', SAFE]
 ];
 
-/** 每次回傳新的複本（插件會修改） */
-const scam = () => ({
-    riskLabel: RISK,
-    safeLabel: SAFE,
-    threshold: 0.5,
-    features: FEATURES.map(f => Object.assign({}, f, {keywords: f.keywords.slice()})),
-    data: MESSAGES.map(m => ({text: m[0], label: m[1]}))
-});
+// 簡體中文版（介面切到「简体中文」時使用；內容同上，關鍵字與訊息一起轉換，命中結果相同）
+const RISK_CN = '诈骗';
+const SAFE_CN = '正常';
+
+const FEATURES_CN = [
+    {
+        id: 'F1', name: '链接/网址', keywords: ['链接', '网址', '点击'],
+        reminder: '不要点击不明的链接或网址，可以先向官方渠道确认。'
+    },
+    {
+        id: 'F2', name: '要求提供个人信息或钱财', keywords: ['密码', '账号', '身份证号', '汇款', '转账'],
+        reminder: '切勿提供密码、账号、身份证号，也不要按照消息汇款或转账。'
+    },
+    {
+        id: 'F3', name: '紧急/威胁语气', keywords: ['立即', '否则', '逾期', '尽快'],
+        reminder: '遇到催促或威胁的语气先冷静下来，不要急着照做。'
+    },
+    {
+        id: 'F4', name: '自称机构/权威身份', keywords: ['银行', '客服中心', '警察局', '法院'],
+        reminder: '自称银行、客服、警察或法院时，请自己拨打官方电话核实，或拨打当地反诈骗专线。'
+    }
+];
+
+const MESSAGES_CN = [
+    ['银行客服中心通知：您的账户异常，请立即点击链接并提供密码，否则账户将被冻结。', RISK_CN],
+    ['警察局来电通知您涉嫌刑事案件，要求立即汇款以撤销通缉，否则将依法逮捕。', RISK_CN],
+    ['法院通知您的罚单已逾期，请立即点击链接缴纳，否则将强制执行。', RISK_CN],
+    ['您的宽带账单已逾期，请尽快提供身份证号以核对身份。', RISK_CN],
+    ['提醒您，图书馆借阅的书籍已逾期，请尽快归还。', SAFE_CN],
+    ['妈，我今天晚上会晚点回家，先跟你说一声，晚饭不用等我。', SAFE_CN],
+    ['这是我最近发现的好东西链接，点击链接看看吧，你一定会喜欢！', RISK_CN],
+    ['同学会的活动相册链接在这里，点击链接就能看到大家的照片。', SAFE_CN],
+    ['老师说明天要交作业，记得先把作业写完再出门哦。', SAFE_CN],
+    ['银行APP更新通知：新版界面上线，操作更方便，欢迎多加使用。', SAFE_CN]
+];
+
+/**
+ * 每次回傳新的複本（插件會修改）
+ * @param {string} [locale] 'zh-cn' 用簡體版，其他用繁體版
+ */
+const scam = locale => {
+    const cn = locale === 'zh-cn';
+    return {
+        riskLabel: cn ? RISK_CN : RISK,
+        safeLabel: cn ? SAFE_CN : SAFE,
+        threshold: 0.5,
+        features: (cn ? FEATURES_CN : FEATURES).map(f => Object.assign({}, f, {keywords: f.keywords.slice()})),
+        data: (cn ? MESSAGES_CN : MESSAGES).map(m => ({text: m[0], label: m[1]}))
+    };
+};
 
 module.exports = {scam};

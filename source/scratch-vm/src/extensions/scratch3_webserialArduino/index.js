@@ -89,6 +89,16 @@ let analog_inputs = new Array(8);
 //let wait_open = [];
 
 let the_locale = null;
+// 選單的值就是畫面上的文字；舊專案可能是用別的語言存的，先換成目前語言的文字再比對
+const toLocaleItem = (table, value) => {
+    const cur = table[the_locale] || table.en;
+    if (cur.indexOf(value) >= 0) return value;
+    for (const l in table) {
+        const i = table[l].indexOf(value);
+        if (i >= 0 && i < cur.length) return cur[i];
+    }
+    return value;
+};
 //pms5003
 let pms_array =[0,0,0,0,0];
 let nfc_id=0; //nfc card id
@@ -927,7 +937,7 @@ class Scratch3ArduinoWebSerial {
         //pin = parseInt(pin, 10);
         //let tem_hum = args['TH'];
         //先取出使用者選擇的值，再到選單中找出index的值，再從最前面中取出原始值。
-        let tem_hum_text = args['TH'];
+        let tem_hum_text = toLocaleItem(msg.MENU_DHT_SENSORS, args['TH']);
         let th_index = this.getAllDHTMenuItems().indexOf(tem_hum_text);
         let tem_hum = this.mapDHTSensors(th_index);
         //console.log(tem_hum);
@@ -985,7 +995,7 @@ class Scratch3ArduinoWebSerial {
     }
 
     pms_value(args){
-        let pms =args['PMS'];
+        let pms = toLocaleItem(msg.pmsItems, args['PMS']);
         let  key = 0;
         for (i=0;i<msg.pmsItems[the_locale].length;i++){
             if(pms == msg.pmsItems[the_locale][i]){
@@ -1049,7 +1059,7 @@ class Scratch3ArduinoWebSerial {
         //let max_value =85;
         let max_value =9;
         //console.log(led_num,led_value);
-        let color_set = args['RGB'];
+        let color_set = toLocaleItem(msg.FormRGB, args['RGB']);
         let color_set_num;
         for (i = 0; i < msg.FormRGB[the_locale].length; i++) {
             if (msg.FormRGB[the_locale][i] == color_set) {

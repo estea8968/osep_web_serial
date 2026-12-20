@@ -218,7 +218,7 @@ class Scratch3YoloDetection {
 
     _setLocale () {
         const locale = formatMessage.setup().locale;
-        return locale === 'zh-tw' ? 'zh-tw' : 'en';
+        return (locale === 'zh-tw' || locale === 'zh-cn') ? locale : 'en';
     }
 
     _t (key) {
@@ -230,7 +230,9 @@ class Scratch3YoloDetection {
     _className (classId) {
         const en = core.CLASSES[classId];
         if (en === undefined) return '';
-        return theLocale === 'zh-tw' ? msg.CLASS_ZH[en] : en;
+        if (theLocale === 'zh-tw') return msg.CLASS_ZH[en];
+        if (theLocale === 'zh-cn') return msg.CLASS_CN[en];
+        return en;
     }
 
     getInfo () {
@@ -775,7 +777,8 @@ class Scratch3YoloDetection {
     }
 
     _classIdOf (value) {
-        return core.classIdOf(value, msg.CLASS_ZH);
+        const id = core.classIdOf(value, msg.CLASS_ZH);
+        return id >= 0 ? id : core.classIdOf(value, msg.CLASS_CN);
     }
 
     _ofClass (value) {
@@ -829,7 +832,7 @@ class Scratch3YoloDetection {
             const name = this._className(o.classId);
             if (seen.indexOf(name) < 0) seen.push(name);
         }
-        return seen.join(theLocale === 'zh-tw' ? '、' : ', ');
+        return seen.join(theLocale === 'en' ? ', ' : '、');
     }
 
     getStatus () {

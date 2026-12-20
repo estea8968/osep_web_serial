@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSEP 積木小幫手 隱私權政策</title>
+<style>
+  body { font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; line-height: 1.8; color: #1f2937; background: #f8fafc; margin: 0; padding: 24px 16px; }
+  main { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px 28px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h1 { font-size: 1.5rem; color: #1d4ed8; margin-top: 0; }
+  h2 { font-size: 1.15rem; margin-top: 1.6em; }
+  a { color: #1d4ed8; }
+  .meta { color: #6b7280; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>OSEP 積木小幫手 隱私權政策</h1>
+<p class="meta">最後更新：2026 年 12 月 8 日</p>
+
+<p>「積木小幫手」是 OSEP Scratch 的擴充功能與它使用的 Google Apps Script 中繼程式，讓學生用積木詢問 Scratch 3 積木的用法。本頁說明這個服務會處理哪些資料。</p>
+
+<h2>我們會處理的資料</h2>
+<ul>
+  <li><strong>你輸入的問題文字</strong>：送到中繼程式，再轉送給 Google Cloud 的 Vertex AI Search，用來從積木說明中找出答案。</li>
+  <li><strong>對話編號</strong>：為了讓你可以接著追問，中繼程式會回傳一個由 Google 產生的數字編號，擴充功能下一題會一起送出。</li>
+</ul>
+<p>我們<strong>不會</strong>要求或收集你的姓名、電子郵件、Google 帳號、Scratch 帳號或其他個人資料，也不使用 Cookie 追蹤你。請不要在問題裡輸入個人資料。</p>
+
+<h2>資料保存</h2>
+<ul>
+  <li>為了節省費用，相同的問題與它的回答會暫存在中繼程式的快取中最多 6 小時，之後自動刪除。</li>
+  <li>中繼程式只記錄「今天全部使用者合計問了幾次」，用來限制每日使用量，不記錄是誰問的。</li>
+  <li>Google Cloud 依其服務條款處理與記錄送到 Vertex AI Search 的請求，詳見 <a href="https://policies.google.com/privacy?hl=zh-TW">Google 隱私權政策</a> 與 <a href="https://cloud.google.com/terms/cloud-privacy-notice">Google Cloud 隱私權聲明</a>。</li>
+</ul>
+
+<h2>Google 帳號授權</h2>
+<p>中繼程式只使用部署者（OSEP 維護者）自己的 Google 帳號授權呼叫 Vertex AI Search。一般使用者不需要登入，也不會被要求授權任何 Google 帳號權限。</p>
+
+<h2>資料分享</h2>
+<p>除了上述送到 Google Cloud 處理之外，我們不會把資料出售、分享或提供給其他第三方。</p>
+
+<h2>兒童使用</h2>
+<p>這個服務設計給國小、國中學生在老師指導下使用。因為不收集個人資料，請老師提醒學生不要在問題中輸入姓名、電話、地址等資訊。</p>
+
+<h2>聯絡我們</h2>
+<p>對本政策有任何問題，請聯絡 OSEP 擴充功能維護者 Andrew Yang（<a href="https://github.com/andrewyang92/osep_web_serial">GitHub 專案頁</a>）。</p>
+
+<p class="meta">首頁：<a href="./">OSEP 擴充功能說明</a></p>
+</main>
+</body>
+</html>

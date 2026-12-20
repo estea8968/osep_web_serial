@@ -62,6 +62,11 @@ const builtinExtensions = {
     decisionTree: () => require('../extensions/scratch3_decisionTree'),
     yoloDetection: () => require('../extensions/scratch3_yoloDetection'),
     keywordRisk: () => require('../extensions/scratch3_keywordRisk'),
+    arduinoUno: () => require('../extensions/scratch3_arduinoUno'),
+    textBayes: () => require('../extensions/scratch3_textBayes'),
+    linearRegression: () => require('../extensions/scratch3_linearRegression'),
+    textKNN: () => require('../extensions/scratch3_textKNN'),
+    hierarchicalClustering: () => require('../extensions/scratch3_hierarchicalClustering'),
 };
 builtinExtensions['qrcode'] = () => require('../extensions/scratch3_qrcode');
 builtinExtensions['tmpose2scratch'] = () => require('../extensions/scratch3_tmpose2scratch');

@@ -13,7 +13,8 @@ const Message = {
         'ja-Hira': 'ポーズぶんるいモデル[URL]',
         'en': 'pose classification model URL [URL]',
         'ko': '포즈 인식 모델 URL [URL]',
-        'zh-tw':'姿勢分類模型網址[URL]'
+        'zh-tw':'姿勢分類模型網址[URL]',
+        'zh-cn':'姿势分类模型网址[URL]',
         
         },
         pose_classification_sample_model_url: {
@@ -21,7 +22,8 @@ const Message = {
         'ja-Hira': 'https://teachablemachine.withgoogle.com/models/aqQcgCOtq/',
         'en': ' ',
         'ko': ' ',
-        'zh-tw':'https://teachablemachine.withgoogle.com/models/aqQcgCOtq/'
+        'zh-tw':'https://teachablemachine.withgoogle.com/models/aqQcgCOtq/',
+        'zh-cn':'https://teachablemachine.withgoogle.com/models/aqQcgCOtq/',
         
         },
         classify_pose: {
@@ -29,7 +31,8 @@ const Message = {
         'ja-Hira': 'ポーズをすいていする',
         'en': 'estimate pose',
         'ko': '포즈 인식하기',
-        'zh-tw':'判斷姿勢'
+        'zh-tw':'判斷姿勢',
+        'zh-cn':'判断姿势',
         },
         
         pose_label: {
@@ -37,28 +40,32 @@ const Message = {
         'ja-Hira': 'ポーズラベル',
         'en': 'pose label',
         'ko': '포즈 라벨',
-        'zh-tw':'姿勢標籤'
+        'zh-tw':'姿勢標籤',
+        'zh-cn':'姿势标签',
         },
         is_pose_label_detected: {
         'ja': '[LABEL]のポーズになった',
         'ja-Hira': '[LABEL]のポーズになった',
         'en': 'pose [LABEL] detected',
         'ko': '[LABEL] 포즈가 인식됨',
-        'zh-tw':'姿勢[LABEL]被偵測？'
+        'zh-tw':'姿勢[LABEL]被偵測？',
+        'zh-cn':'检测到姿势[LABEL]？',
         },
         pose_label_confidence: {
         'ja': 'ポーズラベル[LABEL]の確度',
         'ja-Hira': 'ポーズラベル[LABEL]のかくど',
         'en': 'confidence of pose [LABEL]',
         'ko': '[LABEL] 포즈의 신뢰도',
-        'zh-tw':'姿勢[LABEL]置信度'
+        'zh-tw':'姿勢[LABEL]置信度',
+        'zh-cn':'姿势[LABEL]置信度',
         },
         when_received_pose_label_block: {
         'ja': 'ポーズラベル[LABEL]を受け取ったとき',
         'ja-Hira': 'ポーズラベル[LABEL]をうけとったとき',
         'en': 'when received pose label:[LABEL]',
         'ko': '[LABEL] 포즈 라벨을 받았을 때:',
-        'zh-tw':'接收到姿勢標籤[LABEL]時'
+        'zh-tw':'接收到姿勢標籤[LABEL]時',
+        'zh-cn':'接收到姿势标签[LABEL]时',
         },
         label_block: {
         'ja': 'ラベル',
@@ -106,7 +113,8 @@ const Message = {
         'ja-Hira': 'かくどのしきいちを[CONFIDENCE_THRESHOLD]にする',
         'en': 'set confidence threshold [CONFIDENCE_THRESHOLD]',
         'ko': '신뢰도 기준 설정 [CONFIDENCE_THRESHOLD]',
-        'zh-tw': '設定置信度閥值 [CONFIDENCE_THRESHOLD]'
+        'zh-tw': '設定置信度閥值 [CONFIDENCE_THRESHOLD]',
+        'zh-cn': '设置置信度阈值 [CONFIDENCE_THRESHOLD]',
         
         },
         get_confidence_threshold: {
@@ -114,7 +122,8 @@ const Message = {
         'ja-Hira': 'かくどのしきいち',
         'en': 'confidence threshold',
         'ko': '신뢰도 기준',
-        'zh-tw': '置信度閥值'
+        'zh-tw': '置信度閥值',
+        'zh-cn': '置信度阈值',
         },
         set_classification_interval: {
         'ja': 'ラベル付けを[CLASSIFICATION_INTERVAL]秒間に1回行う',

@@ -8,7 +8,7 @@ OSEP.addPlugin({
   "name": "Claude AI",
   "nameEn": "Claude",
   "author": "Andrew Yang",
-  "updated": "2026-11-21",
+  "updated": "2026-12-10",
   "tags": [
     "人工智慧",
     "語言",
@@ -27,7 +27,7 @@ OSEP.addPlugin({
   "blockIcon": "images/claude/block-icon.svg",
   "source": "../node_modules/scratch-vm/src/extensions/scratch3_claude",
   "tagline": "讓角色跟 Claude AI 對話，還能讓 Claude 看舞台畫面回答問題。",
-  "overview": "這個擴充功能把 Anthropic 的 **Claude** 人工智慧放進 Scratch。角色可以把問題丟給 Claude、拿到回答後說出來，做成聊天機器人、問答遊戲、故事接龍、作業小幫手等作品。\n\n除了文字，Claude 也能「看」舞台：[[askStage]] 會把當下的舞台畫面一起送出，讓 Claude 描述畫面、猜你畫了什麼，或幫你檢查作品。\n\n> 使用前要先有**自己的 Anthropic API 金鑰**，用 [[setApiKey]] 填入。擴充功能會直接連到 Anthropic，費用算在金鑰所屬的帳號。\n\n### 開始使用\n- 到 Anthropic 的 Claude Console 申請 API 金鑰（`sk-ant-` 開頭）\n- 在綠旗腳本最前面放 [[setApiKey]]，填入金鑰\n- 用 [[ask]] 發問，再用 [[getAnswer]] 拿回答",
+  "overview": "這個擴充功能把 Anthropic 的 **Claude** 人工智慧放進 Scratch。角色可以把問題丟給 Claude、拿到回答後說出來，做成聊天機器人、問答遊戲、故事接龍、作業小幫手等作品。\n\n除了文字，Claude 也能「看」舞台：[[askStage]] 會把當下的舞台畫面一起送出，讓 Claude 描述畫面、猜你畫了什麼，或幫你檢查作品。\n\nClaude 還能「看」程式：[[askCode]] 會把程式區的積木轉成文字一起送出，讓 Claude 解釋程式、幫忙找 bug、建議怎麼改。\n\n> 使用前要先有**自己的 Anthropic API 金鑰**，用 [[setApiKey]] 填入。擴充功能會直接連到 Anthropic，費用算在金鑰所屬的帳號。\n\n### 開始使用\n- 到 Anthropic 的 Claude Console 申請 API 金鑰（`sk-ant-` 開頭）\n- 在綠旗腳本最前面放 [[setApiKey]]，填入金鑰\n- 用 [[ask]] 發問，再用 [[getAnswer]] 拿回答",
   "highlights": [
     {
       "icon": "💬",
@@ -38,6 +38,11 @@ OSEP.addPlugin({
       "icon": "🖼️",
       "title": "看得懂舞台",
       "text": "把舞台畫面截圖送給 Claude，讓它描述、評分或猜謎。"
+    },
+    {
+      "icon": "🧩",
+      "title": "看得懂程式",
+      "text": "把角色的程式積木轉成文字送給 Claude，請它解釋、找錯誤或給建議。"
     },
     {
       "icon": "🧠",
@@ -226,7 +231,7 @@ OSEP.addPlugin({
     },
     {
       "name": "發問",
-      "intro": "三種發問方式。三塊積木都會**等 Claude 回答完**才繼續執行下一塊。",
+      "intro": "四種發問方式。四塊積木都會**等 Claude 回答完**才繼續執行下一塊。[[getCode]] 不會發問，只是把程式轉成文字。",
       "blocks": [
         {
           "opcode": "ask",
@@ -308,6 +313,50 @@ OSEP.addPlugin({
           "summary": "把舞台截圖跟問題一起送給 Claude。",
           "detail": "按下的那一刻，擴充功能會擷取整個舞台畫面（包含背景、角色、畫筆畫的線），連同問題一起送出。可以用來：\n\n- 讓 Claude 描述畫面：「舞台上有幾個角色？」\n- 畫圖猜謎：用畫筆畫一張圖，問「我畫的是什麼？只回答一個詞」\n- 作品回饋：「這個遊戲畫面哪裡可以更好？」\n\n回答一樣存在 [[getAnswer]]。",
           "tips": "視訊畫面也會被拍進去，所以搭配「視訊設為開啟」可以讓 Claude 看攝影機畫面。"
+        },
+        {
+          "opcode": "askCode",
+          "type": "command",
+          "text": "讓 Claude 看 [TARGET] 的程式並問 [QUESTION] 並等待",
+          "textEn": "show code of [TARGET] to Claude and ask [QUESTION] and wait",
+          "args": {
+            "TARGET": {
+              "type": "menu",
+              "value": "這個角色",
+              "valueEn": "this sprite",
+              "dynamic": true,
+              "acceptReporters": true,
+              "desc": "要看哪裡的程式：**這個角色**（執行這塊積木的角色）、**舞台**、**全部角色**（舞台加上所有角色），或選單裡列出的角色名稱。也可以放變數，值是角色名稱。"
+            },
+            "QUESTION": {
+              "type": "string",
+              "value": "這段程式在做什麼？",
+              "valueEn": "Explain what this program does",
+              "desc": "關於這段程式的問題。"
+            }
+          },
+          "summary": "把程式區的積木轉成文字，跟問題一起送給 Claude。",
+          "detail": "按下的那一刻，擴充功能會把選定角色的程式積木轉成文字（積木的字跟編輯器上看到的一樣），連同問題一起送出。可以用來：\n\n- 解釋程式：「這段程式在做什麼？」\n- 找 bug：「為什麼角色碰到邊緣不會轉彎？」\n- 給建議：「這個遊戲可以加什麼功能？要用哪些積木？」\n\n送出的內容包括：\n\n- 每一段程式（依位置由上到下排列，迴圈和條件裡的積木會縮排）\n- 角色的變數、清單和目前的值；只看一個角色時，也附上全域變數\n- 發問的那段程式會標上「← 從這段程式發問」；沒有接在事件積木下面的積木會標成「不會自己執行」\n\n回答一樣存在 [[getAnswer]]。想先看看會送出什麼，可以用 [[getCode]]。",
+          "tips": "> ! 程式太長時只送前 2 萬字。看「全部角色」最容易超過，可以改成只看一個角色。\n\n「Claude金鑰」積木裡的金鑰（或其他看起來像 API 金鑰的文字）送出前會換成 `***`，不會送給 Claude。"
+        },
+        {
+          "opcode": "getCode",
+          "type": "reporter",
+          "text": "[TARGET] 的程式",
+          "textEn": "code of [TARGET]",
+          "args": {
+            "TARGET": {
+              "type": "menu",
+              "value": "這個角色",
+              "valueEn": "this sprite",
+              "dynamic": true,
+              "acceptReporters": true,
+              "desc": "要看哪裡的程式：**這個角色**（執行這塊積木的角色）、**舞台**、**全部角色**（舞台加上所有角色），或選單裡列出的角色名稱。也可以放變數，值是角色名稱。"
+            }
+          },
+          "summary": "把程式區的積木轉成文字。",
+          "detail": "回傳的文字就是 [[askCode]] 會送給 Claude 的程式內容。可以用來：\n\n- 先用「說出」看看程式轉成文字的樣子\n- 自己組合問題，再用 [[ask]] 或 [[askReporter]] 發問（例如把兩個角色的程式一起問）\n\n這塊積木不會連到 Claude，不需要金鑰。",
+          "returns": "程式的文字（類似 scratchblocks 的寫法）。找不到這個角色時是空的。"
         }
       ]
     },
@@ -575,6 +624,44 @@ OSEP.addPlugin({
         }
       ],
       "explain": "問題寫得越具體（例如「只回答一個詞」），回答越容易拿來做遊戲判斷。"
+    },
+    {
+      "title": "程式小幫手",
+      "intro": "點一下角色，Claude 就會看這個角色的程式，告訴你程式在做什麼、有沒有可以改進的地方。（記得先在綠旗腳本用 [[setApiKey]] 設定金鑰）",
+      "script": [
+        {
+          "t": "當角色被點擊",
+          "cat": "events",
+          "type": "hat"
+        },
+        {
+          "t": "說出 [M]",
+          "cat": "looks",
+          "args": {
+            "M": "讓我看看你的程式…"
+          }
+        },
+        {
+          "use": "askCode",
+          "args": {
+            "TARGET": {
+              "v": "這個角色",
+              "menu": true
+            },
+            "QUESTION": "我的程式在做什麼？有哪裡可以改得更好？請用小學生聽得懂的話，100 字以內回答。"
+          }
+        },
+        {
+          "t": "說出 [M]",
+          "cat": "looks",
+          "args": {
+            "M": {
+              "use": "getAnswer"
+            }
+          }
+        }
+      ],
+      "explain": "問題裡寫清楚「給誰看」和「多長」，回答會比較好懂。想找特定的 bug，就把現象寫進問題，例如「為什麼按空白鍵角色不會跳？」"
     }
   ],
   "faq": [
@@ -601,6 +688,10 @@ OSEP.addPlugin({
     {
       "q": "學生的問題會被存起來嗎？",
       "a": "問題會直接送到 Anthropic 產生回答。擴充功能本身不會另外儲存對話；開啟記憶時，對話只暫存在瀏覽器裡，重新整理頁面就會消失。"
+    },
+    {
+      "q": "「讓 Claude 看程式」會把什麼送出去？",
+      "a": "只送程式積木轉成的文字，以及變數、清單的名稱和目前的值；不送造型、音效圖片。金鑰會換成 `***`。用 [[getCode]] 可以先看看實際會送出的內容。"
     }
   ],
   "changelog": [
@@ -619,6 +710,10 @@ OSEP.addPlugin({
     {
       "date": "2026-11-21",
       "text": "改成只能用自己的 API 金鑰：拿掉預設的中繼網址，隱藏「設定使用密碼」「設定中繼(GAS)網址」兩塊積木（舊專案裡的這兩塊仍可執行）"
+    },
+    {
+      "date": "2026-12-10",
+      "text": "新增「讓 Claude 看 [角色] 的程式並問」「[角色] 的程式」：把程式區的積木轉成文字送給 Claude"
     }
   ]
 });

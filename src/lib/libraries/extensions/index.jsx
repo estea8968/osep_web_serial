@@ -126,8 +126,16 @@ import decisionTreeImage from "./decisionTree/decisionTree.png";
 import decisionTreeIconURL from "./decisionTree/decisionTree-small.svg";
 import yoloDetectionImage from "./yoloDetection/yoloDetection.png";
 import yoloDetectionIconURL from "./yoloDetection/yoloDetection-small.svg";
-import keywordRiskImage from "./keywordRisk/keywordRisk.png";
-import keywordRiskIconURL from "./keywordRisk/keywordRisk-small.svg";
+import arduinoUnoImage from "./arduinoUno/arduinoUno.png";
+import arduinoUnoIconURL from "./arduinoUno/arduinoUno-small.svg";
+import textBayesImage from "./textBayes/textBayes.png";
+import textBayesIconURL from "./textBayes/textBayes-small.svg";
+import linearRegressionImage from "./linearRegression/linearRegression.png";
+import linearRegressionIconURL from "./linearRegression/linearRegression-small.svg";
+import textKNNImage from "./textKNN/textKNN.png";
+import textKNNIconURL from "./textKNN/textKNN-small.svg";
+import hierarchicalClusteringImage from "./hierarchicalClustering/hierarchicalClustering.png";
+import hierarchicalClusteringIconURL from "./hierarchicalClustering/hierarchicalClustering-small.svg";
 
 const version = "v2-0.2.4";
 const translationMap = {
@@ -1305,20 +1313,116 @@ export default [
   {
     name: (
       <FormattedMessage
-        defaultMessage="Keyword Risk Detector"
-        description="Keyword risk detector"
-        id="gui.extension.keywordRisk.title"
+        defaultMessage="Arduino Uno Upload"
+        description="Arduino Uno upload"
+        id="gui.extension.arduinoUno.title"
       />
     ),
-    extensionId: "keywordRisk",
+    extensionId: "arduinoUno",
     collaborator: "Andrew Yang",
-    iconURL: keywordRiskImage,
-    insetIconURL: keywordRiskIconURL,
+    iconURL: arduinoUnoImage,
+    insetIconURL: arduinoUnoIconURL,
     description: (
       <FormattedMessage
-        defaultMessage="Score messages with keyword features learned from labeled examples, e.g. to spot scam texts."
-        description="Keyword feature risk scoring, e.g. scam message detection."
-        id="gui.extension.keywordRisk.description"
+        defaultMessage="Program an Arduino Uno with blocks, see the C code and upload it to run on its own."
+        description="Convert blocks to Arduino code and upload to an Arduino Uno."
+        id="gui.extension.arduinoUno.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Text Classifier (Naive Bayes)"
+        description="Text classifier with naive Bayes"
+        id="gui.extension.textBayes.title"
+      />
+    ),
+    extensionId: "textBayes",
+    collaborator: "Andrew Yang",
+    iconURL: textBayesImage,
+    insetIconURL: textBayesIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Learn from labelled sentences and sort new text into categories with naive Bayes."
+        description="Supervised text classification with naive Bayes."
+        id="gui.extension.textBayes.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Linear Regression"
+        description="Simple linear regression"
+        id="gui.extension.linearRegression.title"
+      />
+    ),
+    extensionId: "linearRegression",
+    collaborator: "Andrew Yang",
+    iconURL: linearRegressionImage,
+    insetIconURL: linearRegressionIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Predict one number from another and draw a scatter plot with the regression line."
+        description="Simple linear regression with a scatter plot."
+        id="gui.extension.linearRegression.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Text Classifier (KNN)"
+        description="Text classification with k-nearest neighbors"
+        id="gui.extension.textKNN.title"
+      />
+    ),
+    extensionId: "textKNN",
+    collaborator: "Andrew Yang",
+    iconURL: textKNNImage,
+    insetIconURL: textKNNIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Find the most similar sentences and let them vote on the class of a new sentence."
+        description="Text classification with k-nearest neighbors."
+        id="gui.extension.textKNN.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Hierarchical Clustering"
+        description="Hierarchical clustering with a dendrogram"
+        id="gui.extension.hierarchicalClustering.title"
+      />
+    ),
+    extensionId: "hierarchicalClustering",
+    collaborator: "Andrew Yang",
+    iconURL: hierarchicalClusteringImage,
+    insetIconURL: hierarchicalClusteringIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Merge similar data step by step, draw a dendrogram and cut it into clusters."
+        description="Hierarchical clustering with a dendrogram."
+        id="gui.extension.hierarchicalClustering.description"
       />
     ),
     featured: true,

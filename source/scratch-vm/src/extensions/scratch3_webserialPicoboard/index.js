@@ -82,15 +82,18 @@ const FormConnect ={
 const FormDisconnect ={
     'en': 'Dicconnected',
     'zh-tw': '已離線',
+    'zh-cn': '已断开连接',
 }
 
 const DisConnect ={
     'en': 'Disconnect',
     'zh-tw': '離線',
+    'zh-cn': '断开连接',
 }
 const FormNotSupport ={
     'en': 'Browser not support Web Serial API',
     'zh-tw': '瀏覽器不支援 Web Serial API',
+    'zh-cn': '浏览器不支持 Web Serial API',
 }
 
 const FormComparison = {
@@ -195,7 +198,7 @@ const FormRangeConverter = {
 const FormCurrentSensorValue = {
     'en': 'read [SENSOR]',
     'zh-tw': '讀取 [SENSOR]',
-    'zh-cn': '讀取 [SENSOR]',
+    'zh-cn': '读取 [SENSOR]',
     'pt': 'Ler valor atual: [SENSOR]',
     'pt-br': 'Ler valor atual: [SENSOR]',
     'fr': 'valeur actuelle de [SENSOR].',

@@ -42,21 +42,25 @@ export const FormAnalogRead = {
 export const ContentPort = {
     'en': 'connect to Linkit7697',
     'zh-tw': '連線到Linkit7697',
+    'zh-cn': '连接到Linkit7697',
 };
 
 export const FormWs2812Write = {
     'en': 'WS2812 pin [PIN] light #[NUM] red[RED] green[GREEN] blue[BLUE]',
     'zh-tw': 'LED陣列，腳位[PIN]，亮第[NUM]顆，紅[RED] 綠[GREEN] 藍[BLUE]',
+    'zh-cn': 'LED灯带，引脚[PIN]，点亮第[NUM]颗，红[RED] 绿[GREEN] 蓝[BLUE]',
 };
 
 export const FormLcdShow = {
     'en': 'LCD show text [VALUE] at [ROW] row',
     'zh-tw': 'LCD顯示文字[VALUE]在第[ROW]列',
+    'zh-cn': 'LCD显示文字[VALUE]在第[ROW]行',
 };
 
 export const FormLcdClear = {
     'en': 'clear LCD text',
     'zh-tw': '清除LCD文字',
+    'zh-cn': '清除LCD文字',
 };
 
 export const digitalWrite = {
@@ -82,16 +86,19 @@ export const FormDigitalRead = {
 export const FormNtcRead = {
     'en': 'NTC temperature volte[VOLTE] om[OM] tyep[TYPE] pin [PIN] ',
     'zh-tw': 'NTC溫度電壓[VOLTE]電阻[OM]型態[TYPE] 在腳位 [PIN]',
+    'zh-cn': 'NTC温度 电压[VOLTE]电阻[OM]类型[TYPE] 在引脚 [PIN]',
 };
 //dht11
 export const FormDht11Read = {
     'en': 'DHT11 pin [PIN] ,[TH] ',
     'zh-tw': 'DHT11 在腳位 [PIN],[TH]的值',
+    'zh-cn': 'DHT11 在引脚 [PIN],[TH]的值',
 };
 
 export const MENU_DHT_SENSORS = {
     'en': ['temperature', 'humidity'],
     'zh-tw': ['溫度', '溼度'],
+    'zh-cn': ['温度', '湿度'],
 };
 
 export const FormSonarRead = {
@@ -118,92 +125,110 @@ export const FormWSClosed = {
 export const ws2812_show = {
     'en': "WS2812 show",
     'zh-tw': "LED陣列顯示",
+    'zh-cn': "LED灯带显示",
 };
 
 export const FormConverNum = {
     'en': "convert[VALUE]from ([F_BEGIN],[F_END]) to ([T_BEGIN],[T_END])",
     'zh-tw': "轉換[VALUE]從([F_BEGIN],[F_END])到([T_BEGIN],[T_END])",
+    'zh-cn': "将[VALUE]从([F_BEGIN],[F_END])映射到([T_BEGIN],[T_END])",
 };
 
 //shu need
 export const FormWs2812SetPin = {
     'en': "WS2812 pin [PIN] ",
     'zh-tw': "設定LED陣列在腳位[PIN]",
+    'zh-cn': "设置LED灯带在引脚[PIN]",
 };
 
 export const FormWs2812SetNum = {
     'en': 'WS2812 light #[NUM] color [RGB] value [VALUE]',
     'zh-tw': 'LED 陣列，亮第[NUM]顆，顏色:[RGB]，值:[VALUE]',
+    'zh-cn': 'LED 灯带，点亮第[NUM]颗，颜色:[RGB]，值:[VALUE]',
 };
 
 /*export const FormWs2812SetNum1 = {
     'en': 'WS2812 light #[NUM] color red:[colorR] green:[colorG] blue:[colorB]',
     'zh-tw': 'LED 陣列，亮第[NUM]顆，顏色:紅:[colorR]綠:[colorG]藍[colorB]',
+    'zh-cn': 'LED 灯带，点亮第[NUM]颗，颜色:红:[colorR]绿:[colorG]蓝[colorB]',
 };*/
 
 export const FormWs2812Show = {
     'en': "WS2812 show",
     'zh-tw': "LED陣列顯示",
+    'zh-cn': "LED灯带显示",
 };
 
 export const FormRGB = {
     'en': ['red','oringe', 'yellow','green', 'blue',  'cyan', 'purple', 'white'],
     'zh-tw': ['紅','橙', '黃','綠', '藍',  '青', '紫', '白'],
+    'zh-cn': ['红','橙', '黄','绿', '蓝',  '青', '紫', '白'],
 };
 
 export const FormDisconnect = {
     'en': 'Linkit7697 dicconnected',
     'zh-tw': 'Linkit7697已離線',
+    'zh-cn': 'Linkit7697已断开连接',
 }
 
 export const FormWs2812SetClear = {
     'en': "clear WS2812",
     'zh-tw': "清除LED設定",
+    'zh-cn': "清除LED设置",
 };
 
 export const FormPmsRead ={
     'en': "read PMS5003 TX at pin:2 ",
     'zh-tw': "讀取PMS5003 TX在腳位:2 ",
+    'zh-cn': "读取PMS5003 TX在引脚:2 ",
 
 };
 
 export const FormPmsValue ={
     'en': "PMS5003 [PMS] value",
     'zh-tw': "PMS5003 [PMS]空氣品質",
+    'zh-cn': "PMS5003 [PMS]空气质量",
 
 };
 
 export const pmsItems ={
     'en': ['PM1', 'PM2.5', 'PM10','Temperature','Humidity'],
-    'zh-tw': ['PM1', 'PM2.5', 'PM10','溫度','濕度']
+    'zh-tw': ['PM1', 'PM2.5', 'PM10','溫度','濕度'],
+    'zh-cn': ['PM1', 'PM2.5', 'PM10','温度','湿度'],
 }
 
 export const browser_not_support ={
     'en': ['Browser not support web serial api!'],
-    'zh-tw': ['瀏覽器不支援web serial api']
+    'zh-tw': ['瀏覽器不支援web serial api'],
+    'zh-cn': ['浏览器不支持web serial api'],
 };
 
 export const FormMax7219Set = {
     'en': "Max7219 DIN:[DATA_PIN]CS:[CS_PIN]CLK: [CLK_PIN] ",//devices[DEVICES]",
     'zh-tw': "max7219設定  DIN 腳位[DATA_PIN] CS 腳位[CS_PIN] CLK 腳位[CLK_PIN]",//  片數[DEVICES]"
+    'zh-cn': "max7219设置  DIN 引脚[DATA_PIN] CS 引脚[CS_PIN] CLK 引脚[CLK_PIN]",
 };
 
 /*export const FormMax7219Clear ={
     'en': "Clear led",
     'zh-tw':"清除 led",
+    'zh-cn':"清除 led",
 };*/
 
 export const Form7219_show ={
     'en': "Max7219 show HEX value:[TEXT]",
     'zh-tw': "max7219顯示HEX值:[TEXT]",
+    'zh-cn': "max7219显示HEX值:[TEXT]",
 };
 
 export const Max7219_matrix ={
     'en': "show value: [VALUE]",
     'zh-tw':"顯示01值 [VALUE]",
+    'zh-cn':"显示01值 [VALUE]",
 };
 
 export const FirmwareVersion ={
     'en': "firmware version",
     'zh-tw':"韌體版本",
+    'zh-cn':"固件版本",
 };
