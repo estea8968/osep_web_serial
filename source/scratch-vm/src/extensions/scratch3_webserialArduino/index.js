@@ -752,7 +752,7 @@ class Scratch3ArduinoWebSerial {
     async ws2812_write(args) {
         let pin = args['PIN'];
         pin = pin.toString().substring(0,2);
-        let num = args['NUM'].trim();
+        let num = args['NUM'];
         //if(num == ''){ alert( 'Can not null, try * ');}
         if ( num =='*'){
             num = '123456789abc';
