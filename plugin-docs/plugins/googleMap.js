@@ -30,7 +30,7 @@ OSEP.addPlugin({
   "blockIcon": "",
   "source": "../node_modules/scratch-vm/src/extensions/scratch3_googleMap",
   "tagline": "用經緯度在 Google 地圖上標記地點、放圖片，或計算兩地之間的交通距離。",
-  "overview": "在 Google 地圖上標出你想介紹的地點，適合做校園地圖、旅遊地圖、家鄉景點介紹。地圖開在新視窗，左邊有地點清單，可以搜尋、點選，也能下載成圖片。\n\n### 兩種做法\n- **一個一個標記**：用「標記名稱…的座標」加地點，最後執行 [[showMarker1]]\n- **一次放很多地點**：把地點寫在 Google 試算表，用 [[showMarker2]]、[[showMarker3]]、[[showMarker4]] 匯入\n\n### 怎麼查經緯度\n在 Google 地圖對著地點按右鍵，最上面的兩個數字就是座標。**前面的是緯度、後面的是經度**，和積木的順序相反，填的時候要注意。\n\n> ! **在這個網站的 Scratch 目前用不了（2026-12-20 檢查）**：地圖服務的金鑰只允許原作者指定的網址，在 andrewyang92.github.io 會被 Google 擋下，地圖是空白的，距離也會是 0。",
+  "overview": "在 Google 地圖上標出你想介紹的地點，適合做校園地圖、旅遊地圖、家鄉景點介紹。地圖開在新視窗，左邊有地點清單，可以搜尋、點選，也能下載成圖片。\n\n### 兩種做法\n- **一個一個標記**：用「標記名稱…的座標」加地點，最後執行 [[showMarker1]]\n- **一次放很多地點**：把地點寫在 Google 試算表，用 [[showMarker2]]、[[showMarker3]]、[[showMarker4]] 匯入\n\n### 怎麼查經緯度\n在 Google 地圖對著地點按右鍵，最上面的兩個數字就是座標。**前面的是緯度、後面的是經度**，和積木的順序相反，填的時候要注意。",
   "highlights": [],
   "groups": [
     {

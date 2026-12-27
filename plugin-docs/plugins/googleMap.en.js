@@ -12,7 +12,7 @@ OSEP.addText('googleMap', 'en', {
   needs: [
     "Internet"
   ],
-  overview: "Mark the places you want to present on Google Maps: a school map, a travel map, or sights in your home town. The map opens in a new window with a searchable place list and can be downloaded as an image.\n\n### Two ways\n- **One by one**: add places with the \"mark location…\" blocks, then run [[showMarker1]]\n- **Many at once**: put the places in a Google Sheet and import them with [[showMarker2]], [[showMarker3]] or [[showMarker4]]\n\n### Finding coordinates\nRight-click a place in Google Maps; the two numbers at the top are its coordinates. **Latitude comes first, longitude second** — the opposite order of the block, so be careful.\n\n> ! **Not working on this site's Scratch at the moment (checked 2026-12-20)**: the map service key only allows addresses chosen by its author, so Google blocks it on andrewyang92.github.io. The map stays blank and the distance is 0.",
+  overview: "Mark the places you want to present on Google Maps: a school map, a travel map, or sights in your home town. The map opens in a new window with a searchable place list and can be downloaded as an image.\n\n### Two ways\n- **One by one**: add places with the \"mark location…\" blocks, then run [[showMarker1]]\n- **Many at once**: put the places in a Google Sheet and import them with [[showMarker2]], [[showMarker3]] or [[showMarker4]]\n\n### Finding coordinates\nRight-click a place in Google Maps; the two numbers at the top are its coordinates. **Latitude comes first, longitude second** — the opposite order of the block, so be careful.",
   groups: [
     {
       name: "Mark one by one",
