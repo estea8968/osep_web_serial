@@ -113501,169 +113501,177 @@ const clearworksheet = {
   \****************************************************************************/
 (module, __unused_webpack_exports, __webpack_require__) {
 
+function _slicedToArray(r, e) { return _arrayWithHoles(r) || _iterableToArrayLimit(r, e) || _unsupportedIterableToArray(r, e) || _nonIterableRest(); }
+function _nonIterableRest() { throw new TypeError("Invalid attempt to destructure non-iterable instance.\nIn order to be iterable, non-array objects must have a [Symbol.iterator]() method."); }
+function _unsupportedIterableToArray(r, a) { if (r) { if ("string" == typeof r) return _arrayLikeToArray(r, a); var t = {}.toString.call(r).slice(8, -1); return "Object" === t && r.constructor && (t = r.constructor.name), "Map" === t || "Set" === t ? Array.from(r) : "Arguments" === t || /^(?:Ui|I)nt(?:8|16|32)(?:Clamped)?Array$/.test(t) ? _arrayLikeToArray(r, a) : void 0; } }
+function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length); for (var e = 0, n = Array(a); e < a; e++) n[e] = r[e]; return n; }
+function _iterableToArrayLimit(r, l) { var t = null == r ? null : "undefined" != typeof Symbol && r[Symbol.iterator] || r["@@iterator"]; if (null != t) { var e, n, i, u, a = [], f = !0, o = !1; try { if (i = (t = t.call(r)).next, 0 === l) { if (Object(t) !== t) return; f = !1; } else for (; !(f = (e = i.call(t)).done) && (a.push(e.value), a.length !== l); f = !0); } catch (r) { o = !0, n = r; } finally { try { if (!f && null != t.return && (u = t.return(), Object(u) !== u)) return; } finally { if (o) throw n; } } return a; } }
+function _arrayWithHoles(r) { if (Array.isArray(r)) return r; }
 const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "./node_modules/scratch-vm/src/extension-support/argument-type.js");
 const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "./node_modules/scratch-vm/src/extension-support/block-type.js");
-const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_stockInfo/translation.js");
 const formatMessage = __webpack_require__(/*! format-message */ "./node_modules/format-message/index.js");
-const ml5 = __webpack_require__(/*! ml5 */ "./node_modules/ml5/dist/ml5.min.js");
-const menuIconURI = null;
-const blockIconURI = null;
-const defaultId = 'default';
-let theLocale = null;
-class stockInfo {
-  constructor(runtime) {
-    theLocale = this._setLocale();
-    this.runtime = runtime;
-    this.comm = runtime.ioDevices.comm;
-    this.session = null;
-    this.runtime.registerPeripheralExtension('stockInfo', this);
-    this.reporter = null;
-    this.onmessage = this.onmessage.bind(this);
-    this.onclose = this.onclose.bind(this);
-    this.write = this.write.bind(this);
-    this.decoder = new TextDecoder();
-    this.lineBuffer = '';
-    this.stockData = "";
+const msg = __webpack_require__(/*! ./translation */ "./node_modules/scratch-vm/src/extensions/scratch3_stockInfo/translation.js");
+const CATEGORY_COLOR = '#2C5862';
+const SPREADSHEET_ID = '12n3DYmAemAAnJzBfNsGzRa-75ePxBNdsHkdYz_MX3qw';
+const SHEET_NAME = '總表';
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/".concat(SPREADSHEET_ID, "/gviz/tq") + "?tqx=out:json&headers=1&sheet=".concat(encodeURIComponent(SHEET_NAME));
+const CACHE_MS = 60 * 1000;
+const MARKET_COLUMN = '市場別';
+const CODE_COLUMN = '股票代號';
+const UPDATED_AT = '更新時間';
+const UPDATED_AT_PREFIX = '最後合併';
+
+// 選單值對應試算表「市場別」欄的內容。
+const MARKETS = {
+  1: {
+    key: 'TSE',
+    name: '上市'
+  },
+  2: {
+    key: 'OTC',
+    name: '上櫃'
   }
-  onclose() {
-    this.session = null;
+};
+const NO_FIELD = '選擇欄位';
+
+// [翻譯鍵, 選單值（試算表欄位名稱）]
+const STOCK_FIELDS = [['selectField', NO_FIELD], ['stockName', '股票名稱'], ['openPrice', '開盤價'], ['highPrice', '最高價'], ['lowPrice', '最低價'], ['closePrice', '收盤價'], ['change', '漲跌'], ['volume', '成交股數'], ['turnover', '成交金額'], ['transactions', '成交筆數'], ['updatedAt', UPDATED_AT]];
+const menuArg = (menu, defaultValue) => ({
+  type: ArgumentType.STRING,
+  menu,
+  defaultValue
+});
+const menu = items => ({
+  acceptReporters: true,
+  items
+});
+const matchesLabel = (key, input) => Object.values(msg[key]).includes(input);
+const findField = field => {
+  const input = String(field).trim();
+  const match = STOCK_FIELDS.find(_ref => {
+    let _ref2 = _slicedToArray(_ref, 2),
+      key = _ref2[0],
+      value = _ref2[1];
+    return value === input || matchesLabel(key, input);
+  });
+  return match && match[1] !== NO_FIELD ? match[1] : null;
+};
+const findMarket = option => {
+  const input = String(option).trim();
+  const market = MARKETS[input] || Object.values(MARKETS).find(m => matchesLabel(m.key, input));
+  return market ? market.name : null;
+};
+const normalizeCode = code => {
+  const value = String(code).trim().toUpperCase();
+  if (!/^[0-9A-Z]+$/.test(value)) return null;
+  // 數字型積木會去掉開頭的 0，例如 0050 會變成 50。
+  return /^\d{1,3}$/.test(value) ? value.padStart(4, '0') : value;
+};
+const parseSheet = text => {
+  const response = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  if (response.status !== 'ok' || !response.table) throw new Error('Invalid sheet response');
+  const labels = response.table.cols.map(col => String(col.label || '').trim());
+  if (!labels.includes(MARKET_COLUMN) || !labels.includes(CODE_COLUMN)) {
+    throw new Error('Unexpected sheet columns');
   }
-  write(data) {
-    let parser = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
-    if (this.session) {
-      return new Promise(resolve => {
-        if (parser) {
-          this.reporter = {
-            parser,
-            resolve
-          };
-        }
-        this.session.write(data);
-      });
-    }
-  }
-  onmessage(data) {
-    const dataStr = this.decoder.decode(data);
-    this.lineBuffer += dataStr;
-    if (this.lineBuffer.indexOf('\n') !== -1) {
-      const lines = this.lineBuffer.split('\n');
-      this.lineBuffer = lines.pop();
-      for (const l of lines) {
-        if (this.reporter) {
-          const _this$reporter = this.reporter,
-            parser = _this$reporter.parser,
-            resolve = _this$reporter.resolve;
-          resolve(parser(l));
-        }
-      }
-    }
-  }
-  scan() {
-    this.comm.getDeviceList().then(result => {
-      this.runtime.emit(this.runtime.constructor.PERIPHERAL_LIST_UPDATE, result);
+  const updatedLabel = labels.find(label => label.startsWith(UPDATED_AT_PREFIX));
+  const updatedAt = updatedLabel ? updatedLabel.slice(UPDATED_AT_PREFIX.length).replace(/^[:：\s]+/, '') : '';
+  return (response.table.rows || []).map(row => {
+    const stock = {
+      [UPDATED_AT]: updatedAt
+    };
+    labels.forEach((label, i) => {
+      if (!label) return;
+      const cell = row.c[i];
+      stock[label] = cell && cell.v !== null && cell.v !== undefined ? cell.v : '';
     });
+    return stock;
+  });
+};
+class StockInfo {
+  constructor(runtime) {
+    this.runtime = runtime;
+    this.cache = new Map();
   }
-  _setLocale() {
-    let nowLocale = '';
-    switch (formatMessage.setup().locale) {
-      case 'zh-tw':
-        nowLocale = 'zh-tw';
-        break;
-      default:
-        nowLocale = 'en';
-        break;
-    }
-    return nowLocale;
+  _locale() {
+    const locale = formatMessage.setup().locale;
+    if (locale === 'zh-tw' || locale === 'zh-cn') return locale;
+    return 'en';
   }
   getInfo() {
-    theLocale = this._setLocale();
+    const locale = this._locale();
     return {
       id: 'stockInfo',
-      name: msg.title[theLocale],
-      color1: '#2C5862',
-      color2: '#2C5862',
-      menuIconURI: menuIconURI,
-      blockIconURI: blockIconURI,
+      name: msg.title[locale],
+      color1: CATEGORY_COLOR,
+      color2: CATEGORY_COLOR,
+      menuIconURI: null,
+      blockIconURI: null,
       blocks: [{
-        opcode: 'realTimeStockData',
+        opcode: 'stockData',
         blockType: BlockType.REPORTER,
         arguments: {
-          option: {
-            type: ArgumentType.STRING,
-            menu: 'selectClass',
-            defaultValue: '1'
-          },
+          option: menuArg('selectClass', '1'),
           code: {
             type: ArgumentType.STRING,
             defaultValue: '2330'
           },
-          field: {
-            type: ArgumentType.STRING,
-            menu: 'stockField',
-            defaultValue: '選擇欄位'
-          }
+          field: menuArg('stockField', NO_FIELD)
         },
-        text: msg.realTimeStockData[theLocale]
+        text: msg.stockData[locale]
       }],
       menus: {
-        selectClass: {
-          acceptReporters: true,
-          items: [{
-            text: msg.TSE[theLocale],
-            value: '1'
-          }, {
-            text: msg.OTC[theLocale],
-            value: '2'
-          }]
-        },
-        stockField: {
-          acceptReporters: true,
-          items: 'getStockField'
-        }
+        selectClass: menu(Object.keys(MARKETS).map(value => ({
+          text: msg[MARKETS[value].key][locale],
+          value
+        }))),
+        stockField: menu(STOCK_FIELDS.map(_ref3 => {
+          let _ref4 = _slicedToArray(_ref3, 2),
+            key = _ref4[0],
+            value = _ref4[1];
+          return {
+            text: msg[key][locale],
+            value
+          };
+        }))
       }
     };
   }
-  getStockField() {
-    var FieldName = ["選擇欄位", "公司簡稱", "公司全名", "開盤價", "昨日收盤價", "最高價", "最低價", "成交價", "成交量", "累積成交量", "交易日期", "交易時間"];
-    return FieldName;
-  }
-  async fetchTseOrOtcStock(a, b, c) {
-    var option = a;
-    var stockCode = b;
-    var field = c;
-    var FieldName = ["公司簡稱", "公司全名", "開盤價", "昨日收盤價", "最高價", "最低價", "成交價",, "成交量", "累積成交量", "交易日期", "交易時間"];
-    var FieldNameIndex = FieldName.indexOf(field);
-    var FieldCode = ["n", "nf", "o", "y", "h", "l", "z", "tv", "v", "d", "t"];
-    var tseURL = 'https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_' + stockCode + '.tw&json=1&delay=0';
-    var tseURL = encodeURIComponent(tseURL);
-    var otcURL = 'https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=otc_' + stockCode + '.tw&json=1&delay=0';
-    var otcURL = encodeURIComponent(otcURL);
-    var corsURL = 'https://script.google.com/macros/s/AKfycbwl9X5GtnL20B4WjxqlZAhTpw5hvO0qY23gBCx9TTL2Wg1O_tig2RN_gfSgxH8EuVuR/exec';
-    var URL = option == 1 ? corsURL + '?url=' + tseURL : corsURL + '?url=' + otcURL;
-    await fetch(URL).then(response => {
-      if (response.ok) {
-        response.json().then(json => {
-          var realTimeData = JSON.stringify(json["msgArray"][0]);
-          var data = JSON.parse(realTimeData)[FieldCode[FieldNameIndex]];
-          this.stockData = data;
-        });
-      }
+  _fetchStock(code) {
+    const cached = this.cache.get(code);
+    if (cached && Date.now() - cached.time < CACHE_MS) return cached.request;
+
+    // 試算表的 B 欄是股票代號，只取這一檔以減少傳輸量。
+    const query = encodeURIComponent("select * where B = '".concat(code, "'"));
+    const request = fetch("".concat(SHEET_URL, "&tq=").concat(query)).then(response => {
+      if (!response.ok) throw new Error("HTTP ".concat(response.status));
+      return response.text();
+    }).then(parseSheet);
+    this.cache.set(code, {
+      time: Date.now(),
+      request
     });
+    request.catch(() => this.cache.delete(code));
+    return request;
   }
-  async realTimeStockData(args) {
-    var option = args.option;
-    var stockCode = args.code;
-    var field = args.field;
-    this.stockData = "";
-    if (field != "選擇欄位") {
-      this.fetchTseOrOtcStock(option, stockCode, field);
-      await this.fetchTseOrOtcStock(option, stockCode, field);
-      this.fetchTseOrOtcStock(option, stockCode, field);
-      return this.stockData;
-    } else return "請選擇欄位";
+  async stockData(args) {
+    const locale = this._locale();
+    const field = findField(args.field);
+    if (!field) return msg.pleaseSelectField[locale];
+    const market = findMarket(args.option);
+    const code = normalizeCode(args.code);
+    if (!market || !code) return msg.stockNotFound[locale];
+    try {
+      const rows = await this._fetchStock(code);
+      const stock = rows.find(row => row[MARKET_COLUMN] === market && String(row[CODE_COLUMN]) === code);
+      if (!stock) return msg.stockNotFound[locale];
+      return stock[field] === undefined ? '' : stock[field];
+    } catch (e) {
+      return msg.fetchFailed[locale];
+    }
   }
 }
-module.exports = stockInfo;
+module.exports = StockInfo;
 
 /***/ },
 
@@ -113678,24 +113686,112 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony export */ __webpack_require__.d(__webpack_exports__, {
 /* harmony export */   OTC: () => (/* binding */ OTC),
 /* harmony export */   TSE: () => (/* binding */ TSE),
-/* harmony export */   realTimeStockData: () => (/* binding */ realTimeStockData),
-/* harmony export */   title: () => (/* binding */ title)
+/* harmony export */   change: () => (/* binding */ change),
+/* harmony export */   closePrice: () => (/* binding */ closePrice),
+/* harmony export */   fetchFailed: () => (/* binding */ fetchFailed),
+/* harmony export */   highPrice: () => (/* binding */ highPrice),
+/* harmony export */   lowPrice: () => (/* binding */ lowPrice),
+/* harmony export */   openPrice: () => (/* binding */ openPrice),
+/* harmony export */   pleaseSelectField: () => (/* binding */ pleaseSelectField),
+/* harmony export */   selectField: () => (/* binding */ selectField),
+/* harmony export */   stockData: () => (/* binding */ stockData),
+/* harmony export */   stockName: () => (/* binding */ stockName),
+/* harmony export */   stockNotFound: () => (/* binding */ stockNotFound),
+/* harmony export */   title: () => (/* binding */ title),
+/* harmony export */   transactions: () => (/* binding */ transactions),
+/* harmony export */   turnover: () => (/* binding */ turnover),
+/* harmony export */   updatedAt: () => (/* binding */ updatedAt),
+/* harmony export */   volume: () => (/* binding */ volume)
 /* harmony export */ });
 const title = {
-  'en': 'TAIEX',
-  'zh-tw': '台股資訊'
+  en: 'Taiwan Stock Info',
+  'zh-tw': '台股資訊',
+  'zh-cn': '台股资讯'
 };
-const realTimeStockData = {
-  'en': 'Real-time query [option] stock [code] to obtain [field]',
-  'zh-tw': '即時查詢[option]股票[code]取得[field]'
+const stockData = {
+  en: 'look up [option] stock code [code] to obtain [field]',
+  'zh-tw': '查詢[option]股票代號[code]取得[field]',
+  'zh-cn': '查询[option]股票代號[code]取得[field]'
 };
 const TSE = {
-  'en': 'TSE',
-  'zh-tw': '上市'
+  en: 'TSE',
+  'zh-tw': '上市',
+  'zh-cn': '上市'
 };
 const OTC = {
-  'en': 'OTC',
-  'zh-tw': '上櫃'
+  en: 'OTC',
+  'zh-tw': '上櫃',
+  'zh-cn': '上柜'
+};
+const selectField = {
+  en: 'select field',
+  'zh-tw': '選擇欄位',
+  'zh-cn': '选择字段'
+};
+const stockName = {
+  en: 'stock name',
+  'zh-tw': '股票名稱',
+  'zh-cn': '股票名称'
+};
+const openPrice = {
+  en: 'opening price',
+  'zh-tw': '開盤價',
+  'zh-cn': '开盘价'
+};
+const highPrice = {
+  en: 'highest price',
+  'zh-tw': '最高價',
+  'zh-cn': '最高价'
+};
+const lowPrice = {
+  en: 'lowest price',
+  'zh-tw': '最低價',
+  'zh-cn': '最低价'
+};
+const closePrice = {
+  en: 'closing price',
+  'zh-tw': '收盤價',
+  'zh-cn': '收盘价'
+};
+const change = {
+  en: 'change',
+  'zh-tw': '漲跌',
+  'zh-cn': '涨跌'
+};
+const volume = {
+  en: 'trading volume',
+  'zh-tw': '成交股數',
+  'zh-cn': '成交股数'
+};
+const turnover = {
+  en: 'trading value',
+  'zh-tw': '成交金額',
+  'zh-cn': '成交金额'
+};
+const transactions = {
+  en: 'number of transactions',
+  'zh-tw': '成交筆數',
+  'zh-cn': '成交笔数'
+};
+const updatedAt = {
+  en: 'update time',
+  'zh-tw': '更新時間',
+  'zh-cn': '更新时间'
+};
+const pleaseSelectField = {
+  en: 'Please select a field',
+  'zh-tw': '請選擇欄位',
+  'zh-cn': '请选择字段'
+};
+const stockNotFound = {
+  en: 'Stock not found',
+  'zh-tw': '找不到這檔股票',
+  'zh-cn': '找不到这支股票'
+};
+const fetchFailed = {
+  en: 'Unable to get stock data',
+  'zh-tw': '無法取得股票資料',
+  'zh-cn': '无法取得股票数据'
 };
 
 /***/ },
