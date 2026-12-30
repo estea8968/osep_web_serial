@@ -25,7 +25,8 @@ const Module = require('module');
 
 const SITE = path.resolve(__dirname, '..');
 const REPO = path.resolve(SITE, '..');
-const EXT_ROOT = path.join(REPO, 'node_modules', 'scratch-vm', 'src', 'extensions');
+// 預設讀 node_modules；source/ 比 node_modules 新時，可用環境變數 OSEP_EXT_ROOT 指定另一份 extensions 資料夾
+const EXT_ROOT = path.resolve(process.env.OSEP_EXT_ROOT || path.join(REPO, 'node_modules', 'scratch-vm', 'src', 'extensions'));
 const ASSETS = path.join(REPO, 'src', 'lib', 'default-project');
 
 /* ================= 1. 讓 Node 能載入擴充功能（和 extract-plugin.js 相同的做法） ================= */
@@ -60,6 +61,13 @@ const makeStub = () => {
     });
     return stub;
 };
+// runtime：建構時就開視訊的擴充功能會接 .then，所以 enableVideo 回傳一個不會完成的 Promise
+const makeRuntime = () => {
+    const rt = makeStub();
+    const video = new Proxy({enableVideo: () => new Promise(() => {})}, {get: (t, k) => (k in t ? t[k] : makeStub())});
+    const io = new Proxy({video}, {get: (t, k) => (k in t ? t[k] : makeStub())});
+    return new Proxy(rt, {get: (t, k) => (k === 'ioDevices' ? io : k === 'formatMessage' ? formatMessage : t[k])});
+};
 const STUB_ALWAYS = ['ml5', 'face-api.js', '@tensorflow/tfjs', '@tensorflow/tfjs-core', 'babel-polyfill'];
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
@@ -82,6 +90,7 @@ setGlobal('window', global);
 setGlobal('document', makeStub());
 setGlobal('navigator', {userAgent: 'node', language: 'zh-TW'});
 setGlobal('localStorage', {getItem: () => null, setItem () {}, removeItem () {}});
+setGlobal('alert', () => {});
 setGlobal('XMLHttpRequest', function () {
     return makeStub();
 });
@@ -95,6 +104,18 @@ try {
 } catch (e) {
     // 略過
 }
+// Web Serial 系列的 getInfo() 會直接嘗試連線，給它一個不會完成的 serial
+try {
+    if (global.navigator && !global.navigator.serial) {
+        Object.defineProperty(global.navigator, 'serial', {
+            value: {requestPort: () => new Promise(() => {}), getPorts: () => new Promise(() => {}), addEventListener () {}},
+            configurable: true
+        });
+    }
+} catch (e) {
+    // 略過
+}
+process.on('unhandledRejection', () => {});
 // 擴充功能會 console.log 很多東西，產生範例時不需要
 const quiet = fn => {
     const saved = [console.log, console.warn, console.info];
@@ -109,6 +130,23 @@ const quiet = fn => {
 const formatMessage = require(require.resolve('format-message', {paths: [EXT_ROOT]}));
 const JSZip = require(require.resolve('jszip', {paths: [REPO]}));
 
+// 介面翻譯：有些擴充功能的積木文字用 Scratch 介面的翻譯（例如「視訊透明度設為」），要和編輯器一樣載入
+const uiMessages = (() => {
+    try {
+        const src = fs.readFileSync(path.join(SITE, '..', 'source', 'scratch-l10n', 'locales', 'editor-msgs.js'), 'utf8');
+        const m = {exports: {}};
+        new Function('module', src.replace(/export default/, 'module.exports ='))(m); // eslint-disable-line no-new-func
+        return m.exports;
+    } catch (e) {
+        return {};
+    }
+})();
+const setLocale = locale => formatMessage.setup({
+    locale,
+    translations: {[locale]: Object.assign({}, uiMessages[locale])},
+    missingTranslation: 'ignore'
+});
+
 /** 載入擴充功能，回傳 {zh, en} 兩種語言的 getInfo() 結果（同一個實例，呼叫動態選單用） */
 const infoCache = {};
 const loadInfo = dir => {
@@ -116,15 +154,15 @@ const loadInfo = dir => {
     const ExtClass = quiet(() => require(path.join(dir, 'index.js')));
     const out = {};
     [['zh', 'zh-tw'], ['en', 'en']].forEach(([lang, locale]) => {
-        formatMessage.setup({locale});
+        setLocale(locale);
         out[lang] = quiet(() => {
-            const inst = new ExtClass(makeStub());
+            const inst = new ExtClass(makeRuntime());
             const info = inst.getInfo();
             info._inst = inst;
             return info;
         });
     });
-    formatMessage.setup({locale: 'en'});
+    setLocale('en');
     infoCache[dir] = out;
     return out;
 };
@@ -345,6 +383,8 @@ class Builder {
             const a = def.arguments[name];
             const given = args[name];
             const val = given === undefined ? a.defaultValue : given;
+            // 積木文字沒用到、也沒有值的參數，編輯器不會產生，略過
+            if ((val === undefined || val === '') && String(def.text).indexOf(`[${name}]`) < 0) return;
             if (a.menu) {
                 this.extMenu(block, info, name, a, val);
                 return;
@@ -545,6 +585,8 @@ const main = () => {
     const infos = {};
     const extDir = id => {
         const {p} = readPlugin(id);
+        // 指定了 OSEP_EXT_ROOT 就從那裡讀（資料夾名稱相同）
+        if (process.env.OSEP_EXT_ROOT) return path.join(EXT_ROOT, path.basename(p.source));
         return path.resolve(SITE, p.source);
     };
     list.forEach(id => {
@@ -591,8 +633,8 @@ const main = () => {
                 const rel = `examples/${id}/${lang}-${i + 1}.sb3`;
                 manifest[id][lang][i] = newOnly ? null : rel;
                 if (!newOnly) save(project, rel);
-                // 新版 new/ 的擴充 id 不同時，多存一份換過 id 的檔
-                if (project.extensions.some(x => NEW_IDS[x])) {
+                // 新版 new/ 的擴充 id 不同時，多存一份換過 id 的檔；只有新版能用的範例也存成這一份
+                if (newOnly || project.extensions.some(x => NEW_IDS[x])) {
                     const relNew = `examples/${id}/${lang}-${i + 1}-new.sb3`;
                     manifest[id].new = manifest[id].new || {};
                     (manifest[id].new[lang] = manifest[id].new[lang] || [])[i] = relNew;

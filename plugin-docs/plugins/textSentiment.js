@@ -16,6 +16,9 @@ OSEP.addPlugin({
   "needs": [
     "網路（第一次下載模型）"
   ],
+  "categories": [
+    "perception"
+  ],
   "color": {
     "primary": "#3AACFD",
     "secondary": "#3AACFD",

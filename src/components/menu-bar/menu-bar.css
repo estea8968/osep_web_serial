@@ -227,6 +227,25 @@
     margin: 0 0.25rem 0 0.5rem;
 }
 
+/*
+    教程、Debug、擴充功能說明：空間不夠時先縮短「擴充功能說明」的文字，
+    再縮短另外兩個，最小只剩圖示，不把右邊的帳號區擠出畫面。
+*/
+.tips-group .menu-bar-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content);
+}
+
+.tips-group .docs-button {
+    flex-shrink: 1000000;
+}
+
+.tips-group .tutorials-label, .tips-group .debug-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 @media only screen and (max-width: 1024px) {
     .tutorials-label, .collapsible-label, .debug-label{
         display: none;

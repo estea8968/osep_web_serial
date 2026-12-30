@@ -18,6 +18,9 @@ OSEP.addPlugin({
     "攝影機",
     "網路"
   ],
+  "categories": [
+    "perception"
+  ],
   "color": {
     "primary": "#1E9E8F",
     "secondary": "#17857A",

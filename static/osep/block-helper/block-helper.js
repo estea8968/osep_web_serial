@@ -54,6 +54,7 @@
         'white-space:pre-wrap;font-family:inherit;font-size:13px;color:#3d3d5c}',
         '.obh-blocks{margin:6px 0;padding:8px;background:#f9f9fb;border:1px solid #e3e8f2;border-radius:8px;overflow-x:auto}',
         '.obh-blocks svg{display:block;max-width:none}',
+        '.obh-blocks .sb3-custom-arg{fill:#ff6680;stroke:#ff3355}', // 函式積木的參數；scratchblocks 的 scratch3 樣式漏了，會變黑色
         '.obh-bubble code{background:#f0f0f5;border-radius:4px;padding:0 3px;font-family:inherit}',
         '.obh-bubble .obh-h{font-weight:bold;margin:6px 0 2px;color:#855cd6}',
         '.obh-bubble .obh-li{padding-left:1.1em;text-indent:-1.1em}',
@@ -152,6 +153,20 @@
      * 把縮排寫法（知識庫範例、回答裡的程式碼區塊）轉成 scratchblocks 語法：
      * 下一行縮排較深 → 這行是 C 形積木的開頭；縮排退回時補「end」；和「如果」同層的「否則」不結束。
      */
+    /** 積木文字裡本來就有的 ( ) < >（「輸出溫度(0真實與1創意)」「當距離 <」）和文字格裡的 JSON，加反斜線才不會被當成輸入格 */
+    function escapeText(t) {
+        (window.OSEP_EXT_BLOCKS || []).forEach(function (b) {
+            b.p.forEach(function (p) {
+                if (typeof p !== 'string' || !/\([^()]+\)|[<>]$/.test(p) || t.indexOf(p) < 0) return;
+                t = t.replace(p, p.replace(/[()<>]/g, '\\$&'));
+            });
+        });
+        return t
+            .replace(/([(\[])(<=|>=|<|>) v([)\]])/g, '$1\\$2 v$3')
+            .replace(/\[(\[\{.*?\}\])\]/g, function (m, j) {
+                return '[' + j.replace(/[[\]]/g, '\\$&') + ']';
+            });
+    }
     function toScratchblocks(code) {
         var lines = [];
         String(code).split('\n').forEach(function (raw) {
@@ -159,7 +174,7 @@
             var m = line.match(/^(\s*)(?:[-*•]|\d+[.)])\s+(.*)$/); // 模型偶爾加項目符號
             if (m) line = m[1] + m[2];
             if (!line.trim()) return;
-            var text = line.trim()
+            var text = escapeText(line.trim())
                 .replace(/^當\s*(綠旗|@greenFlag|🚩|🏁)\s*被點擊時?$/, '當 @greenFlag 被點擊')
                 .replace(/^右轉\s*[↻⟳]?\s*/, '右轉 @turnRight ')
                 .replace(/^左轉\s*[↺⟲]?\s*/, '左轉 @turnLeft ');
@@ -224,6 +239,8 @@
      */
     var extTable = null;
     var SB = {};
+    var OFFICIAL = /^(music|pen|video|tts|translate|microbit|gdxfor|wedo|ev3|boost|makeymakey)$/; // scratchblocks 內建的官方擴充功能
+    var ctx = null; // 這個回答用到的擴充功能 {ids: {擴充功能 id: 1}, vars: {自己建立的變數: 1}}
     function escRe(t) {
         return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
@@ -233,11 +250,12 @@
         SB.Block = d.constructor;
         SB.Label = d.children[0].constructor;
         SB.Input = d.children[1].constructor;
+        SB.varInfo = sb.parse('say (zzz)').scripts[0].blocks[0].children[1].info;
         extTable = (window.OSEP_EXT_BLOCKS || []).map(function (b) {
             var lit = 0;
             var re = b.p.map(function (part) {
                 if (typeof part === 'string') {
-                    var t = part.replace(/\s+/g, '');
+                    var t = part.replace(/[\s()]+/g, ''); // 括號在 scratchblocks 裡是輸入格，比對時不看
                     lit += t.length;
                     return escRe(t);
                 }
@@ -252,20 +270,72 @@
     function matchExt(node) {
         var kids = [];
         var flat = node.children.map(function (c) {
-            if (c.isLabel) return String(c.value).replace(/\s+/g, '');
+            if (c.isLabel) return String(c.value).replace(/[\s()]+/g, '');
             if (c.isIcon) return '';
             kids.push(c);
             return '\u0001' + (kids.length - 1) + '\u0002';
         }).join('');
+        var plain = kids.length === 0;
+        var best = null;
         for (var i = 0; i < extTable.length; i++) {
+            if (best && extTable[i].lit < best.lit) break;
             var m = flat.match(extTable[i].re);
             if (!m) continue;
             // 參數格子裡塞的純文字比積木本身的字還多，多半是不相干的積木剛好對上（例如「[欄位] 為 [值]」）
             var loose = m.slice(1).join('').replace(/\u0001\d+\u0002/g, '').length;
             if (loose > extTable[i].lit) continue;
-            return {e: extTable[i].b, m: m, kids: kids};
+            // 好幾個擴充功能都有文字一樣的積木（連線、距離、腳位…）：選這個回答用到的擴充功能的
+            var used = (extTable[i].b.x || []).some(function (id) {
+                return ctx && ctx.ids[id];
+            });
+            if (used) return {e: extTable[i].b, m: m, kids: kids, used: true, plain: plain};
+            if (!best) best = {e: extTable[i].b, m: m, kids: kids, plain: plain, lit: extTable[i].lit};
         }
-        return null;
+        return best;
+    }
+    /** (距離)、(溫度) 這種沒有參數的短名稱也可能是學生自己的變數：要確定用到那個擴充功能才當成積木 */
+    function isExtVariable(node) {
+        var name = node.children.filter(function (c) {
+            return c.isLabel;
+        }).map(function (c) {
+            return c.value;
+        }).join('');
+        if (ctx && ctx.vars[name]) return false;
+        var hit = matchExt(node);
+        return !!hit && (hit.used || name.length > 4);
+    }
+    /** 看整個回答用到哪些擴充功能：出處的文件 ID，加上只有一個擴充功能有的積木 */
+    function buildCtx(docs, sources) {
+        ctx = {ids: {}, vars: {}};
+        (sources || []).forEach(function (s) {
+            (window.OSEP_EXT_BLOCKS || []).forEach(function (b) {
+                (b.x || []).forEach(function (id) {
+                    if (s.id === 'ext_' + id || String(s.id).indexOf('ext_' + id + '_') === 0) ctx.ids[id] = 1;
+                });
+            });
+        });
+        function walk(node) {
+            if (!node) return;
+            if (node.isScript) {
+                node.blocks.forEach(walk);
+                return;
+            }
+            if (!node.isBlock) return;
+            (node.children || []).forEach(walk);
+            if (/^DATA_(SETVARIABLETO|CHANGEVARIABLEBY)$/.test(node.info.id || '')) {
+                var v = node.children.filter(function (c) {
+                    return c.isInput;
+                })[0];
+                if (v) ctx.vars[v.value] = 1;
+            }
+            if (node.info.category === 'obsolete') {
+                var hit = matchExt(node);
+                if (hit && (hit.e.x || []).length === 1 && hit.lit > 4) ctx.ids[hit.e.x[0]] = 1;
+            }
+        }
+        docs.forEach(function (d) {
+            d.scripts.forEach(walk);
+        });
     }
     function makeInput(kind, value) {
         if (kind === 'boolean') return new SB.Input('boolean');
@@ -316,23 +386,44 @@
         if (!node.isBlock) return node;
         node.children = (node.children || []).map(fixBlocks);
         if (!node.info || !node.info.categoryIsDefault) return node;
+        // scratchblocks 把 (距離)(亮度)(力量) 一律認成樂高等官方擴充功能；沒用到那個擴充功能時是學生的變數，或別的擴充功能的積木
+        if (OFFICIAL.test(node.info.category) && node.isReporter && node.children.every(function (c) {
+            return c.isLabel || c.isIcon;
+        })) {
+            var name = node.children.filter(function (c) {
+                return c.isLabel;
+            }).map(function (c) {
+                return c.value;
+            }).join(' ');
+            if (isExtVariable(node)) return extBlock(node);
+            var v = {};
+            for (var k in SB.varInfo) v[k] = SB.varInfo[k];
+            return new SB.Block(v, [new SB.Label(name)], node.comment);
+        }
         if (node.info.category === 'obsolete') return extBlock(node);
         // 沒有參數的擴充功能報告積木（所有偵測到的物件）scratchblocks 會當成變數，對得上積木表才換
-        if (node.info.category === 'variables' && matchExt(node)) return extBlock(node);
+        if (node.info.category === 'variables' && isExtVariable(node)) return extBlock(node);
         return node;
     }
 
     /** 把泡泡裡的程式碼區塊換成積木圖；畫不出來就保留文字 */
-    function renderBlocks(container) {
+    function renderBlocks(container, sources) {
         var pres = container.querySelectorAll('pre.obh-code');
         if (!pres.length || !VENDOR) return;
         loadScratchblocks().then(function () {
             var sb = window.scratchblocks;
-            Array.prototype.forEach.call(pres, function (pre) {
+            buildExtTable(sb);
+            var docs = Array.prototype.map.call(pres, function (pre) {
                 try {
-                    var src = toScratchblocks(pre.textContent);
-                    var doc = sb.parse(src, {languages: ['zh_tw', 'en']});
-                    buildExtTable(sb);
+                    return sb.parse(toScratchblocks(pre.textContent), {languages: ['zh_tw', 'en']});
+                } catch (e) {
+                    return null;
+                }
+            });
+            buildCtx(docs.filter(Boolean), sources);
+            Array.prototype.forEach.call(pres, function (pre, n) {
+                try {
+                    var doc = docs[n];
                     doc.scripts.forEach(fixBlocks);
                     var svg = sb.render(doc, {style: 'scratch3', scale: 0.65});
                     var box = el('div', 'obh-blocks');
@@ -639,7 +730,7 @@
             return;
         }
         var b = addBot(renderMarkdown(res.answer), true);
-        renderBlocks(b);
+        renderBlocks(b, res.sources);
         if (res.sources && res.sources.length) {
             var src = el('div', 'obh-src', '出處：');
             res.sources.forEach(function (s) {

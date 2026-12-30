@@ -86,6 +86,7 @@ import fileIcon from './icon--file.svg';
 import editIcon from './icon--edit.svg';
 import fireIcon from './icon--fire.svg';
 import debugIcon from '../debug-modal/icons/icon--debug.svg';
+import docsIcon from './icon--docs.svg';
 
 import scratchLogo from './scratch-logo.svg';
 import ninetiesLogo from './nineties_logo.svg';
@@ -107,8 +108,19 @@ const ariaMessages = defineMessages({
         id: 'gui.menuBar.debug',
         defaultMessage: 'Debug',
         description: 'accessibility text for the debug button'
+    },
+    extensionDocs: {
+        id: 'gui.menuBar.extensionDocs',
+        defaultMessage: 'Extension Guide',
+        description: 'text for the button that opens the extension documentation website'
     }
 });
+
+// 擴充功能說明網站：中文介面開中文版，其他語言開英文版
+const EXTENSION_DOCS_URL = 'https://andrewyang92.github.io/osep_web_serial/plugin-docs/';
+const getExtensionDocsUrl = locale => (
+    /^zh/i.test(locale) ? EXTENSION_DOCS_URL : `${EXTENSION_DOCS_URL}?lang=en`
+);
 
 const MenuBarItemTooltip = ({
     children,
@@ -864,7 +876,7 @@ class MenuBar extends React.Component {
                         ) : [])}
                     </div>
                     <Divider className={classNames(styles.divider)} />
-                    <div className={styles.fileGroup}>
+                    <div className={classNames(styles.fileGroup, styles.tipsGroup)}>
                         <div
                             aria-label={this.props.intl.formatMessage(ariaMessages.tutorials)}
                             className={
@@ -893,6 +905,24 @@ class MenuBar extends React.Component {
                                 <FormattedMessage {...ariaMessages.debug} />
                             </span>
                         </div>
+                        <a
+                            aria-label={this.props.intl.formatMessage(ariaMessages.extensionDocs)}
+                            className={classNames(
+                                styles.menuBarItem, styles.noOffset, styles.hoverable, styles.docsButton
+                            )}
+                            href={getExtensionDocsUrl(this.props.locale)}
+                            rel="noopener noreferrer"
+                            target="_blank"
+                            title={this.props.intl.formatMessage(ariaMessages.extensionDocs)}
+                        >
+                            <img
+                                className={styles.helpIcon}
+                                src={docsIcon}
+                            />
+                            <span className={styles.debugLabel}>
+                                <FormattedMessage {...ariaMessages.extensionDocs} />
+                            </span>
+                        </a>
                     </div>
                 </div>
 

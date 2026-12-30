@@ -18,6 +18,9 @@ OSEP.addPlugin({
     "網路",
     "攝影機（辨識視訊時）"
   ],
+  "categories": [
+    "perception"
+  ],
   "color": {
     "primary": "#6A35D9",
     "secondary": "#5A2CBA",

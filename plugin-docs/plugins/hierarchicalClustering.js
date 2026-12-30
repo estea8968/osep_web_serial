@@ -17,6 +17,9 @@ OSEP.addPlugin({
     "國小"
   ],
   "needs": [],
+  "categories": [
+    "ml"
+  ],
   "color": {
     "primary": "#7B4FD6",
     "secondary": "#6A3FC8",

@@ -180,19 +180,40 @@ img { max-width: 100%; }
 .section-title h2 { margin: 0; font-size: 24px; }
 .section-title span { color: var(--ink-3); font-size: 15px; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 22px; }
-.chip {
+.cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: -34px 0 26px;
+    padding: 14px 16px;
+    position: relative;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(30, 60, 120, .08);
+}
+.cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     font: inherit;
-    font-size: 14px;
+    font-size: 15.5px;
     border: 1px solid var(--line);
     background: #fff;
     color: var(--ink-2);
-    padding: 5px 14px;
+    padding: 7px 14px;
     border-radius: 999px;
     cursor: pointer;
 }
-.chip:hover { border-color: var(--lilac); }
-.chip.on { background: var(--purple-deep); border-color: var(--purple-deep); color: #fff; }
+.cat:hover { border-color: var(--lilac); }
+.cat:focus-visible { outline: 3px solid var(--lilac); outline-offset: 2px; }
+.cat.on { background: var(--purple-deep); border-color: var(--purple-deep); color: #fff; }
+.cat-n { font-size: 13px; opacity: .7; }
+.pcard-foot { gap: 12px; }
+.pcard-foot span:first-child { white-space: nowrap; }
+.cat-head { margin: 0 0 18px; }
+.cat-head h2 { margin: 0 0 4px; font-size: 25px; }
+.cat-head p { margin: 0; color: var(--ink-2); font-size: 16.5px; }
 
 .tag {
     display: inline-block;
@@ -221,7 +242,6 @@ img { max-width: 100%; }
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 24px;
-    margin-top: -40px;
     position: relative;
 }
 .pcard {
@@ -756,6 +776,8 @@ img { max-width: 100%; }
 }
 
 @media (max-width: 460px) {
+    /* 手機頁首放不下：「新增擴充功能」是給開發者看的，先收起來，語言按鈕才不會被切掉 */
+    .nav a[data-nav="guide"] { display: none; }
     .brand .bt { display: none; }
 }
 

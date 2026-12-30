@@ -17,6 +17,9 @@ OSEP.addPlugin({
   "needs": [
     "網路"
   ],
+  "categories": [
+    "genai"
+  ],
   "color": {
     "primary": "#D97757",
     "secondary": "#C2603F",

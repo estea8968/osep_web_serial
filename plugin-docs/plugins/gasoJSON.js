@@ -17,6 +17,9 @@ OSEP.addPlugin({
   "needs": [
     "網路"
   ],
+  "categories": [
+    "data"
+  ],
   "color": {
     "primary": "#4a90e2",
     "secondary": "#4a90e2",

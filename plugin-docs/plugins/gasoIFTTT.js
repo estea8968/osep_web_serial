@@ -17,6 +17,9 @@ OSEP.addPlugin({
     "網路",
     "IFTTT 帳號"
   ],
+  "categories": [
+    "iot"
+  ],
   "color": {
     "primary": "#4a90e2",
     "secondary": "#4a90e2",

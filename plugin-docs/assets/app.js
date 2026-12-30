@@ -34,7 +34,7 @@
             addTitle: '新增擴充功能說明',
             addText: '照著步驟，幾分鐘就能把新擴充功能加進來',
             noPlugin: '沒有符合的擴充功能',
-            all: '全部',
+            all: '全部', categories: '擴充功能類別',
             matchBlocks: '符合的積木',
             nBlocks: n => `${n} 塊`,
             noBlock: '沒有符合的積木，換個關鍵字試試',
@@ -90,7 +90,7 @@
             addTitle: 'Add a plugin page',
             addText: 'Follow the steps to add a new plugin in a few minutes',
             noPlugin: 'No matching plugins',
-            all: 'All',
+            all: 'All', categories: 'Extension categories',
             matchBlocks: 'Matching blocks',
             nBlocks: n => `${n} block${n === 1 ? '' : 's'}`,
             noBlock: 'No matching blocks. Try another word.',
@@ -296,7 +296,11 @@
     const AUTHOR_LINKS = {
         'Andrew Yang': 'https://github.com/andrewyang92',
         'gasolin': 'https://github.com/gasolin',
-        'Sugiura Lab': 'https://github.com/sugiura-lab'
+        'Sugiura Lab': 'https://github.com/sugiura-lab',
+        'estea chen': 'https://github.com/estea8968',
+        'champierre': 'https://github.com/champierre',
+        'Champierre': 'https://github.com/champierre',
+        'Yengawa Lab': 'https://github.com/microbit-more'
     };
     const authorHtml = author => String(author).split(/(\s*[、,]\s*)/).map(part => {
         const url = AUTHOR_LINKS[part.trim()];
@@ -338,15 +342,30 @@
         document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
     };
     const totalBlocks = () => OSEP.plugins.reduce((n, p) => n + OSEP.blocksOf(p).length, 0);
-    const allTags = () => {
-        const set = [];
-        OSEP.plugins.forEach(p => p.tags.forEach(t => {
-            if (!isTodo(t) && set.indexOf(t) < 0) set.push(t);
-        }));
-        return set;
-    };
+    /** 首頁的六大類（依使用者的「擴充功能分類清單」）。資料檔的 categories 填代號，每個擴充功能歸一類 */
+    const CATEGORIES = [
+        {id: 'hardware', icon: '🔌', zh: '硬體控制', en: 'Hardware control',
+            descZh: '連接開發板，用積木控制 LED、馬達、感測器。',
+            descEn: 'Connect a board and control LEDs, motors and sensors with blocks.'},
+        {id: 'iot', icon: '🌐', zh: '物聯網', en: 'Internet of Things',
+            descZh: '讓裝置連上網路收送訊息、觸發通知。',
+            descEn: 'Send and receive messages over the internet and trigger notifications.'},
+        {id: 'data', icon: '📊', zh: '資料處理', en: 'Data processing',
+            descZh: '讀取網路上的資料，再整理、轉換、畫成圖表。',
+            descEn: 'Read data from the web, then organize, convert and chart it.'},
+        {id: 'perception', icon: '👁️', zh: 'AI 感知辨識', en: 'AI recognition',
+            descZh: '使用已訓練好的模型，辨識影像、聲音或文字。',
+            descEn: 'Use ready-trained models to recognize images, sound or text.'},
+        {id: 'ml', icon: '🧠', zh: '機器學習', en: 'Machine learning',
+            descZh: '在 Scratch 裡用自己的資料訓練模型，看得到演算法怎麼運作。',
+            descEn: 'Train models with your own data in Scratch and see how the algorithms work.'},
+        {id: 'genai', icon: '💬', zh: '生成式 AI', en: 'Generative AI',
+            descZh: '串接大型語言模型，做對話、寫作等自然語言任務。',
+            descEn: 'Use large language models for chatting, writing and other language tasks.'}
+    ];
+    const inCategory = (p, id) => (p.categories || []).indexOf(id) >= 0;
 
-    let homeState = {q: '', tag: ''};
+    let homeState = {q: '', cat: ''};
 
     const renderHome = () => {
         setNav('home');
@@ -373,38 +392,44 @@
         const draw = () => {
             body.innerHTML = '';
             const q = homeState.q.trim().toLowerCase();
-            const tags = allTags();
             const list = OSEP.plugins.filter(p => {
-                if (homeState.tag && p.tags.indexOf(homeState.tag) < 0) return false;
+                if (homeState.cat && !inCategory(p, homeState.cat)) return false;
                 if (!q) return true;
                 const hay = [p.name, p.subName, p.tagline, p.overview, p.tags.join(' ')].join(' ').toLowerCase();
                 return hay.indexOf(q) >= 0;
             });
 
-            const grid = h('<div class="grid"></div>');
-            list.forEach(p => grid.appendChild(pluginCard(p)));
-            if (!q && !homeState.tag) {
-                grid.appendChild(h(`<a class="pcard add" href="#/guide"><div><div class="plus">＋</div><b>${esc(T('addTitle'))}</b><br><span>${esc(T('addText'))}</span></div></a>`));
-            }
-            body.appendChild(grid);
-            if (!list.length) body.appendChild(h(`<div class="empty">${esc(T('noPlugin'))}</div>`));
+            const chips = h(`<div class="cats" role="group" aria-label="${esc(T('categories'))}"></div>`);
+            [{id: '', icon: '✦', zh: T('all'), en: T('all')}].concat(CATEGORIES).forEach(c => {
+                const n = c.id ? OSEP.plugins.filter(p => inCategory(p, c.id)).length : OSEP.plugins.length;
+                const on = homeState.cat === c.id;
+                const b = h(`<button class="cat${on ? ' on' : ''}" aria-pressed="${on}"><span class="cat-icon">${c.icon}</span>${esc(c[LANG])}<span class="cat-n">${n}</span></button>`);
+                b.onclick = () => {
+                    homeState.cat = c.id;
+                    draw();
+                    const now = $('.cat.on', body);
+                    if (now) now.focus({preventScroll: true});
+                };
+                chips.appendChild(b);
+            });
+            body.appendChild(chips);
 
-            if (tags.length > 1 && !q) {
-                const chips = h(`<div class="chips" style="margin-top:22px"></div>`);
-                [''].concat(tags).forEach(t => {
-                    const c = h(`<button class="chip${homeState.tag === t ? ' on' : ''}">${t ? esc(t) : esc(T('all'))}</button>`);
-                    c.onclick = () => {
-                        homeState.tag = t;
-                        draw();
-                    };
-                    chips.appendChild(c);
-                });
-                body.insertBefore(chips, grid.nextSibling);
-            }
+            const addCard = () => h(`<a class="pcard add" href="#/guide"><div><div class="plus">＋</div><b>${esc(T('addTitle'))}</b><br><span>${esc(T('addText'))}</span></div></a>`);
+            const showGrid = (items, withAdd) => {
+                const grid = h('<div class="grid"></div>');
+                items.forEach(p => grid.appendChild(pluginCard(p)));
+                if (withAdd) grid.appendChild(addCard());
+                body.appendChild(grid);
+            };
+            // 選了類別時，上面顯示那一類的標題和說明；順序都照 plugins/list.js（和 OSEP Scratch 的「選擇擴充功能」相同）
+            const cat = CATEGORIES.find(c => c.id === homeState.cat);
+            if (cat) body.appendChild(h(`<div class="cat-head"><h2>${cat.icon} ${esc(cat[LANG])}</h2><p>${esc(EN ? cat.descEn : cat.descZh)}</p></div>`));
+            showGrid(list, !q && !cat);
+            if (!list.length) body.appendChild(h(`<div class="empty">${esc(T('noPlugin'))}</div>`));
 
             if (q) {
                 const hits = [];
-                OSEP.plugins.forEach(p => OSEP.blocksOf(p, true).forEach(b => {
+                OSEP.plugins.filter(p => !homeState.cat || inCategory(p, homeState.cat)).forEach(p => OSEP.blocksOf(p, true).forEach(b => {
                     const hay = [b.text, b.otherText, b.opcode, b.summary, plainText(b.detail),
                         Object.keys(b.args || {}).map(k => [(b.args[k].options || []).join(' '), b.args[k].desc].join(' ')).join(' ')]
                         .join(' ').toLowerCase();

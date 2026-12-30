@@ -16,6 +16,9 @@ OSEP.addPlugin({
   "needs": [
     "Google 試算表擴充功能（用自己的資料時）"
   ],
+  "categories": [
+    "ml"
+  ],
   "color": {
     "primary": "#7B3FD9",
     "secondary": "#6230B8",

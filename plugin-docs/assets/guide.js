@@ -35,7 +35,8 @@ window.OSEP_GUIDE_HTML = `
 <div class="prose"><table>
 <thead><tr><th>欄位</th><th>說明</th></tr></thead><tbody>
 <tr><td><code>tagline</code></td><td>一句話介紹，顯示在卡片和擴充功能頁最上方</td></tr>
-<tr><td><code>tags</code></td><td>分類標籤，例如 <code>['人工智慧', '影像']</code>，首頁可以用標籤篩選</td></tr>
+<tr><td><code>tags</code></td><td>分類標籤，例如 <code>['人工智慧', '影像']</code>，顯示在首頁的卡片上，也可以搜尋</td></tr>
+<tr><td><code>categories</code></td><td>首頁的大類別，歸入最接近的一類，填代號：<code>hardware</code> 硬體控制、<code>iot</code> 物聯網、<code>data</code> 資料處理、<code>perception</code> AI 感知辨識、<code>ml</code> 機器學習、<code>genai</code> 生成式 AI。例如 <code>['ml']</code>，中英文共用</td></tr>
 <tr><td><code>needs</code></td><td>使用需求，例如 <code>['網路', '攝影機']</code></td></tr>
 <tr><td><code>overview</code></td><td>「這個擴充功能可以做什麼？」的內容</td></tr>
 <tr><td><code>highlights</code></td><td>重點卡片：<code>{icon: '💬', title: '…', text: '…'}</code></td></tr>
@@ -174,7 +175,8 @@ window.OSEP_GUIDE_HTML_EN = `
 <div class="prose"><table>
 <thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>
 <tr><td><code>tagline</code></td><td>One sentence shown on the card and at the top of the plugin page</td></tr>
-<tr><td><code>tags</code></td><td>Category tags. The home page can filter by tag</td></tr>
+<tr><td><code>tags</code></td><td>Short tags shown on the home page card; also searchable</td></tr>
+<tr><td><code>categories</code></td><td>The home page category that fits best, as a code: <code>hardware</code>, <code>iot</code>, <code>data</code> (data processing), <code>perception</code> (AI recognition), <code>ml</code> (machine learning) or <code>genai</code> (generative AI), for example <code>['ml']</code>. Shared by both languages</td></tr>
 <tr><td><code>needs</code></td><td>What the plugin needs, for example internet or a camera</td></tr>
 <tr><td><code>overview</code></td><td>The "What does this plugin do?" section</td></tr>
 <tr><td><code>highlights</code></td><td>Feature cards: <code>{icon: '💬', title: '…', text: '…'}</code></td></tr>

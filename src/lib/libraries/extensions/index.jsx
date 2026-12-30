@@ -136,6 +136,8 @@ import textKNNImage from "./textKNN/textKNN.png";
 import textKNNIconURL from "./textKNN/textKNN-small.svg";
 import hierarchicalClusteringImage from "./hierarchicalClustering/hierarchicalClustering.png";
 import hierarchicalClusteringIconURL from "./hierarchicalClustering/hierarchicalClustering-small.svg";
+import taigiToTextImage from "./taigiToText/taigiToText.png";
+import taigiToTextIconURL from "./taigiToText/taigiToText-small.svg";
 
 const version = "v2-0.2.4";
 const translationMap = {
@@ -1428,6 +1430,30 @@ export default [
     featured: true,
     disabled: false,
     internetConnectionRequired: false,
+    useAutoScan: false,
+  },
+  {
+    name: (
+      <FormattedMessage
+        defaultMessage="Taiwanese Speech Recognition (Breeze)"
+        description="Name for the Taiwanese speech to text extension"
+        id="gui.extension.taigiToText.title"
+      />
+    ),
+    extensionId: "taigiToText",
+    collaborator: "Andrew Yang",
+    iconURL: taigiToTextImage,
+    insetIconURL: taigiToTextIconURL,
+    description: (
+      <FormattedMessage
+        defaultMessage="Turn spoken Taiwanese (Hokkien) into text, written in Mandarin words."
+        description="Description for the Taiwanese speech to text extension"
+        id="gui.extension.taigiToText.description"
+      />
+    ),
+    featured: true,
+    disabled: false,
+    internetConnectionRequired: true,
     useAutoScan: false,
   },
 ];

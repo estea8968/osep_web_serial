@@ -18,6 +18,9 @@ OSEP.addPlugin({
     "Chrome 或 Edge（Web Serial）",
     "Arduino Uno 和 USB 線"
   ],
+  "categories": [
+    "hardware"
+  ],
   "color": {
     "primary": "#1C8FC9",
     "secondary": "#1673A3",

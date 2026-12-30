@@ -67,6 +67,7 @@ const builtinExtensions = {
     linearRegression: () => require('../extensions/scratch3_linearRegression'),
     textKNN: () => require('../extensions/scratch3_textKNN'),
     hierarchicalClustering: () => require('../extensions/scratch3_hierarchicalClustering'),
+    taigiToText: () => require('../extensions/scratch3_taigiToText'),
 };
 builtinExtensions['qrcode'] = () => require('../extensions/scratch3_qrcode');
 builtinExtensions['tmpose2scratch'] = () => require('../extensions/scratch3_tmpose2scratch');

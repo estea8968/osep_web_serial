@@ -82,6 +82,13 @@ const makeStub = () => {
     });
     return stub;
 };
+// runtime：建構時就開視訊的擴充功能會接 .then，所以 enableVideo 回傳一個不會完成的 Promise
+const makeRuntime = () => {
+    const rt = makeStub();
+    const video = new Proxy({enableVideo: () => new Promise(() => {})}, {get: (t, k) => (k in t ? t[k] : makeStub())});
+    const io = new Proxy({video}, {get: (t, k) => (k in t ? t[k] : makeStub())});
+    return new Proxy(rt, {get: (t, k) => (k === 'ioDevices' ? io : k === 'formatMessage' ? formatMessage : t[k])});
+};
 const STUB_ALWAYS = ['ml5', 'face-api.js', '@tensorflow/tfjs', '@tensorflow/tfjs-core', 'babel-polyfill'];
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
@@ -109,6 +116,7 @@ setGlobal('document', makeStub());
 setGlobal('navigator', {userAgent: 'node', language: 'zh-TW'});
 setGlobal('localStorage', {getItem: () => null, setItem () {}, removeItem () {}});
 // 建構時就開攝影機、發網路請求的擴充功能（例如 tm2scratch、tmpose2scratch）
+setGlobal('alert', () => {});
 setGlobal('XMLHttpRequest', function () {
     return makeStub();
 });
@@ -131,10 +139,26 @@ try {
     process.exit(1);
 }
 
+// 介面翻譯：有些擴充功能的積木文字用 Scratch 介面的翻譯（例如「視訊透明度設為」），要和編輯器一樣載入
+const uiMessages = (() => {
+    try {
+        const src = fs.readFileSync(path.join(SITE, '..', 'source', 'scratch-l10n', 'locales', 'editor-msgs.js'), 'utf8');
+        const m = {exports: {}};
+        new Function('module', src.replace(/export default/, 'module.exports ='))(m); // eslint-disable-line no-new-func
+        return m.exports;
+    } catch (e) {
+        return {};
+    }
+})();
+const setLocale = locale => formatMessage.setup({
+    locale,
+    translations: {[locale]: Object.assign({}, uiMessages[locale])},
+    missingTranslation: 'ignore'
+});
 const ExtClass = require(indexFile);
 const getInfo = locale => {
-    formatMessage.setup({locale});
-    const inst = new ExtClass(makeStub());
+    setLocale(locale);
+    const inst = new ExtClass(makeRuntime());
     const info = inst.getInfo();
     // 動態選單要呼叫擴充功能的方法才拿得到選項（只用來把預設值換成選項文字）
     Object.defineProperty(info, '__inst', {value: inst});
@@ -142,7 +166,7 @@ const getInfo = locale => {
 };
 const infoZh = getInfo('zh-tw');
 const infoEn = getInfo('en');
-formatMessage.setup({locale: 'en'});
+setLocale('en');
 
 /* ---------- 2. 轉成說明網站的格式 ---------- */
 
@@ -235,8 +259,9 @@ infoZh.blocks.forEach((b, i) => {
     const block = {
         opcode: b.opcode,
         type: TYPE_MAP[b.blockType] || 'command',
-        text: b.text,
-        textEn: en.text || ''
+        // 有些擴充功能的積木文字多包了一層陣列，取第一個
+        text: [].concat(b.text)[0],
+        textEn: [].concat(en.text)[0] || ''
     };
     const a = convertArgs(b, en);
     if (Object.keys(a).length) block.args = a;
@@ -361,7 +386,7 @@ if (removed.length) plugin.removedBlocks = removed;
 else delete plugin.removedBlocks;
 
 // 固定欄位順序，讓檔案好讀
-const ORDER = ['id', 'name', 'nameEn', 'author', 'updated', 'tags', 'needs', 'color', 'card', 'icon', 'blockIcon', 'source',
+const ORDER = ['id', 'name', 'nameEn', 'author', 'updated', 'tags', 'needs', 'categories', 'color', 'card', 'icon', 'blockIcon', 'source',
     'tagline', 'overview', 'highlights', 'groups', 'examples', 'faq', 'changelog', 'removedBlocks'];
 const ordered = {};
 ORDER.forEach(k => {

@@ -20,6 +20,9 @@ OSEP.addPlugin({
     "攝影機",
     "麥克風（聲音模型）"
   ],
+  "categories": [
+    "perception"
+  ],
   "color": {
     "primary": "#4C97FF",
     "secondary": "#4C97FF",
