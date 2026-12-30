@@ -1,5 +1,5 @@
 /*
- * TAIEX extension: English descriptions.
+ * Taiwan Stock Info extension: English descriptions.
  * Block text, menus and defaults come from plugins/stockInfo.js (synced from the extension source).
  */
 OSEP.addText('stockInfo', 'en', {
@@ -12,31 +12,31 @@ OSEP.addText('stockInfo', 'en', {
   needs: [
     "Internet"
   ],
-  overview: "Enter a stock code to get information published by the Taiwan Stock Exchange; 2330, for example, is TSMC.\n\n> ! **No data at the moment (checked 2026-12-20)**: the extension gets its data through a relay run by its author, and that address now answers \"page not found\", so the block gets no data and the script stops there. Your program is not the problem.\n\n### How to use it\nPick TSE (listed) or OTC, enter the stock code, then pick a field. Outside trading hours (weekdays 9:00–13:30) you see the last trading day.\n\n> Use this for practicing with data, not as a basis for investing.",
+  overview: "Enter a stock code to look up a stock listed in Taiwan; 2330, for example, is TSMC. The data comes from a Google Sheet kept by the author. It is not a live quote: pick \"update time\" to see when it was last updated.\n\n### How to use it\nPick TSE (listed) or OTC, enter the stock code, then pick a field.\n\n### Old projects need the new block\nThe update of 2026-12-29 replaced the old \"Real-time query…\" block with this one. If a saved project uses the old block, delete it and put in the new one.\n\n> Use this for practicing with data, not as a basis for investing.",
   groups: [
     {
       name: "Look up a stock"
     }
   ],
   blocks: {
-    realTimeStockData: {
+    stockData: {
       args: {
         option: "TSE (listed) or OTC. The wrong one finds nothing.",
-        code: "The stock code, e.g. 2330.",
-        field: "The field to read."
+        code: "The stock code, e.g. 2330. Leading zeros can be left out: 50 is read as 0050.",
+        field: "The field to read. Pick one first."
       },
       summary: "Looks up one piece of information about a stock.",
-      detail: "The field menu is in Chinese: 公司簡稱 (short name), 公司全名 (full name), 開盤價 (open), 昨日收盤價 (previous close), 最高價 (high), 最低價 (low), 成交價 (price), 成交量 (volume), 累積成交量 (total volume), 交易日期 (date), 交易時間 (time).\n\n> ! The last four items are mismatched: 成交量 gives the total volume, 累積成交量 gives the date, 交易日期 gives the time, and 交易時間 gives nothing.",
-      returns: "Text or a number. Returns \"請選擇欄位\" (choose a field) if no field is picked. If the data cannot be reached, the script stops at this block.",
+      detail: "Fields you can pick: stock name, opening price, highest price, lowest price, closing price, change, trading volume, trading value, number of transactions, update time. Stock names are in Chinese.\n\nLooking up the same stock again within one minute reuses the data already fetched.",
+      returns: "Text or a number. Returns \"Please select a field\" if no field is picked, \"Stock not found\" if the code or the TSE / OTC choice is wrong, and \"Unable to get stock data\" if the data cannot be reached.",
       tips: [
-        "Every run goes online, so do not put it in a forever loop; store the result in a variable."
+        "A lookup goes online and takes a moment. Store the result in a variable first, then use it."
       ]
     }
   },
   examples: [
     {
       title: "Stock helper",
-      intro: "Enter a code to hear the company name and price.",
+      intro: "Enter a code to see the stock name and closing price.",
       script: [
         {
           t: "when 🏁 clicked",
@@ -66,7 +66,7 @@ OSEP.addText('stockInfo', 'en', {
               menu: true
             },
             N: {
-              use: "realTimeStockData",
+              use: "stockData",
               args: {
                 option: {
                   v: "TSE",
@@ -78,7 +78,7 @@ OSEP.addText('stockInfo', 'en', {
                   type: "reporter"
                 },
                 field: {
-                  v: "公司簡稱",
+                  v: "stock name",
                   menu: true
                 }
               }
@@ -94,7 +94,7 @@ OSEP.addText('stockInfo', 'en', {
               menu: true
             },
             N: {
-              use: "realTimeStockData",
+              use: "stockData",
               args: {
                 option: {
                   v: "TSE",
@@ -106,7 +106,7 @@ OSEP.addText('stockInfo', 'en', {
                   type: "reporter"
                 },
                 field: {
-                  v: "成交價",
+                  v: "closing price",
                   menu: true
                 }
               }
@@ -130,7 +130,7 @@ OSEP.addText('stockInfo', 'en', {
                   t: "join [A] [B]",
                   cat: "operators",
                   args: {
-                    A: " price ",
+                    A: " closing price ",
                     B: {
                       t: "price",
                       cat: "data",
@@ -145,16 +145,28 @@ OSEP.addText('stockInfo', 'en', {
           }
         }
       ],
-      explain: "If it stays at \"Looking it up…\", no data arrived. Until the relay is back, it stops there."
+      explain: "Try 2330 or 0050. This example looks up TSE stocks, so an OTC code such as 5483 gives \"Stock not found\"; switch both lookup blocks to OTC to find it."
     }
   ],
   faq: [
     {
-      q: "Why is there never any data?",
-      a: "As of 2026-12-20 the author's relay address no longer works. Also check that TSE / OTC is right."
+      q: "Why does it say \"Stock not found\"?",
+      a: "Check that TSE / OTC is right, then check the code. It must not contain spaces or Chinese characters."
+    },
+    {
+      q: "Why does the price differ from my trading app?",
+      a: "This is not a live quote but the data from the last time the sheet was updated. Pick \"update time\" to see when that was."
+    },
+    {
+      q: "Why did my old project stop working?",
+      a: "The update of 2026-12-29 brought a new block and the old one no longer runs. Delete the old block and use \"look up … stock code … to obtain …\"."
     }
   ],
   changelog: [
+    {
+      date: "2026-12-30",
+      text: "Updated for the new version of the extension: new lookup block, data from a Google Sheet, rewritten text and example"
+    },
     {
       date: "2026-12-20",
       text: "Documentation page created"
