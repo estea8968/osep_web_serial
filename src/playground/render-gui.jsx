@@ -8,7 +8,8 @@ import HashParserHOC from '../lib/hash-parser-hoc.jsx';
 import log from '../lib/log.js';
 
 const onClickLogo = () => {
-    window.location = 'https://scratch.mit.edu';
+    //window.location = 'https://scratch.mit.edu';
+    window.location = 'https://estea8968.github.io/osep_web_serial/app/';
 };
 
 const handleTelemetryModalCancel = () => {
